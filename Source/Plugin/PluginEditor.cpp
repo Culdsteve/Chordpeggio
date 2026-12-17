@@ -295,8 +295,10 @@ void ChordpeggioEditor::applyTheme (int index)
     status.setColour (juce::Label::textColourId, t.textDim);
     bpmSlider.setColour (juce::Slider::trackColourId, t.control.brighter (0.25f));
     keyboard.setColour (juce::MidiKeyboardComponent::keyDownOverlayColourId, t.arp.withAlpha (0.7f));
-    keyboard.setColour (juce::MidiKeyboardComponent::whiteNoteColourId, t.text.interpolatedWith (t.panel, 0.08f));
-    keyboard.setColour (juce::MidiKeyboardComponent::blackNoteColourId, t.background);
+    // white keys stay light and black keys dark on both dark and light (parchment) themes
+    const bool lightTheme = t.background.getPerceivedBrightness() > 0.5f;
+    keyboard.setColour (juce::MidiKeyboardComponent::whiteNoteColourId, lightTheme ? juce::Colour (0xfffffaf0) : t.text.interpolatedWith (t.panel, 0.08f));
+    keyboard.setColour (juce::MidiKeyboardComponent::blackNoteColourId, lightTheme ? t.text : t.background);
     keyboard.setColour (juce::MidiKeyboardComponent::keySeparatorLineColourId, t.line);
     for (auto& s : sections) if (s) s->themeChanged();
     sendLookAndFeelChange();

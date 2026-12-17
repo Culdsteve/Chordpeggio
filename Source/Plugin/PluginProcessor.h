@@ -64,7 +64,7 @@ public:
 
     cp::SynthParams getSynthParams();
     void setSynthParams (const cp::SynthParams& p, const juce::String& presetName = {});
-    juce::String synthPresetName { "Glass Pluck" };
+    juce::String synthPresetName { "Concert Harp" };
 
     // Presets & files
     std::unique_ptr<juce::XmlElement> createStateXml (bool includeInstrument = true);

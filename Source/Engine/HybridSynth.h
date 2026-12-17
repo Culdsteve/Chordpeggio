@@ -1,6 +1,7 @@
 #pragma once
-// Built-in "hybrid" polysynth: virtual-analog + morphing wavetable + FM, with
-// filter, envelopes, LFO and a small FX chain (chorus, delay, reverb).
+// Built-in "hybrid" orchestral polysynth: virtual-analog + morphing wavetable + FM +
+// Karplus-Strong plucked strings, with filter, envelopes, delayed vibrato, a vowel formant
+// filter (choirs) and an FX chain (chorus, delay, hall reverb).
 #include "Engine.h"
 #include <array>
 #include <string>
@@ -8,7 +9,7 @@
 
 namespace cp
 {
-enum class Wave { Sine, Saw, Square, Triangle, Table, Noise, NumWaves };
+enum class Wave { Sine, Saw, Square, Triangle, Table, Noise, Pluck, NumWaves };
 enum class FilterMode { LowPass, BandPass, HighPass, NumModes };
 
 struct SynthParams
@@ -36,8 +37,16 @@ struct SynthParams
     float lfoRate = 4.0f;            // Hz
     float lfoPitch = 0.0f;           // semitones
     float lfoFilter = 0.0f;          // 0..1
+    float vibDelay = 0.0f;           // seconds until vibrato reaches full depth (bowed/blown instruments)
+    // plucked string (Wave::Pluck)
+    float pluckDecay = 0.5f;         // 0..1 -> 0.3 .. 8 s ring time
+    float pluckTone = 0.6f;          // 0..1 brightness of the string
+    // vowel formant filter (choir / voice colours)
+    float formant = 0.0f;            // 0..1 wet amount
+    float vowel = 0.0f;              // 0..1 morphs A -> O -> U
     // fx
     float chorus = 0.0f, delay = 0.0f, delayTime = 0.375f, delayFeedback = 0.35f, reverb = 0.15f;
+    float roomSize = 0.5f;           // 0..1 reverb size (chamber .. cathedral)
     float gain = 0.7f;
 
     std::string toString() const;
@@ -76,6 +85,9 @@ private:
         float ic1 = 0, ic2 = 0;      // SVF state
         long long age = 0;
         float glideNote = 0;
+        long long t = 0;             // samples since note-on (vibrato delay)
+        std::vector<float> ks;       // Karplus-Strong string
+        int ksW = 0; float ksLp = 0; double ksD = 100;
     };
 
     void noteOn (int note, int vel);
@@ -97,5 +109,7 @@ private:
     struct AllPass { std::vector<float> buf; int pos = 0; };
     std::array<Comb, 8> combs; std::array<AllPass, 4> allpasses;
     std::vector<float> tmpL, tmpR;
+    struct Svf { float ic1 = 0, ic2 = 0; };
+    std::array<Svf, 6> formantState;
 };
 } // namespace cp

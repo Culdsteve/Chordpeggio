@@ -26,6 +26,7 @@ struct SeqNote
     double length = 1;
     int row = 0;
     float velocity = 0.8f;
+    int inversion = -1;   // Chord section: per-chord inversion, -1 = use the global setting
 };
 
 struct Pattern

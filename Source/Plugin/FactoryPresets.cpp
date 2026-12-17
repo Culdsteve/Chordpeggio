@@ -31,12 +31,13 @@ void arp (ChordpeggioProcessor& p, const char* name, int bars = 1)
     p.setPattern (ArpSection, makeArpPattern (pr, p.buildSettings().timeSig, bars));
 }
 
-void chords (ChordpeggioProcessor& p, const char* prog, const char* rhythm)
+void chords (ChordpeggioProcessor& p, const char* prog, const char* rhythm = nullptr, bool setScale = true)
 {
     const ChordProgression* pr = &chordProgressions()[0];
-    const ChordRhythm* rh = &chordRhythms()[0];
     for (auto& x : chordProgressions()) if (juce::String (x.name) == prog) pr = &x;
-    for (auto& x : chordRhythms()) if (juce::String (x.name) == rhythm) rh = &x;
+    const ChordRhythm* rh = &chordRhythms()[(size_t) pr->rhythm];
+    if (rhythm != nullptr) for (auto& x : chordRhythms()) if (juce::String (x.name) == rhythm) rh = &x;
+    if (setScale) set (p, "scale", (float) pr->scale);
     int bars = 4;
     auto s = p.buildSettings();
     p.setPattern (ChordSection, makeChordPattern (*pr, *rh, s.timeSig, s.section[ChordSection].rate, bars));
@@ -52,36 +53,66 @@ void resetToDefaults (ChordpeggioProcessor& p)
     p.setPattern (RecordSection, {});
 }
 
+// Key indices: C=0 C#=1 D=2 D#=3 E=4 F=5 F#=6 G=7 G#=8 A=9 A#=10 B=11
 const std::vector<FactoryPreset>& getFactoryPresets()
 {
+    using CT = ChordType;
     static const std::vector<FactoryPreset> presets = {
-        { "Init - Up Arp", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); arp (p, "Up"); chords (p, "Pop I-V-vi-IV", "Whole"); synth (p, "Glass Pluck"); } },
-        { "Pop Follow Pluck", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); arp (p, "Cascade"); chords (p, "Pop I-V-vi-IV", "Whole"); synth (p, "Trance Pluck"); set (p, "bpm", 124); } },
-        { "Epic Minor Dream", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 9); set (p, "scale", 1); set (p, "scaleLock", 1);
-            arp (p, "Fantasy"); chords (p, "Epic i-VI-III-VII", "Whole"); synth (p, "Dream Keys"); set (p, "bpm", 110); } },
-        { "Jazz Charleston Keys", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, PID::sec (ArpSection, "enabled"), 0); set (p, "chordType", (float) ChordType::Seventh);
-            set (p, "voicing", (float) Voicing::Open); chords (p, "Circle vi-ii-V-I", "Charleston"); synth (p, "FM E-Piano"); set (p, "bpm", 100); } },
-        { "Trance Gate Chords", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 2); set (p, "scale", 1); arp (p, "Trance Gate");
-            chords (p, "Dark i-VI-iv-v", "Whole"); set (p, PID::sec (ArpSection, "gate"), 0.6f); synth (p, "Big Chords"); set (p, "bpm", 138); } },
-        { "Acid Line", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 4); set (p, "scale", 10); set (p, PID::sec (ChordSection, "enabled"), 0);
-            arp (p, "Bassline"); set (p, PID::sec (ArpSection, "swing"), 0.2f); set (p, PID::sec (ArpSection, "octave"), -1);
-            synth (p, "Acid Bass"); set (p, "bpm", 126); } },
-        { "Pad + Arp Split", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "follow", 0); arp (p, "Pinky Up"); chords (p, "Sad vi-IV-I-V", "Whole");
-            set (p, PID::sec (ChordSection, "octave"), -1); set (p, PID::sec (ChordSection, "velocity"), 0.6f); synth (p, "Celesta"); set (p, "bpm", 96); } },
-        { "Lo-Fi Ninths", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, PID::sec (ArpSection, "enabled"), 0); set (p, "chordType", (float) ChordType::Ninth);
-            chords (p, "Dreamy I-iii-vi-IV", "Push"); set (p, PID::sec (ChordSection, "swing"), 0.25f); synth (p, "Lo-Fi Keys"); set (p, "bpm", 82); } },
-        { "Harp Glissando", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); arp (p, "Harp"); chords (p, "Royal Road IV-V-iii-vi", "Whole"); synth (p, "Harp"); set (p, "bpm", 90); } },
-        { "Chiptune Run", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); arp (p, "Arcade"); chords (p, "50s I-vi-IV-V", "Whole"); synth (p, "Chip Arp"); set (p, "bpm", 140); } },
+        { "Init - Harp & Strings", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); arp (p, "Lute Fingerpicking"); chords (p, "Hero's Dawn"); synth (p, "Concert Harp"); set (p, "bpm", 96); } },
+        { "Kingdom Overworld", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Overworld"); chords (p, "World Map");
+            synth (p, "Pizzicato"); set (p, "bpm", 112); } },
+        { "Tavern Jig", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); arp (p, "Jig"); chords (p, "Tavern Round", "Ostinato Pulse");
+            set (p, PID::sec (ChordSection, "velocity"), 0.6f); synth (p, "Bard's Mandolin"); set (p, "bpm", 132); } },
+        { "Elven Forest", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Elven Shimmer"); chords (p, "Elven City");
+            set (p, "chordType", (float) CT::Add9); synth (p, "Elven Pad"); set (p, "bpm", 84); } },
+        { "Dragon's Lair Battle", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Battle Charge"); chords (p, "Clash of Armies");
+            set (p, PID::sec (ArpSection, "octave"), -1);
+            synth (p, "Low Brass"); set (p, "bpm", 152); } },
+        { "Royal Coronation", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 10); arp (p, "Royal Fanfare"); chords (p, "Coronation Hymn");
+            synth (p, "Brass Fanfare"); set (p, "bpm", 100); } },
+        { "Final Boss", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Boss Ostinato"); chords (p, "Final Battle");
+            set (p, "chordType", (float) CT::EpicFifths); set (p, PID::sec (ArpSection, "octave"), -1);
+            synth (p, "Spiccato Strings"); set (p, "bpm", 164); } },
+        { "Haunted Crypt", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); arp (p, "Haunted Crypt"); chords (p, "Haunted Crypt");
+            synth (p, "Glass Harmonica"); set (p, "bpm", 72); } },
+        { "Mystic Library", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); arp (p, "Arcane Tower"); chords (p, "Forbidden Library");
+            synth (p, "Celesta"); set (p, "bpm", 88); } },
+        { "Frozen Peaks", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 6); arp (p, "Frozen Lake"); chords (p, "Frozen Peaks");
+            set (p, "chordType", (float) CT::Sus2); synth (p, "Crystal Cave"); set (p, "bpm", 76); } },
+        { "Desert Kingdom", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); set (p, "arpMode", 1); arp (p, "Snake Charmer"); chords (p, "Desert Kingdom");
+            synth (p, "Oboe"); set (p, "bpm", 104); } },
+        { "Sea Voyage", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); arp (p, "Sailing"); chords (p, "Open Sea", "Waltz 1-2-3");
+            synth (p, "Concert Harp"); set (p, "bpm", 98); } },
+        { "Village Morning", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); set (p, "arpMode", 1); arp (p, "Shepherd's Pipe"); chords (p, "Shire Morning");
+            synth (p, "Flute"); set (p, "bpm", 92); } },
+        { "Monastery Chant", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (ArpSection, "enabled"), 0);
+            chords (p, "Phrygian Monks"); set (p, "chordType", (float) CT::Power); synth (p, "Monks' Chant"); set (p, "bpm", 64); } },
+        { "Fallen Hero Lament", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); arp (p, "Lullaby Harp"); chords (p, "Fallen Hero");
+            set (p, "follow", 0); synth (p, "Violins Legato"); set (p, "bpm", 70); } },
+        { "Cathedral Organ", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); arp (p, "Hymn"); chords (p, "Requiem");
+            set (p, "voicing", (float) Voicing::Orchestral); synth (p, "Pipe Organ"); set (p, "bpm", 72); } },
+        { "Music Box Lullaby", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); arp (p, "Music Box"); chords (p, "Wishing Star");
+            synth (p, "Music Box"); set (p, "bpm", 84); } },
+        { "Medieval Estampie", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Estampie"); chords (p, "Dorian Dance");
+            synth (p, "Hurdy-Gurdy"); set (p, "bpm", 120); } },
     };
     return presets;
 }

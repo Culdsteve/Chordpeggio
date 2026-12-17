@@ -18,9 +18,9 @@ const std::vector<ScaleDef>& scales()
         { "Locrian",          { 0, 1, 3, 5, 6, 8, 10 } },
         { "Major Pentatonic", { 0, 2, 4, 7, 9 } },
         { "Minor Pentatonic", { 0, 3, 5, 7, 10 } },
-        { "Blues",            { 0, 3, 5, 6, 7, 10 } },
-        { "Hungarian Minor",  { 0, 2, 3, 6, 7, 8, 11 } },
         { "Phrygian Dominant",{ 0, 1, 4, 5, 7, 8, 10 } },
+        { "Hungarian Minor",  { 0, 2, 3, 6, 7, 8, 11 } },
+        { "Double Harmonic",  { 0, 1, 4, 5, 7, 8, 11 } },
         { "Whole Tone",       { 0, 2, 4, 6, 8, 10 } },
         { "Japanese (In)",    { 0, 1, 5, 7, 8 } },
         { "Chromatic",        { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 } },
@@ -37,11 +37,15 @@ std::vector<std::string> scaleNames()
 
 const std::array<const char*, 12>& keyNames()
 {
-    static const std::array<const char*, 12> k { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    static const std::array<const char*, 12> k { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
     return k;
 }
 
-std::string pitchClassName (int pc) { return keyNames()[(size_t) (((pc % 12) + 12) % 12)]; }
+std::string pitchClassName (int pc)
+{
+    static const char* sharps[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    return sharps[((pc % 12) + 12) % 12];
+}
 
 std::string noteName (int midiNote, bool withOctave)
 {
@@ -84,10 +88,10 @@ int degreeToNote (int tonic, int scaleIndex, int degree)
 
 std::vector<std::string> chordTypeNames()
 {
-    return { "Triad", "7th", "9th", "6th", "Sus2", "Sus4", "Add9", "Power", "11th" };
+    return { "Triad", "7th", "9th", "Sus2", "Sus4", "Add9", "Power", "Epic 5ths", "Quartal", "Octaves" };
 }
 
-std::vector<std::string> voicingNames() { return { "Close", "Open", "Wide" }; }
+std::vector<std::string> voicingNames() { return { "Close", "Open", "Wide", "Orchestral" }; }
 
 std::vector<int> buildChord (int tonic, int scaleIndex, int degree, ChordType type,
                              int inversion, Voicing voicing)
@@ -100,12 +104,13 @@ std::vector<int> buildChord (int tonic, int scaleIndex, int degree, ChordType ty
         case ChordType::Triad:    notes = { d (0), d (2), d (4) }; break;
         case ChordType::Seventh:  notes = { d (0), d (2), d (4), d (6) }; break;
         case ChordType::Ninth:    notes = { d (0), d (2), d (4), d (6), d (8) }; break;
-        case ChordType::Sixth:    notes = { d (0), d (2), d (4), d (5) }; break;
         case ChordType::Sus2:     notes = { d (0), d (1), d (4) }; break;
         case ChordType::Sus4:     notes = { d (0), d (3), d (4) }; break;
         case ChordType::Add9:     notes = { d (0), d (2), d (4), d (8) }; break;
         case ChordType::Power:    notes = { root, root + 7, root + 12 }; break;
-        case ChordType::Eleventh: notes = { d (0), d (2), d (4), d (6), d (10) }; break;
+        case ChordType::EpicFifths: notes = { root, root + 7, root + 12, root + 19 }; break;
+        case ChordType::Quartal:  notes = { root, root + 5, root + 10, root + 15 }; break;
+        case ChordType::Octaves:  notes = { root, root + 12, root + 24 }; break;
         default:                  notes = { d (0), d (2), d (4) }; break;
     }
     // remove duplicates (small scales like pentatonics can collide)
@@ -123,6 +128,13 @@ std::vector<int> buildChord (int tonic, int scaleIndex, int degree, ChordType ty
         notes[1] -= 12;                                 // drop-2 style: second voice down an octave
     else if (voicing == Voicing::Wide && notes.size() >= 3)
         for (size_t i = 1; i < notes.size(); i += 2) notes[i] += 12;
+    else if (voicing == Voicing::Orchestral && notes.size() >= 2)
+    {
+        // contrabass doubling of the bass note an octave down, upper voices opened out
+        int bass = notes.front() - 12;
+        if (notes.size() >= 3) notes[1] += 12;
+        notes.push_back (bass);
+    }
 
     std::sort (notes.begin(), notes.end());
     for (auto& n : notes) n = std::clamp (n, 0, 127);
@@ -153,6 +165,44 @@ static std::string qualitySuffix (const std::vector<int>& iv)
     return triad;
 }
 
+// Spells scale degrees with letter names (one letter per degree in 7-note scales), so
+// D minor shows Bb rather than A#, while D harmonic minor keeps its C#.
+static std::string spellDegree (int tonic, int scaleIndex, int degree)
+{
+    auto& iv = getScale (scaleIndex).intervals;
+    const int n = (int) iv.size();
+    int note = degreeToNote (tonic, scaleIndex, degree);
+    if (n != 7) return pitchClassName (note);
+    static const int naturalPc[7] = { 0, 2, 4, 5, 7, 9, 11 };   // C D E F G A B
+    static const char letters[7] = { 'C', 'D', 'E', 'F', 'G', 'A', 'B' };
+    const int tpc = ((tonic % 12) + 12) % 12;
+    auto accidental = [] (int pc, int nat) { int a = ((pc - nat) % 12 + 12) % 12; return a > 6 ? a - 12 : a; };
+    // candidate tonic letters: the natural one, or the letters either side for black keys
+    int bestLetter = -1, bestCost = 1 << 20;
+    for (int L = 0; L < 7; ++L)
+    {
+        int a0 = accidental (tpc, naturalPc[L]);
+        if (std::abs (a0) > 1) continue;
+        int cost = 0;
+        for (int k = 0; k < 7; ++k)
+        {
+            int a = accidental ((tpc + iv[(size_t) k]) % 12, naturalPc[(L + k) % 7]);
+            cost += std::abs (a) >= 2 ? 100 : std::abs (a);
+        }
+        if (a0 > 0) cost += 1;    // tie-break: prefer flat tonic names (Bb, Eb) like key signatures
+        if (cost < bestCost) { bestCost = cost; bestLetter = L; }
+    }
+    if (bestLetter < 0) return pitchClassName (note);
+    int dIdx = ((degree % 7) + 7) % 7;
+    int L = (bestLetter + dIdx) % 7;
+    int a = accidental (((note % 12) + 12) % 12, naturalPc[L]);
+    if (std::abs (a) > 1) return pitchClassName (note);
+    std::string out (1, letters[L]);
+    if (a == 1) out += "#";
+    if (a == -1) out += "b";
+    return out;
+}
+
 std::string chordName (int tonic, int scaleIndex, int degree, ChordType type)
 {
     auto d = [&] (int k) { return degreeToNote (tonic, scaleIndex, degree + k); };
@@ -162,21 +212,38 @@ std::string chordName (int tonic, int scaleIndex, int degree, ChordType type)
 
     switch (type)
     {
-        case ChordType::Power: return pitchClassName (root) + "5";
-        case ChordType::Sus2:  return pitchClassName (root) + "sus2";
-        case ChordType::Sus4:  return pitchClassName (root) + "sus4";
+        case ChordType::Power:
+        case ChordType::EpicFifths: return spellDegree (tonic, scaleIndex, degree) + "5";
+        case ChordType::Quartal: return spellDegree (tonic, scaleIndex, degree) + "q";
+        case ChordType::Octaves: return spellDegree (tonic, scaleIndex, degree) + " oct";
+        case ChordType::Sus2:  return spellDegree (tonic, scaleIndex, degree) + "sus2";
+        case ChordType::Sus4:  return spellDegree (tonic, scaleIndex, degree) + "sus4";
         default: break;
     }
     rel (d (0)); rel (d (2)); rel (d (4));
     std::string base;
-    if (type == ChordType::Seventh || type == ChordType::Ninth || type == ChordType::Eleventh)
+    if (type == ChordType::Seventh || type == ChordType::Ninth)
         rel (d (6));
-    base = pitchClassName (root) + qualitySuffix (iv);
+    base = spellDegree (tonic, scaleIndex, degree) + qualitySuffix (iv);
     if (type == ChordType::Ninth)    base += "(9)";
-    if (type == ChordType::Eleventh) base += "(11)";
     if (type == ChordType::Add9)     base += "add9";
-    if (type == ChordType::Sixth)    base += "6";
     return base;
+}
+
+std::string chordNameWithBass (int tonic, int scaleIndex, int degree, ChordType type, int inversion, Voicing voicing)
+{
+    auto name = chordName (tonic, scaleIndex, degree, type);
+    auto notes = buildChord (tonic, scaleIndex, degree, type, inversion, voicing);
+    if (notes.empty()) return name;
+    int root = degreeToNote (tonic, scaleIndex, degree);
+    if (((notes.front() - root) % 12 + 12) % 12 != 0)
+    {
+        std::string bass = pitchClassName (notes.front());
+        for (int k : { 2, 4, 6, 8, 1, 3 })
+            if (((degreeToNote (tonic, scaleIndex, degree + k) - notes.front()) % 12 + 12) % 12 == 0) { bass = spellDegree (tonic, scaleIndex, degree + k); break; }
+        name += "/" + bass;
+    }
+    return name;
 }
 
 std::string romanNumeral (int scaleIndex, int degree)
@@ -192,5 +259,16 @@ std::string romanNumeral (int scaleIndex, int degree)
         for (auto& c : r) c = (char) std::tolower (c);
     if (degree >= n) r += "'";
     return r;
+}
+
+std::string noteNameInKey (int midiNote, int key, int scaleIndex)
+{
+    auto& iv = getScale (scaleIndex).intervals;
+    int pc = ((midiNote - key) % 12 + 12) % 12;
+    std::string name;
+    for (size_t d = 0; d < iv.size(); ++d)
+        if (iv[d] == pc) { name = spellDegree (60 + key, scaleIndex, (int) d); break; }
+    if (name.empty()) name = pitchClassName (midiNote);
+    return name + std::to_string ((int) std::floor (midiNote / 12.0) - 1);
 }
 } // namespace cp

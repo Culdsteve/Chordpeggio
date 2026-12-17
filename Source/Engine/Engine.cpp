@@ -36,9 +36,7 @@ int Engine::totalSteps (int s) const
 
 double Engine::stepTime (int s, long long k) const
 {
-    double sq = stepQuarters (s);
-    double swing = std::clamp ((double) settings.section[(size_t) s].swing, 0.0, 0.5);
-    return k * sq + ((k & 1) ? swing * sq : 0.0);
+    return k * stepQuarters (s);
 }
 
 long long Engine::firstStepAtOrAfter (int s, double p) const
@@ -85,14 +83,14 @@ void Engine::chordTonic (int lowest, const EngineSettings& s, int& tonic, int& d
     }
 }
 
-std::vector<int> Engine::chordNotesForRow (int row) const
+std::vector<int> Engine::chordNotesForRow (int row, int inversion) const
 {
     auto h = effectiveHeld();
     int lowest = h.empty() ? defaultTriad (settings)[0] : h.front();
     int tonic, off;
     chordTonic (lowest, settings, tonic, off);
     auto notes = buildChord (tonic, settings.scale, row + off, settings.chordType,
-                             settings.inversion, settings.voicing);
+                             inversion >= 0 ? inversion : settings.inversion, settings.voicing);
     return notes;
 }
 
@@ -137,7 +135,7 @@ void Engine::primeChordPool()
     lastChordRows.clear();
     if (best)
         for (auto& n : p.notes)
-            if (n.start == best->start) lastChordRows.push_back (n.row);
+            if (n.start == best->start) lastChordRows.push_back ({ n.row, n.inversion });
     rebuildChordPool();
 }
 
@@ -195,7 +193,7 @@ void Engine::fireStep (int s, long long k, double clockAt)
 
     const bool followMode = settings.follow && settings.section[ArpSection].enabled && s == ChordSection;
 
-    std::vector<int> newRows;
+    std::vector<std::pair<int, int>> newRows;
     for (auto& n : patterns[(size_t) s].notes)
     {
         if (n.start < idx - 1e-9 || n.start >= idx + 1 - 1e-9 || n.start >= total) continue;
@@ -206,9 +204,9 @@ void Engine::fireStep (int s, long long k, double clockAt)
 
         if (s == ChordSection)
         {
-            newRows.push_back (n.row);
+            newRows.push_back ({ n.row, n.inversion });
             if (followMode) continue;   // chord feeds the arp pool instead of sounding
-            auto notes = chordNotesForRow (n.row);
+            auto notes = chordNotesForRow (n.row, n.inversion);
             for (auto& x : notes) x += 12 * ss.octave;
             if (u (rng) > ss.density) continue;
             for (int x : notes) schedule (x, vel, on, on + len, ChordSection);
@@ -239,8 +237,8 @@ void Engine::fireStep (int s, long long k, double clockAt)
 void Engine::rebuildChordPool()
 {
     chordPool.clear();
-    for (int r : lastChordRows)
-        for (int x : chordNotesForRow (r))
+    for (auto [r, inv] : lastChordRows)
+        for (int x : chordNotesForRow (r, inv))
             chordPool.push_back (x + 12 * settings.section[ChordSection].octave);
     std::sort (chordPool.begin(), chordPool.end());
     chordPool.erase (std::unique (chordPool.begin(), chordPool.end()), chordPool.end());

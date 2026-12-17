@@ -106,11 +106,24 @@ int main (int argc, char** argv)
     for (auto& fp : getFactoryPresets()) fp.apply (p);
     check (true, juce::String ((int) getFactoryPresets().size()) + " factory presets apply");
 
+    {
+        bool scaleOk = true;
+        for (auto& fp : getFactoryPresets())
+            if (fp.name == juce::String ("Desert Kingdom")) { fp.apply (p); scaleOk = (int) p.apvts.getRawParameterValue ("scale")->load() == 11; }
+        check (scaleOk, "loading a progression applies its mode (Desert Kingdom -> Phrygian Dominant)");
+    }
+    p.editPattern (cp::ChordSection, [] (cp::Pattern& pat) { if (! pat.notes.empty()) pat.notes.back().inversion = 2; });
+
     juce::MemoryBlock state;
     p.getStateInformation (state);
     ChordpeggioProcessor p2;
     p2.setStateInformation (state.getData(), (int) state.getSize());
     check (p2.getPattern (cp::ArpSection).toString() == p.getPattern (cp::ArpSection).toString(), "DAW session state round trip");
+    {
+        auto c2 = p2.getPattern (cp::ChordSection);
+        check (c2.toString() == p.getPattern (cp::ChordSection).toString() && ! c2.empty() && c2.notes.back().inversion == 2,
+               "per-chord inversions survive the session round trip");
+    }
 
     // 8. Templates
     check (p.saveTemplate ("SelfTest Template"), "instrument template save");

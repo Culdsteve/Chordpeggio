@@ -1,30 +1,76 @@
 # Chordpeggio
 
-A chord + arpeggio sequencer instrument for Windows (VST3 + Standalone), built with JUCE.
-Hold a note or chord and Chordpeggio plays it back as an arpeggio, a chord progression, or
-both: with **Follow** on, the chords play through the arp pattern. It has a built-in hybrid
-synth, can host your own VST3 instruments, and records everything you hear.
+**A fantasy orchestral chord + arpeggio sequencer for Windows (VST3 + Standalone).**
+It is made for symphonic, medieval and RPG video-game music: overworlds, taverns, elven
+forests, royal courts, dungeons, battles and final bosses.
 
-The full spec it was built from is in [`PROMPT.md`](PROMPT.md).
+Hold a note or chord and Chordpeggio plays it back as a harp glissando, a lute pattern, a
+string ostinato or a brass fanfare. It can play a modal chord progression too, or both
+together: with **Follow** on, the chords play through the arp. It has a built-in
+orchestral hybrid synth (plucked strings, choirs, brass, woodwinds, bells), can host your
+own VST3 orchestral libraries, and records everything you hear.
 
-![Chordpeggio - Midnight theme](docs/screenshot-midnight.png)
+The full build spec is in [`PROMPT.md`](PROMPT.md).
+
+![Chordpeggio - Arcane Night theme](docs/screenshot-arcane-night.png)
+
+## What's new in v2: Fantasy Orchestral Edition
+
+- **139 fantasy arp presets** in 14 categories: Harp & Lyre, Lute & Bard,
+  Strings Ostinato, Battle & Boss, Celesta & Music Box, Medieval Dances,
+  Brass & Fanfare, Choir & Chant, Elven & Mystic, Dark & Dungeon,
+  Overworld & Adventure, Town & Village, Sea, Sky & Ice, and Distant Lands.
+- **126 fantasy chord progressions** in 14 categories: Heroic, Kingdom & Royal,
+  Adventure, Battle, Boss, Mystic & Elven, Dark & Dungeon, Sorrow & Lament,
+  Medieval & Modal, Distant Lands, Wonder & Magic, Peaceful & Village,
+  Sea, Sky & Ice, and Drones.
+  - Each progression has a **suggested mode**: Lydian, Dorian, Phrygian,
+    Phrygian Dominant, Harmonic or Hungarian Minor, and so on. Loading the
+    progression sets it.
+  - Each progression also has a **default orchestral rhythm**. There are 16:
+    Heroic March, Battle Drums, Fanfare, Gallop, Waltz, Choir Breath,
+    Processional, Royal Dotted and more.
+- **Invert** buttons (Arp and Chord):
+  - On the Arp, bar 1 is the motif and the other bars get random inversions of it.
+  - On the Chords, the first chord stays as it is and each following chord gets a
+    random inversion with smooth voice leading. The grid then shows names like
+    `Dm/F` and `Bb/D`.
+- **Vary** buttons make a variation of the current sequence:
+  - On the Arp: neighbour tones, octave leaps, splits, ties and passing notes.
+  - On the Chords: third-relation substitutes, passing chords and pickups.
+- **Bar select**: click a bar in the strip above any grid. From then on, only that bar
+  changes: edits, presets, Generate, Invert, Vary and Clear. Click **ALL BARS**, or the
+  bar again, to edit the whole pattern.
+- **Orchestral synth**:
+  - A Karplus-Strong **Pluck** oscillator for harp, lute, dulcimer, harpsichord and
+    pizzicato.
+  - A **vowel formant** filter for choirs and monks.
+  - **Vibrato delay**, and a **room size** control (chamber to cathedral).
+  - **42 instrument presets**.
+- **Orchestral chord types and voicing**: Epic 5ths, Quartal and Octaves chords, plus
+  an **Orchestral** voicing that doubles the bass an octave below.
+- **18 fantasy factory presets**, **8 fantasy themes** (including a light
+  **Parchment** theme), and note and chord names spelled for the key (Bb in D minor).
+- **Removed**: swing, and all pop, jazz and blues presets, progressions, scales
+  and sounds.
 
 ## Features
 
 | Area | What you get |
 |------|--------------|
-| **Arp sequencer** | Up to 8 bars, 44 presets (Up, Down, Up-Down, Cascade, Fantasy, Pinky Up, Alberti, Harp, Trance Gate, Gallop, Waterfall, Spiral…), **Generate** for random musical arps, Chord Tones / Scale Steps modes |
-| **Chord sequencer** | Rows are scale degrees I–VII over two octaves; 18 progressions × 8 rhythms; triad/7th/9th/6th/sus2/sus4/add9/power/11th; inversions; close/open/wide voicing; **Generate** |
-| **Record section** | Records the plugin's final output (what you hear). Waits for the first note, then records for 1–8 bars. Auto-quantize (grid + strength), lock to scale, overdub, loop playback, editable piano roll |
-| **Per-section controls** | Enable, bars, rate/note length (1/4 … 1/32, triplets), octave, velocity, gate, density, swing |
-| **Global** | Key, 17 scales, lock to scale, time signature, BPM with Host/Internal sync, Follow, Latch, Retrigger (Restart / Continue / Host), Play (preview without a keyboard), MIDI out channel |
-| **Editing** | Draw mode (click + drag sets length, drag notes to move, click to delete) or Paint mode (drag to paint). Right-click erases, mouse wheel sets velocity. Every note shows its note or chord name |
-| **MIDI** | MIDI in and out, **drag-and-drop to the DAW** (the *Drag* buttons), drop `.mid` files onto a grid, MIDI import/export per section, **Panic** |
-| **Sound** | Built-in **hybrid synth** (VA + morphing wavetable + FM, sub, unison, multimode filter, 2 envelopes, LFO, chorus/delay/reverb) with 32 presets; **VST3 hosting** with a scanner; **instrument templates**; **Sound off** for MIDI-out-only use |
-| **Files** | Presets (`.cpgpreset`) plus 10 factory presets, full DAW state recall, **MP3 export** (WAV fallback) |
-| **UI** | Resizable, **Maximize** button, 8 colour themes (Midnight, Neon, Sunset, Forest, Ocean, Candy, Mono Light, Ember), tooltips on every control, on-screen keyboard |
+| **Arp sequencer** | Up to 8 bars, 139 fantasy presets in categories, **Generate**, **Invert**, **Vary**, Chord Tones / Scale Steps modes |
+| **Chord sequencer** | Rows are scale degrees over two octaves. 126 progressions × 16 orchestral rhythms. Chord types: triad, 7th, 9th, sus2, sus4, add9, power, epic 5ths, quartal, octaves. Inversions per chord. Close, open, wide or orchestral voicing. **Generate**, **Invert**, **Vary** |
+| **Bar select** | A strip above each grid: work on all bars, or on just one |
+| **Record section** | Records the plugin's final output. Waits for the first note, then records 1–8 bars. Auto-quantize, lock to scale, overdub, loop playback, editable piano roll |
+| **Per-section controls** | Enable, bars, rate/note length (1/4 … 1/32, with triplets for jigs and gallops), octave, velocity, gate, density |
+| **Global** | Key, 17 scales/modes, lock to scale, time signature, BPM with Host/Internal sync, Follow, Latch, Retrigger (Restart / Continue / Host), Play, MIDI out channel |
+| **Editing** | Draw mode or Paint mode, right-click to erase, mouse wheel for velocity, **Shift + wheel** for a chord's inversion. Every note shows its name |
+| **MIDI** | MIDI in and out, **drag-and-drop to the DAW**, drop `.mid` files onto a grid, MIDI import/export per section, **Panic** |
+| **Sound** | Built-in **Orchestral Hybrid Synth**: VA, wavetable, FM, Karplus-Strong pluck, formant filter, 2 envelopes, LFO with vibrato delay, chorus, delay and hall reverb. 42 presets. Plus **VST3 hosting**, **instrument templates**, and **Sound off** for MIDI-only use |
+| **Files** | Presets (`.cpgpreset`) and 18 factory presets, full DAW state recall, **MP3 export** (WAV fallback) |
+| **UI** | Resizable, **Maximize**, 8 themes (Arcane Night, Obsidian Rune, Dragon Dusk, Elven Forest, Sunken Sea, Fairy Court, Parchment, Forge Ember), tooltips everywhere |
 
-![Sunset theme](docs/screenshot-sunset.png)
+![Parchment theme - bar 3 selected after Invert + Vary](docs/screenshot-parchment.png)
 
 ## How Arp and Chord work together
 
@@ -33,29 +79,46 @@ The full spec it was built from is in [`PROMPT.md`](PROMPT.md).
 | on  | off   | –      | Arpeggiates the notes you hold |
 | off | on    | –      | Plays the chord progression, rooted on the lowest held key |
 | on  | on    | **on** (default) | Each chord becomes the arp's note pool: **the chord plays through the arp pattern** |
-| on  | on    | off    | Chords and arp play separately (arp runs over your held notes) |
+| on  | on    | off    | Chords and arp play separately |
 | off | off   | –      | Held notes pass straight through (scale lock still applies) |
 
-**Retrigger** sets what happens when you play again after letting go. *Restart* starts the
-patterns from step 1. *Continue* picks up from where they stopped. *Host* follows the DAW
-timeline. With **Lock Scale** on, the chord progression stays in the key you picked.
+**Retrigger** sets what happens when you play again after letting go:
+
+- *Restart* starts the patterns from step 1.
+- *Continue* picks up where they stopped.
+- *Host* follows the DAW timeline.
+
+## Invert, Vary and Bar select: quick workflow
+
+1. Load a progression, for example *Battle → Clash of Armies*. The scale switches to its
+   mode and the default rhythm is loaded.
+2. Press **Invert** on the Chord section. The first chord stays as it is, and every other
+   chord gets a smooth inversion. Press it again for a new set.
+3. Click **Bar 3** in the strip above the chord grid, then press **Vary**. Only bar 3
+   changes. Press **Vary** again until you like it.
+4. On the Arp, load *Strings Ostinato → Epic Ostinato 3-3-2* and set Bars to 4. Press
+   **Invert**: bar 1 stays as the motif and bars 2–4 become inversions of it.
+5. Click **ALL BARS** to edit the whole pattern again.
 
 ## Audio examples
 
-Rendered with the built-in hybrid synth by `chordpeggio_render` (see `docs/audio`, which also
-has the MIDI for each example):
+These were rendered with the built-in Orchestral Hybrid Synth by `chordpeggio_render`.
+The MIDI for each one is in [`docs/audio`](docs/audio).
 
 | File | What it shows |
 |------|---------------|
-| `01_arp_up_glass_pluck.mp3` | Arp only, *Up-Down* over an A minor triad, Glass Pluck |
-| `02_follow_cascade_pop.mp3` | Follow: I–V–vi–IV played through the *Cascade* arp, Trance Pluck |
-| `03_chords_charleston_7ths.mp3` | Chord only: vi–ii–V–I sevenths, open voicing, Charleston rhythm, FM E-Piano |
-| `04_fantasy_epic_minor.mp3` | A minor, i–VI–III–VII through the *Fantasy* arp, Dream Keys |
-| `05_generated.mp3` | Generated arp + generated progression, swing, Wavetable Morph |
-| `06_follow_off_pad_plus_arp.mp3` | Follow off: chord pad an octave down plus a *Pinky Up* arp, Celesta |
-| `07_trance_gate_supersaw.mp3` | D minor *Trance Gate* stabs through i–VI–iv–v, Big Chords |
-| `08_acid_bassline.mp3` | E minor pentatonic *Bassline* arp with swing, Acid Bass |
-| `09_recorded_take_replayed.mp3` | Example 2 captured by the Record section (quantized), replayed on Crystal Bell |
+| `01_kingdom_overworld_pizzicato.mp3` | D major *Overworld* arp through the *World Map* progression, Pizzicato |
+| `02_tavern_jig_mandolin.mp3` | G Mixolydian *Jig* (1/8T) through *Tavern Round*, Bard's Mandolin |
+| `03_elven_forest_harp.mp3` | E Lydian add9 chords through the *Elven Shimmer* arp, Concert Harp (Karplus-Strong) |
+| `04_dragon_battle_low_brass.mp3` | D minor *Battle Charge* ostinato through *Clash of Armies*, Low Brass |
+| `05_royal_coronation_brass.mp3` | Bb major *Royal Fanfare* through *Coronation Hymn*, Brass Fanfare |
+| `06_haunted_crypt_glass.mp3` | C# harmonic minor *Haunted Crypt*, Glass Harmonica |
+| `07_requiem_cathedral_choir.mp3` | Chords only: D minor *Requiem*, orchestral voicing, Cathedral Choir (formant filter) |
+| `08_desert_kingdom_oboe.mp3` | E Phrygian Dominant *Snake Charmer* (scale steps) through *Desert Kingdom*, Oboe |
+| `09_frozen_peaks_crystal.mp3` | F# minor sus2 *Frozen Lake* through *Frozen Peaks*, Crystal Cave |
+| `10_final_boss_spiccato.mp3` | E harmonic minor epic-fifths *Boss Ostinato* through *Final Battle*, Spiccato Strings |
+| `11_invert_and_vary_lute.mp3` | A Dorian *Lute Fingerpicking* after **Invert** (bars 2–4) and **Vary** (bar 4), with *Minstrel's Lay* varied in bar 3, Lute |
+| `12_recorded_take_music_box.mp3` | Example 2 captured by the Record section (quantized), replayed on Music Box |
 
 ## Install (Windows)
 
@@ -74,7 +137,8 @@ User files are kept in `Documents\Chordpeggio\` (`Presets`, `Templates`, `MIDI`,
 ### Using your own VST instruments
 
 Click **Scan VSTs** → *Options…* → *Scan for new or updated VST3 plug-ins*, then pick an
-instrument from the **Instrument** list. **Edit VST** opens its editor. **Save Tpl** saves
+instrument from the **Instrument** list (your orchestral libraries work well here).
+**Edit VST** opens its editor. **Save Tpl** saves
 that instrument's current state as a template, which you can recall from the **Templates**
 list. If no VST is loaded, the built-in Hybrid Synth plays.
 
@@ -117,7 +181,7 @@ The engine can also be built without JUCE: `cmake -B build -DCHORDPEGGIO_BUILD_P
 ## Project layout
 
 ```
-Source/Engine/    JUCE-free core: theory, patterns, presets, sequencer engine, hybrid synth, offline render
+Source/Engine/    JUCE-free core: theory, patterns, fantasy preset libraries + Invert/Vary/bar tools, engine, orchestral synth, offline render
 Source/Plugin/    JUCE plugin: processor, editor, grids, section panels, themes, VST host, audio export
 Tools/            render_demos.cpp (CLI demos + checks), plugin_selftest.cpp (headless plugin test)
 docs/             screenshots and audio examples

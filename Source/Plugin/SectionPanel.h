@@ -56,6 +56,7 @@ private:
 
     juce::ToggleButton enableButton;
     juce::ComboBox presetBox, rhythmBox, rateBox, extraBox1, extraBox2;
+    juce::TextButton invertButton { "Invert" }, varyButton { "Vary" };
     juce::TextButton generateButton { "Generate" }, clearButton { "Clear" }, importButton { "Import" },
                      exportButton { "Export" }, recButton { "REC" }, fitButton { "Fit" };
     juce::ToggleButton paintButton { "Paint" }, quantizeButton { "Quantize" }, overdubButton { "Overdub" };
@@ -71,6 +72,12 @@ private:
 
     void applyPreset();
     void generate();
+    void invert();
+    void vary();
+    /** Replaces the pattern, but only inside the selected bar when one is selected. */
+    void applyToSelection (const cp::Pattern& full);
+    int perBar() const;
+    int bars() const;
     void setParam (const juce::String& id, float value);
     juce::Colour accent() const;
 };

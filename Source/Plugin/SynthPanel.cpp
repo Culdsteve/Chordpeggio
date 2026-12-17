@@ -5,11 +5,11 @@ using cp::SynthParams;
 
 SynthPanel::SynthPanel (ChordpeggioProcessor& p) : proc (p)
 {
-    title.setText ("HYBRID SYNTH", juce::dontSendNotification);
+    title.setText ("ORCHESTRAL HYBRID SYNTH", juce::dontSendNotification);
     title.setFont (juce::Font (juce::FontOptions (18.0f, juce::Font::bold)));
     addAndMakeVisible (title);
 
-    juce::StringArray waves { "Sine", "Saw", "Square", "Triangle", "Wavetable", "Noise" };
+    juce::StringArray waves { "Sine", "Saw", "Square", "Triangle", "Wavetable", "Noise", "Pluck (String)" };
     choices.push_back ({ "Osc A", &SynthParams::waveA, waves, 0, nullptr, nullptr });
     choices.push_back ({ "Osc B", &SynthParams::waveB, waves, 0, nullptr, nullptr });
     choices.push_back ({ "Filter", &SynthParams::filterMode, { "Low Pass", "Band Pass", "High Pass" }, 0, nullptr, nullptr });
@@ -25,14 +25,18 @@ SynthPanel::SynthPanel (ChordpeggioProcessor& p) : proc (p)
     f ("Cutoff", &SynthParams::cutoff, 0, 1);        f ("Reso", &SynthParams::resonance, 0, 1);
     f ("Flt Env", &SynthParams::filterEnv, -1, 1);   f ("Key Trk", &SynthParams::keyTrack, 0, 1);
     f ("Drive", &SynthParams::drive, 0, 1);          f ("LFO Rate", &SynthParams::lfoRate, 0.05f, 12);
-    f ("LFO Pitch", &SynthParams::lfoPitch, 0, 1);   f ("LFO Filt", &SynthParams::lfoFilter, 0, 1);
+    f ("Vibrato", &SynthParams::lfoPitch, 0, 1);     f ("LFO Filt", &SynthParams::lfoFilter, 0, 1);
+    f ("Vib Delay", &SynthParams::vibDelay, 0, 2);   f ("Pluck Ring", &SynthParams::pluckDecay, 0, 1);
+    f ("Pluck Tone", &SynthParams::pluckTone, 0, 1); f ("Formant", &SynthParams::formant, 0, 1);
+    f ("Vowel AOU", &SynthParams::vowel, 0, 1);
     f ("Amp A", &SynthParams::aA, 0.001f, 4);        f ("Amp D", &SynthParams::aD, 0.01f, 4);
     f ("Amp S", &SynthParams::aS, 0, 1);             f ("Amp R", &SynthParams::aR, 0.01f, 5);
     f ("Flt A", &SynthParams::fA, 0.001f, 4);        f ("Flt D", &SynthParams::fD, 0.01f, 4);
     f ("Flt S", &SynthParams::fS, 0, 1);             f ("Flt R", &SynthParams::fR, 0.01f, 5);
     f ("Chorus", &SynthParams::chorus, 0, 1);        f ("Delay", &SynthParams::delay, 0, 1);
     f ("Dly Time", &SynthParams::delayTime, 0.05f, 1.5f); f ("Dly Fbk", &SynthParams::delayFeedback, 0, 0.9f);
-    f ("Reverb", &SynthParams::reverb, 0, 1);        f ("Gain", &SynthParams::gain, 0, 1.5f);
+    f ("Reverb", &SynthParams::reverb, 0, 1);        f ("Room Size", &SynthParams::roomSize, 0, 1);
+    f ("Gain", &SynthParams::gain, 0, 1.5f);
 
     for (auto& c : choices)
     {
@@ -58,7 +62,7 @@ SynthPanel::SynthPanel (ChordpeggioProcessor& p) : proc (p)
         addAndMakeVisible (*fc.label);
     }
     loadFromProcessor();
-    setSize (900, 520);
+    setSize (980, 560);
     startTimerHz (4);
 }
 
@@ -68,7 +72,7 @@ void SynthPanel::loadFromProcessor()
     current = proc.getSynthParams();
     for (auto& c : choices) c.box->setSelectedItemIndex (current.*(c.field) - c.offset, juce::dontSendNotification);
     for (auto& fc : floats) fc.slider->setValue (current.*(fc.field), juce::dontSendNotification);
-    title.setText ("HYBRID SYNTH  -  " + proc.synthPresetName, juce::dontSendNotification);
+    title.setText ("ORCHESTRAL HYBRID SYNTH  -  " + proc.synthPresetName, juce::dontSendNotification);
     updating = false;
 }
 
@@ -107,7 +111,7 @@ void SynthPanel::resized()
         c.box->setBounds (s);
     }
     r.removeFromTop (8);
-    const int cols = 10;
+    const int cols = 11;
     const int rows = ((int) floats.size() + cols - 1) / cols;
     const int w = r.getWidth() / cols, h = r.getHeight() / rows;
     for (size_t i = 0; i < floats.size(); ++i)

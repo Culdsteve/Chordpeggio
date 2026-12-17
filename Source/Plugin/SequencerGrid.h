@@ -15,6 +15,10 @@ public:
     void refresh();                 // pull pattern + labels from the processor, repaint if needed
     void fitRecordView();
     bool paintMode = false;
+    /** Bar selection: -1 = all bars, otherwise edits, presets, Generate, Invert and Vary only touch this bar. */
+    int selectedBar = -1;
+    std::function<void (int)> onBarSelected;
+    void setSelectedBar (int bar);
     std::function<void (const juce::String&)> onMessage;
     std::function<void()> onPatternEdited;
 
@@ -53,6 +57,10 @@ private:
     int numRows() const;
     int totalSteps() const;
     juce::Rectangle<float> gridArea() const;
+    juce::Rectangle<float> barStripArea() const;
+    int barAtX (float x) const;
+    bool stepEditable (double step) const;
+    double barEnd (double step) const;
     float stepWidth() const;
     float rowHeight() const;
     int rowValueAt (float y) const;

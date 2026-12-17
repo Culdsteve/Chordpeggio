@@ -37,7 +37,6 @@ struct SectionSettings
     float velocity = 1.0f; // 0..1.5 multiplier
     float gate = 0.8f;     // 0.05..2 (fraction of note length)
     float density = 1.0f;  // 0..1 probability a note plays
-    float swing = 0.0f;    // 0..0.5 of a step for odd steps
 };
 
 struct EngineSettings
@@ -151,7 +150,7 @@ private:
     void updateActivity (int offset, std::vector<MidiEvent>& out);
     void primeChordPool();
     void rebuildChordPool();
-    std::vector<int> chordNotesForRow (int row) const;
+    std::vector<int> chordNotesForRow (int row, int inversion = -1) const;
     std::vector<int> effectiveHeld() const;
     double stepTime (int section, long long k) const;
     long long firstStepAtOrAfter (int section, double pos) const;
@@ -172,7 +171,8 @@ private:
     std::vector<int> held, latched;
     bool active = false;
     bool hostWasPlaying = false;
-    std::vector<int> chordPool, lastChordRows;
+    std::vector<int> chordPool;
+    std::vector<std::pair<int, int>> lastChordRows; // (row, inversion)
     std::vector<Voice> voices;
     std::mt19937 rng { 1234 };
 

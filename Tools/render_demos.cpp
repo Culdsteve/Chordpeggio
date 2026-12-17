@@ -2,6 +2,7 @@
 // and runs a few sanity checks. Usage: chordpeggio_render <output-folder>
 #include "../Source/Engine/OfflineRender.h"
 #include "../Source/Engine/Presets.h"
+#include "../Source/Engine/HybridSynth.h"
 #include <cstdio>
 #include <fstream>
 #include <random>
@@ -60,8 +61,8 @@ static void setArp (Demo& d, const char* preset, int bars)
 static void setChords (Demo& d, const char* prog, const char* rhythm)
 {
     int bars = 4;
-    d.pats[ChordSection] = makeChordPattern (chordProgressions()[(size_t) findProg (prog)],
-                                             chordRhythms()[(size_t) findRhythm (rhythm)],
+    auto& pr = chordProgressions()[(size_t) findProg (prog)];
+    d.pats[ChordSection] = makeChordPattern (pr, chordRhythms()[(size_t) (rhythm ? findRhythm (rhythm) : pr.rhythm)],
                                              d.s.timeSig, d.s.section[ChordSection].rate, bars);
     d.s.section[ChordSection].bars = bars;
 }
@@ -81,6 +82,28 @@ static void check (bool ok, const char* what)
     if (! ok) ++failures;
 }
 
+static bool sameNotes (const std::vector<SeqNote>& a, const std::vector<SeqNote>& b)
+{
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (a[i].start != b[i].start || a[i].length != b[i].length || a[i].row != b[i].row || a[i].inversion != b[i].inversion) return false;
+    return true;
+}
+
+static std::vector<SeqNote> notesOutsideBar (const Pattern& p, int bar, int perBar)
+{
+    std::vector<SeqNote> v;
+    for (auto& n : p.notes) if (n.start < bar * perBar || n.start >= (bar + 1) * perBar) v.push_back (n);
+    return v;
+}
+
+static double rms (const std::vector<float>& x, size_t from, size_t to)
+{
+    double s = 0; to = std::min (to, x.size());
+    for (size_t i = from; i < to; ++i) s += (double) x[i] * x[i];
+    return to > from ? std::sqrt (s / (double) (to - from)) : 0.0;
+}
+
 static void runChecks()
 {
     std::printf ("Sanity checks\n");
@@ -88,36 +111,138 @@ static void runChecks()
     check (snapToScale (61, 0, 0) == 60, "scale lock snaps C# to C in C major");
     check (chordName (60, 0, 5, ChordType::Triad) == "Am", "vi in C major is Am");
     check (chordName (60, 0, 4, ChordType::Seventh) == "G7", "V7 in C major is G7");
-    check (chordName (60, 0, 6, ChordType::Seventh) == "Bm7b5", "vii7 in C major is Bm7b5");
+    check (chordNameWithBass (60, 0, 0, ChordType::Triad, 1, Voicing::Close) == "C/E", "first inversion is named C/E");
+    check (chordName (62, 1, 5, ChordType::Triad) == "Bb", "D minor VI is spelled Bb");
+    check (noteNameInKey (70, 2, 1) == "Bb4" && noteNameInKey (68, 4, 0) == "G#4", "note labels follow the key (Bb in D minor, G# in E major)");
+    check (chordName (62, 2, 6, ChordType::Triad) == "C#dim", "D harmonic minor vii is spelled C#dim");
+    check (chordName (64, 11, 0, ChordType::Triad) == "E" && chordName (64, 11, 1, ChordType::Triad) == "F", "E Phrygian Dominant I-bII = E-F");
+    check (chordNameWithBass (62, 1, 5, ChordType::Triad, 2, Voicing::Close) == "Bb/F", "inversion bass is spelled in key (Bb/F)");
+    check (buildChord (60, 0, 0, ChordType::EpicFifths, 0, Voicing::Close).size() == 4, "epic fifths chord has 4 notes");
 
-    // Arp up over C-E-G for one bar of 16ths -> 16 notes, starting at C4
+    // ---- libraries
+    check (arpPresets().size() >= 100, "at least 100 fantasy arp presets");
+    check (chordProgressions().size() >= 100, "at least 100 fantasy chord progressions");
+    bool rowsOk = true;
+    for (auto& a : arpPresets()) { auto p = makeArpPattern (a, TimeSig(), 1); for (auto& n : p.notes) rowsOk &= n.row >= 0 && n.row <= 11; rowsOk &= ! p.empty(); }
+    check (rowsOk, "every arp preset builds notes inside the 12-row grid");
+    bool progOk = true;
+    for (auto& c : chordProgressions())
+    {
+        progOk &= c.scale >= 0 && c.scale < (int) scales().size() - 1 && c.rhythm >= 0 && c.rhythm < (int) chordRhythms().size();
+        for (int d : c.degrees) progOk &= d >= 0 && d <= 13;
+        std::string n = c.name;
+        progOk &= n.find ("Pop") == std::string::npos && n.find ("Jazz") == std::string::npos && n.find ("Blues") == std::string::npos;
+    }
+    check (progOk, "progressions have valid scales/rhythms and no pop/jazz/blues entries");
+    bool noBlues = true; for (auto& s : scales()) noBlues &= std::string (s.name).find ("Blues") == std::string::npos;
+    check (noBlues, "no blues scale");
+
+    // ---- playback
     Demo d; d.s.section[ChordSection].enabled = false;
-    setArp (d, "Up", 1);
+    setArp (d, "Mountain Pass", 1);
     auto notes = renderNotes (d.s, d.pats, { 60, 64, 67 }, 4.0);
-    check (notes.size() == 16, "arp Up plays 16 sixteenth notes per bar");
+    check (notes.size() == 16, "arp plays 16 sixteenth notes per bar");
     check (! notes.empty() && notes[0].note == 60 && notes[3].note == 72, "arp rows wrap upward through octaves");
 
-    // Follow: chord progression drives arp pool
-    Demo f; setArp (f, "Up", 1); setChords (f, "Pop I-V-vi-IV", "Whole");
+    Demo f; setArp (f, "Mountain Pass", 1); setChords (f, "Hero's Dawn", "Sustained");
     auto fn = renderNotes (f.s, f.pats, { 60 }, 16.0);
-    bool secondBarIsG = false;
-    for (auto& n : fn) if (std::abs (n.startQ - 4.0) < 1e-3) secondBarIsG = (n.note % 12 == 7);
-    check (secondBarIsG, "Follow: bar 2 arpeggiates the V chord (G)");
+    bool secondBarIsF = false;
+    for (auto& n : fn) if (std::abs (n.startQ - 4.0) < 1e-3) secondBarIsF = (n.note % 12 == 5);
+    check (secondBarIsF, "Follow: bar 2 arpeggiates the IV chord (F)");
 
-    // Chord only
-    Demo c; c.s.section[ArpSection].enabled = false; setChords (c, "Pop I-V-vi-IV", "Whole");
+    Demo c; c.s.section[ArpSection].enabled = false; setChords (c, "Hero's Dawn", "Sustained");
     auto cn = renderNotes (c.s, c.pats, { 60 }, 16.0);
     check (cn.size() == 12, "chord section plays 4 triads (12 notes)");
 
-    // Follow off: both sound
-    Demo b; b.s.follow = false; setArp (b, "Up", 1); setChords (b, "Pop I-V-vi-IV", "Whole");
+    Demo b; b.s.follow = false; setArp (b, "Mountain Pass", 1); setChords (b, "Hero's Dawn", "Sustained");
     auto bn = renderNotes (b.s, b.pats, { 60, 64, 67 }, 4.0);
     check (bn.size() == 16 + 3, "Follow off: arp and chord play separately");
 
-    // Record: capture what you hear and quantize it
+    // ---- Invert / Vary / bar select
+    std::mt19937 rng (11);
+    const int pb = 16;
+    {
+        int bars = 4;
+        auto prog = makeChordPattern (chordProgressions()[(size_t) findProg ("Oath of Knights")], chordRhythms()[0], TimeSig(), Rate::Sixteenth, bars);
+        auto inv = invertChords (prog, rng, 60, 0, 0, ChordType::Triad, Voicing::Close, 0, pb, bars, -1);
+        bool firstKept = inv.notes[0].inversion < 0 || inv.notes[0].inversion == 0;
+        int set = 0; for (auto& n : inv.notes) if (n.inversion > 0) ++set;
+        check (firstKept && set > 0, "Invert (chords) keeps the first chord and inverts the others");
+        // voice leading: average top-note jump is smaller than with root positions
+        auto jump = [&] (const Pattern& p)
+        {
+            double j = 0; std::vector<int> prev;
+            for (auto& n : p.notes)
+            {
+                auto ch = buildChord (60, 0, n.row, ChordType::Triad, n.inversion < 0 ? 0 : n.inversion, Voicing::Close);
+                if (! prev.empty()) j += std::abs ((ch.front() + ch.back()) - (prev.front() + prev.back()));
+                prev = ch;
+            }
+            return j;
+        };
+        check (jump (inv) <= jump (prog), "Invert (chords) gives smoother voice leading than root position");
+        auto inv2 = invertChords (prog, rng, 60, 0, 0, ChordType::Triad, Voicing::Close, 0, pb, bars, 2);
+        check (sameNotes (notesOutsideBar (inv2, 2, pb), notesOutsideBar (prog, 2, pb)), "Invert on bar 3 leaves the other bars untouched");
+
+        auto var = varyChords (prog, rng, pb, bars, -1, 13);
+        check (! sameNotes (var.notes, prog.notes), "Vary (chords) changes the progression");
+        check (var.notes[0].row == prog.notes[0].row && var.notes[0].start == 0, "Vary (chords) keeps the home chord");
+        auto var2 = varyChords (prog, rng, pb, bars, 1, 13);
+        check (sameNotes (notesOutsideBar (var2, 1, pb), notesOutsideBar (prog, 1, pb)) && ! sameNotes (var2.notes, prog.notes),
+               "Vary on bar 2 only changes bar 2");
+    }
+    {
+        auto arp = makeArpPattern (arpPresets()[(size_t) findArp ("Lute Fingerpicking")], TimeSig(), 4);
+        auto inv = invertArp (arp, rng, pb, 4, -1, 11);
+        std::vector<SeqNote> b1, i1; for (auto& n : arp.notes) if (n.start < pb) b1.push_back (n);
+        for (auto& n : inv.notes) if (n.start < pb) i1.push_back (n);
+        bool shifted = false;
+        for (auto& n : inv.notes) if (n.start >= pb) for (auto& m : arp.notes) if (m.start == n.start && m.row != n.row) shifted = true;
+        check (sameNotes (b1, i1) && shifted, "Invert (arp) keeps bar 1 as the motif and inverts the following bars");
+        auto inv3 = invertArp (arp, rng, pb, 4, 3, 11);
+        check (sameNotes (notesOutsideBar (inv3, 3, pb), notesOutsideBar (arp, 3, pb)) && ! sameNotes (inv3.notes, arp.notes),
+               "Invert (arp) on bar 4 only changes bar 4");
+        auto v = varyArp (arp, rng, pb, 4, -1, 11);
+        check (! sameNotes (v.notes, arp.notes), "Vary (arp) makes a variation");
+        auto v2 = varyArp (arp, rng, pb, 4, 2, 11);
+        check (sameNotes (notesOutsideBar (v2, 2, pb), notesOutsideBar (arp, 2, pb)) && ! sameNotes (v2.notes, arp.notes),
+               "Vary (arp) on bar 3 only changes bar 3");
+        Pattern empty;
+        auto merged = mergeRange (arp, empty, barRange (0, pb, 4));
+        check (merged.notes.size() == arp.notes.size() - b1.size(), "Clear on a selected bar only clears that bar");
+        auto gen = mergeRange (arp, generateArp (rng, TimeSig(), Rate::Sixteenth, 4), barRange (1, pb, 4));
+        check (sameNotes (notesOutsideBar (gen, 1, pb), notesOutsideBar (arp, 1, pb)), "Generate on a selected bar only replaces that bar");
+    }
+
+    // ---- per-chord inversion reaches the engine
+    {
+        Demo iv; iv.s.section[ArpSection].enabled = false; setChords (iv, "Tonic Drone", "Sustained");
+        iv.pats[ChordSection].notes[0].inversion = 1;
+        auto in = renderNotes (iv.s, iv.pats, { 60 }, 4.0);
+        int lowest = 127; for (auto& n : in) lowest = std::min (lowest, n.note);
+        check (lowest == 64, "a chord's own inversion is played (C major 1st inversion starts on E)");
+    }
+
+    // ---- synth: plucked strings ring and decay, choir formants are stable
+    {
+        std::vector<MidiEvent> ev { MidiEvent::noteOn (1, 57, 110, 0) };
+        HybridSynth sy; sy.prepare (44100, 44100); sy.params = synth ("Concert Harp");
+        std::vector<float> l (44100 * 3), r (44100 * 3);
+        for (int i = 0; i < 3; ++i) sy.render (i == 0 ? ev : std::vector<MidiEvent>(), l.data() + i * 44100, r.data() + i * 44100, 44100);
+        double early = rms (l, 0, 8820), late = rms (l, 44100 * 2, 44100 * 3);
+        check (early > 0.01 && late < early * 0.5, "Pluck (Karplus-Strong) harp rings and decays");
+        HybridSynth ch; ch.prepare (44100, 44100); ch.params = synth ("Cathedral Choir");
+        std::vector<float> cl (44100), cr (44100);
+        ch.render ({ MidiEvent::noteOn (1, 60, 100, 0), MidiEvent::noteOn (1, 64, 100, 0) }, cl.data(), cr.data(), 44100);
+        bool finite = true; for (auto x : cl) finite &= std::isfinite (x);
+        check (finite && rms (cl, 22050, 44100) > 0.01, "choir formant filter renders a stable signal");
+        check (synthPresets().size() >= 36, "at least 36 orchestral / medieval instrument presets");
+    }
+
+    // ---- Record: capture what you hear and quantize it
     Engine e; e.settings.section[ChordSection].enabled = false;
     e.settings.bpm = 120; e.settings.syncToHost = false;
-    e.patterns[ArpSection] = makeArpPattern (arpPresets()[0], e.settings.timeSig, 1);
+    e.patterns[ArpSection] = makeArpPattern (arpPresets()[(size_t) findArp ("Mountain Pass")], e.settings.timeSig, 1);
     e.settings.section[RecordSection].bars = 1;
     e.prepare (48000);
     e.requestRecord();
@@ -138,47 +263,62 @@ int main (int argc, char** argv)
     runChecks();
     std::string dir = argc > 1 ? argv[1] : ".";
     std::vector<Demo> demos;
+    // keys as MIDI roots: D=50/62, G=55, E=52, Bb=58, C#=49, A=57, F#=54, F=53
 
-    { Demo d; d.file = "01_arp_up_glass_pluck"; d.s.section[ChordSection].enabled = false; d.s.bpm = 118;
-      setArp (d, "Up-Down", 1); d.held = { 57, 60, 64 }; d.synthName = "Glass Pluck"; demos.push_back (d); }
+    { Demo d; d.file = "01_kingdom_overworld_pizzicato"; d.s.bpm = 112; d.s.scale = 0;
+      setArp (d, "Overworld", 1); setChords (d, "World Map", nullptr); d.held = { 62 };
+      d.synthName = "Pizzicato"; demos.push_back (d); }
 
-    { Demo d; d.file = "02_follow_cascade_pop"; d.s.bpm = 124;
-      setArp (d, "Cascade", 1); setChords (d, "Pop I-V-vi-IV", "Whole"); d.held = { 60 };
-      d.synthName = "Trance Pluck"; demos.push_back (d); }
+    { Demo d; d.file = "02_tavern_jig_mandolin"; d.s.bpm = 132; d.s.scale = 7;
+      setArp (d, "Jig", 1); setChords (d, "Tavern Round", "Ostinato Pulse"); d.held = { 55 };
+      d.synthName = "Bard's Mandolin"; demos.push_back (d); }
 
-    { Demo d; d.file = "03_chords_charleston_7ths"; d.s.bpm = 100; d.s.section[ArpSection].enabled = false;
-      d.s.chordType = ChordType::Seventh; d.s.voicing = Voicing::Open;
-      setChords (d, "Circle vi-ii-V-I", "Charleston"); d.held = { 60 }; d.synthName = "FM E-Piano"; demos.push_back (d); }
+    { Demo d; d.file = "03_elven_forest_harp"; d.s.bpm = 84; d.s.scale = 6; d.s.chordType = ChordType::Add9;
+      setArp (d, "Elven Shimmer", 1); setChords (d, "Elven City", nullptr); d.held = { 52 };
+      d.synthName = "Concert Harp"; demos.push_back (d); }
 
-    { Demo d; d.file = "04_fantasy_epic_minor"; d.s.bpm = 110; d.s.scale = 1; d.s.key = 9; // A minor
-      setArp (d, "Fantasy", 1); setChords (d, "Epic i-VI-III-VII", "Whole"); d.held = { 57 };
-      d.s.section[ArpSection].octave = 0; d.synthName = "Dream Keys"; demos.push_back (d); }
+    { Demo d; d.file = "04_dragon_battle_low_brass"; d.s.bpm = 152; d.s.scale = 1;
+      setArp (d, "Battle Charge", 1); setChords (d, "Clash of Armies", nullptr); d.held = { 50 };
+      d.s.section[ArpSection].octave = -1; d.synthName = "Low Brass"; demos.push_back (d); }
 
-    { Demo d; d.file = "05_generated"; d.s.bpm = 128; std::mt19937 rng (7);
-      d.s.section[ArpSection].bars = 2;
-      d.pats[ArpSection] = generateArp (rng, d.s.timeSig, Rate::Sixteenth, 2);
-      d.pats[ChordSection] = generateChords (rng, d.s.timeSig, d.s.section[ChordSection].rate, 4);
-      d.held = { 62 }; d.synthName = "Wavetable Morph"; d.s.section[ArpSection].swing = 0.12f; demos.push_back (d); }
+    { Demo d; d.file = "05_royal_coronation_brass"; d.s.bpm = 100; d.s.scale = 0;
+      setArp (d, "Royal Fanfare", 1); setChords (d, "Coronation Hymn", nullptr); d.held = { 58 };
+      d.synthName = "Brass Fanfare"; demos.push_back (d); }
 
-    { Demo d; d.file = "06_follow_off_pad_plus_arp"; d.s.bpm = 96; d.s.follow = false;
-      setArp (d, "Pinky Up", 1); setChords (d, "Sad vi-IV-I-V", "Whole");
-      d.s.section[ChordSection].octave = -1; d.s.section[ChordSection].velocity = 0.6f;
-      d.held = { 64, 67, 71 }; d.synthName = "Celesta"; demos.push_back (d); }
+    { Demo d; d.file = "06_haunted_crypt_glass"; d.s.bpm = 72; d.s.scale = 2;
+      setArp (d, "Haunted Crypt", 1); setChords (d, "Haunted Crypt", nullptr); d.held = { 61 };
+      d.synthName = "Glass Harmonica"; demos.push_back (d); }
 
-    { Demo d; d.file = "07_trance_gate_supersaw"; d.s.bpm = 138; d.s.scale = 1; d.s.key = 2;
-      setArp (d, "Trance Gate", 1); setChords (d, "Dark i-VI-iv-v", "Whole"); d.held = { 50 };
-      d.s.section[ArpSection].gate = 0.6f; d.synthName = "Big Chords"; demos.push_back (d); }
+    { Demo d; d.file = "07_requiem_cathedral_choir"; d.s.bpm = 66; d.s.scale = 1; d.s.voicing = Voicing::Orchestral;
+      d.s.section[ArpSection].enabled = false; setChords (d, "Requiem", nullptr); d.held = { 62 };
+      d.synthName = "Cathedral Choir"; demos.push_back (d); }
 
-    { Demo d; d.file = "08_acid_bassline"; d.s.bpm = 126; d.s.scale = 10; d.s.key = 4;
-      d.s.section[ChordSection].enabled = false; setArp (d, "Bassline", 1); d.held = { 40, 47 };
-      d.s.section[ArpSection].swing = 0.2f; d.synthName = "Acid Bass"; demos.push_back (d); }
+    { Demo d; d.file = "08_desert_kingdom_oboe"; d.s.bpm = 104; d.s.scale = 11; d.s.arpMode = ArpMode::ScaleSteps;
+      setArp (d, "Snake Charmer", 1); setChords (d, "Desert Kingdom", nullptr); d.held = { 64 };
+      d.synthName = "Oboe"; demos.push_back (d); }
+
+    { Demo d; d.file = "09_frozen_peaks_crystal"; d.s.bpm = 76; d.s.scale = 1; d.s.chordType = ChordType::Sus2;
+      setArp (d, "Frozen Lake", 1); setChords (d, "Frozen Peaks", nullptr); d.held = { 54 };
+      d.synthName = "Crystal Cave"; demos.push_back (d); }
+
+    { Demo d; d.file = "10_final_boss_spiccato"; d.s.bpm = 164; d.s.scale = 2; d.s.chordType = ChordType::EpicFifths;
+      setArp (d, "Boss Ostinato", 1); setChords (d, "Final Battle", nullptr); d.held = { 52 };
+      d.s.section[ArpSection].octave = -1; d.synthName = "Spiccato Strings"; demos.push_back (d); }
+
+    { Demo d; d.file = "11_invert_and_vary_lute"; d.s.bpm = 96; d.s.scale = 4; std::mt19937 rng (5);
+      setArp (d, "Lute Fingerpicking", 4);
+      d.pats[ArpSection] = invertArp (d.pats[ArpSection], rng, 16, 4, -1, 11);
+      d.pats[ArpSection] = varyArp (d.pats[ArpSection], rng, 16, 4, 3, 11);
+      setChords (d, "Minstrel's Lay", nullptr);
+      d.pats[ChordSection] = varyChords (d.pats[ChordSection], rng, 16, 4, 2, 13);
+      d.held = { 57 }; d.synthName = "Lute"; demos.push_back (d); }
 
     std::printf ("\nRendering demos to %s\n", dir.c_str());
     for (auto& d : demos)
     {
         double quarters = d.bars * d.s.timeSig.quartersPerBar() * 2; // two passes of a 4-bar loop
         std::vector<float> l, r;
-        renderAudio (d.s, d.pats, synth (d.synthName), d.held, quarters, 44100, 2.5, l, r);
+        renderAudio (d.s, d.pats, synth (d.synthName), d.held, quarters, 44100, 3.0, l, r);
         float peak = 0; for (auto x : l) peak = std::max (peak, std::abs (x));
         normalize (l, r);
         save (dir + "/" + d.file + ".wav", writeWav (l, r, 44100));
@@ -187,7 +327,7 @@ int main (int argc, char** argv)
         std::printf ("  %-32s %5zu notes  peak %.2f  synth: %s\n", d.file.c_str(), notes.size(), peak, d.synthName);
     }
 
-    // Record demo: capture demo 2's output, quantized, then replay it on another synth.
+    // Record demo: capture the tavern jig's output, quantized, then replay it on the music box.
     {
         auto& src = demos[1];
         double quarters = 16;
@@ -198,11 +338,11 @@ int main (int argc, char** argv)
         std::array<Pattern, NumSections> pats;
         pats[RecordSection] = notesToRecordPattern (notes, rateToQuarters (Rate::Sixteenth));
         std::vector<float> l, r;
-        renderAudio (s, pats, synth ("Crystal Bell"), {}, quarters * 2, 44100, 2.5, l, r, true);
+        renderAudio (s, pats, synth ("Music Box"), {}, quarters * 2, 44100, 2.5, l, r, true);
         normalize (l, r);
-        save (dir + "/09_recorded_take_replayed.wav", writeWav (l, r, 44100));
-        save (dir + "/09_recorded_take_replayed.mid", writeMidiFile (notes, s.bpm, s.timeSig));
-        std::printf ("  %-32s %5zu notes  synth: Crystal Bell (record playback)\n", "09_recorded_take_replayed", notes.size());
+        save (dir + "/12_recorded_take_music_box.wav", writeWav (l, r, 44100));
+        save (dir + "/12_recorded_take_music_box.mid", writeMidiFile (notes, s.bpm, s.timeSig));
+        std::printf ("  %-32s %5zu notes  synth: Music Box (record playback)\n", "12_recorded_take_music_box", notes.size());
     }
 
     std::printf ("\n%s (%d failures)\n", failures ? "CHECKS FAILED" : "All checks passed", failures);

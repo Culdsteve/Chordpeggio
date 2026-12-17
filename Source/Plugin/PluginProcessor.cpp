@@ -69,7 +69,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout ChordpeggioProcessor::create
         flt (PID::sec (s, "velocity"), n + " Velocity", 0.0f, 1.5f, s == ChordSection ? 0.8f : 1.0f);
         flt (PID::sec (s, "gate"), n + " Gate", 0.05f, 2.0f, ss.gate);
         flt (PID::sec (s, "density"), n + " Density", 0.0f, 1.0f, 1.0f);
-        flt (PID::sec (s, "swing"), n + " Swing", 0.0f, 0.5f, 0.0f);
     }
     return { ps.begin(), ps.end() };
 }
@@ -79,9 +78,12 @@ ChordpeggioProcessor::ChordpeggioProcessor()
       apvts (*this, nullptr, "PARAMS", createLayout())
 {
     auto s = buildSettings();
-    engine.patterns[ArpSection] = makeArpPattern (arpPresets()[0], s.timeSig, 1);
+    const ArpPreset* ap = &arpPresets()[0];
+    for (auto& a : arpPresets()) if (std::string (a.name) == "Lute Fingerpicking") { ap = &a; break; }
+    engine.patterns[ArpSection] = makeArpPattern (*ap, s.timeSig, 1);
     int bars = 4;
-    engine.patterns[ChordSection] = makeChordPattern (chordProgressions()[0], chordRhythms()[0], s.timeSig, s.section[ChordSection].rate, bars);
+    auto& pr = chordProgressions()[0];
+    engine.patterns[ChordSection] = makeChordPattern (pr, chordRhythms()[(size_t) pr.rhythm], s.timeSig, s.section[ChordSection].rate, bars);
     for (auto& sp : synthPresets())
         if (synthPresetName == sp.name) pendingSynth = sp.params;
 }
@@ -129,7 +131,6 @@ EngineSettings ChordpeggioProcessor::buildSettings() const
         ss.velocity = p (PID::sec (i, "velocity"));
         ss.gate = p (PID::sec (i, "gate"));
         ss.density = p (PID::sec (i, "density"));
-        ss.swing = p (PID::sec (i, "swing"));
     }
     s.recordPlayback = s.section[RecordSection].enabled;
     return s;
