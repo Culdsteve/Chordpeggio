@@ -1,4 +1,4 @@
-CHORDPEGGIO v2 (Fantasy Orchestral Edition) - Windows install
+CHORDPEGGIO v3 (Fantasy Orchestral + Cutscenes & Magic FX) - Windows install
 ==============================
 
 VST3 plug-in
@@ -15,6 +15,10 @@ Standalone app
 
 Quick tips
   - Pick a factory preset (Kingdom Overworld, Tavern Jig, Dragon's Lair Battle...).
+  - For cutscenes and ambience, try the "Cutscene" and "Ambient" presets.
+    For spells and game events, try the "Magic FX" presets (Spell Cast,
+    Fairy Sparkle, Portal, Level Up, Thunder...). Hold one key to fire them.
+  - Edit Synth > Pitch Env / Pitch Time shapes the swoops and zaps of FX sounds.
   - Invert: random inversions based on the first chord / first arp bar.
   - Vary: a variation of the current sequence.
   - Click a bar in the strip above a grid to change only that bar

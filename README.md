@@ -14,6 +14,44 @@ The full build spec is in [`PROMPT.md`](PROMPT.md).
 
 ![Chordpeggio - Arcane Night theme](docs/screenshot-arcane-night.png)
 
+## What's new in v3: Cutscenes, Ambience and Magic Sound Effects
+
+- **Ambient & Cutscene sounds**: 12 slow, wide synth presets for story scenes, title
+  screens and exploration. They include Cutscene Strings Swell, Misty Vale, Starlit Sky,
+  Ancient Ruins Pad, Memory Flashback, Dream Sequence, Sunrise Over the Kingdom, Celestial
+  Choir Pad, Underworld Drone, Sorrowful Wind, Fog Bells and Ocean of Stars.
+- **Magic sound effects**: 15 synth presets for spells and game events. They include
+  Spell Cast, Fairy Sparkle, Healing Light, Portal Swirl, Teleport Zap, Ice Shards,
+  Fireball Whoosh, Thunder Strike, Magic Riser, Level Up Chime, Treasure Shimmer, Curse,
+  Summoning Rumble, Wind Gust and Item Pickup.
+  - They use a new **pitch envelope** (Pitch Env ±48 semitones, Pitch Time), which makes
+    the swoops, zaps and risers.
+- **26 new arp presets**:
+  - *Ambient & Cutscene* (12): Slow Bloom, Distant Bells, Cutscene Swell, Memory Echo,
+    Starfield, Dawn Breaks and more.
+  - *Magic FX* (14): Spell Glissando Up, Sparkle Burst, Healing Cascade, Portal Spiral,
+    Teleport Blips, Level Up, Treasure Chest, Item Get, Frost Shards, Fire Burst, Thunder
+    Roll, Curse Wobble, Summon Circle and Wand Wave.
+- **20 new chord progressions**:
+  - *Cutscene & Ambient* (14): Prologue, Once Upon a Time, Flashback, Starlit Camp,
+    Ancient Prophecy, The Gods Awaken, Misty Ruins, Hero's Farewell, World Map Reveal,
+    Dark Omen, Eclipse, Ascension, Lost in Time and Credits Roll.
+  - *Magic & Mystery* (6): Spell Chord, Portal Opens, Curse Chord, Enchantment, Arcane
+    Ritual and Fairy Ring Chords.
+- **18 new factory presets**, in their own sections of the preset menu:
+  - *Cutscene*: Prologue, Flashback, Starlit Camp, The Gods Awaken.
+  - *Ambient*: Misty Ruins, Underworld, Ocean of Stars.
+  - *Magic FX*: Spell Cast, Fairy Sparkle, Healing Light, Portal, Level Up, Treasure,
+    Ice Shards, Fireball, Thunder, Curse, Summoning.
+- The synth preset menu is now grouped by family: Strings, Plucked, Mallets & Bells,
+  Brass, Woodwinds, Voices & Choir, Keys, Organ & Folk, Pads & Atmospheres, Ambient &
+  Cutscene, and Magic Sound Effects.
+
+Totals: **165 arp presets**, **146 chord progressions**, **69 synth presets**, **36
+factory presets**.
+
+![Magic sound effects menu](docs/screenshot-magic-fx-menu.png)
+
 ## What's new in v2: Fantasy Orchestral Edition
 
 - **139 fantasy arp presets** in 14 categories: Harp & Lyre, Lute & Bard,
@@ -58,16 +96,16 @@ The full build spec is in [`PROMPT.md`](PROMPT.md).
 
 | Area | What you get |
 |------|--------------|
-| **Arp sequencer** | Up to 8 bars, 139 fantasy presets in categories, **Generate**, **Invert**, **Vary**, Chord Tones / Scale Steps modes |
-| **Chord sequencer** | Rows are scale degrees over two octaves. 126 progressions × 16 orchestral rhythms. Chord types: triad, 7th, 9th, sus2, sus4, add9, power, epic 5ths, quartal, octaves. Inversions per chord. Close, open, wide or orchestral voicing. **Generate**, **Invert**, **Vary** |
+| **Arp sequencer** | Up to 8 bars, 165 fantasy presets (incl. Ambient & Cutscene and Magic FX) in categories, **Generate**, **Invert**, **Vary**, Chord Tones / Scale Steps modes |
+| **Chord sequencer** | Rows are scale degrees over two octaves. 146 progressions (incl. Cutscene & Ambient and Magic & Mystery) × 16 orchestral rhythms. Chord types: triad, 7th, 9th, sus2, sus4, add9, power, epic 5ths, quartal, octaves. Inversions per chord. Close, open, wide or orchestral voicing. **Generate**, **Invert**, **Vary** |
 | **Bar select** | A strip above each grid: work on all bars, or on just one |
 | **Record section** | Records the plugin's final output. Waits for the first note, then records 1–8 bars. Auto-quantize, lock to scale, overdub, loop playback, editable piano roll |
 | **Per-section controls** | Enable, bars, rate/note length (1/4 … 1/32, with triplets for jigs and gallops), octave, velocity, gate, density |
 | **Global** | Key, 17 scales/modes, lock to scale, time signature, BPM with Host/Internal sync, Follow, Latch, Retrigger (Restart / Continue / Host), Play, MIDI out channel |
 | **Editing** | Draw mode or Paint mode, right-click to erase, mouse wheel for velocity, **Shift + wheel** for a chord's inversion. Every note shows its name |
 | **MIDI** | MIDI in and out, **drag-and-drop to the DAW**, drop `.mid` files onto a grid, MIDI import/export per section, **Panic** |
-| **Sound** | Built-in **Orchestral Hybrid Synth**: VA, wavetable, FM, Karplus-Strong pluck, formant filter, 2 envelopes, LFO with vibrato delay, chorus, delay and hall reverb. 42 presets. Plus **VST3 hosting**, **instrument templates**, and **Sound off** for MIDI-only use |
-| **Files** | Presets (`.cpgpreset`) and 18 factory presets, full DAW state recall, **MP3 export** (WAV fallback) |
+| **Sound** | Built-in **Orchestral Hybrid Synth**: VA, wavetable, FM, Karplus-Strong pluck, formant filter, pitch envelope, 2 envelopes, LFO with vibrato delay, chorus, delay and hall reverb. 69 presets, including ambient pads and magic sound effects. Plus **VST3 hosting**, **instrument templates**, and **Sound off** for MIDI-only use |
+| **Files** | Presets (`.cpgpreset`) and 36 factory presets (scenes, cutscenes, ambience, magic FX), full DAW state recall, **MP3 export** (WAV fallback) |
 | **UI** | Resizable, **Maximize**, 8 themes (Arcane Night, Obsidian Rune, Dragon Dusk, Elven Forest, Sunken Sea, Fairy Court, Parchment, Forge Ember), tooltips everywhere |
 
 ![Parchment theme - bar 3 selected after Invert + Vary](docs/screenshot-parchment.png)
@@ -119,6 +157,14 @@ The MIDI for each one is in [`docs/audio`](docs/audio).
 | `10_final_boss_spiccato.mp3` | E harmonic minor epic-fifths *Boss Ostinato* through *Final Battle*, Spiccato Strings |
 | `11_invert_and_vary_lute.mp3` | A Dorian *Lute Fingerpicking* after **Invert** (bars 2–4) and **Vary** (bar 4), with *Minstrel's Lay* varied in bar 3, Lute |
 | `12_recorded_take_music_box.mp3` | Example 2 captured by the Record section (quantized), replayed on Music Box |
+| `13_cutscene_prologue.mp3` | D minor add9 *Prologue* with the *Slow Bloom* arp, Cutscene Strings Swell |
+| `14_ambient_misty_ruins.mp3` | Chords only: E Phrygian sus2 *Misty Ruins*, Misty Vale pad |
+| `15_cutscene_starlit_camp.mp3` | F Lydian *Starlit Camp* with *Drifting Motes*, Starlit Sky |
+| `16_fx_spell_cast.mp3` | D Lydian *Spell Glissando Up* over the *Spell Chord*, FX Spell Cast (pitch envelope swoop) |
+| `17_fx_fairy_sparkle.mp3` | E major pentatonic *Sparkle Burst* over *Fairy Ring Chords*, FX Fairy Sparkle |
+| `18_fx_portal_swirl.mp3` | C whole-tone *Portal Spiral* through *Portal Opens*, FX Portal Swirl |
+| `19_fx_healing_light.mp3` | G Lydian *Healing Cascade* over the *Spell Chord*, FX Healing Light |
+| `20_fx_thunder_strike.mp3` | D Hungarian minor *Thunder Roll* over the *Curse Chord*, FX Thunder Strike |
 
 ## Install (Windows)
 

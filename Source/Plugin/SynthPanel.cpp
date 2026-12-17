@@ -29,6 +29,7 @@ SynthPanel::SynthPanel (ChordpeggioProcessor& p) : proc (p)
     f ("Vib Delay", &SynthParams::vibDelay, 0, 2);   f ("Pluck Ring", &SynthParams::pluckDecay, 0, 1);
     f ("Pluck Tone", &SynthParams::pluckTone, 0, 1); f ("Formant", &SynthParams::formant, 0, 1);
     f ("Vowel AOU", &SynthParams::vowel, 0, 1);
+    f ("Pitch Env", &SynthParams::pitchEnv, -48, 48); f ("Pitch Time", &SynthParams::pitchTime, 0.01f, 6);
     f ("Amp A", &SynthParams::aA, 0.001f, 4);        f ("Amp D", &SynthParams::aD, 0.01f, 4);
     f ("Amp S", &SynthParams::aS, 0, 1);             f ("Amp R", &SynthParams::aR, 0.01f, 5);
     f ("Flt A", &SynthParams::fA, 0.001f, 4);        f ("Flt D", &SynthParams::fD, 0.01f, 4);

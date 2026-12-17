@@ -38,6 +38,10 @@ struct SynthParams
     float lfoPitch = 0.0f;           // semitones
     float lfoFilter = 0.0f;          // 0..1
     float vibDelay = 0.0f;           // seconds until vibrato reaches full depth (bowed/blown instruments)
+    // pitch envelope (magic effects: risers, zaps, swoops). The note starts `pitchEnv`
+    // semitones away and glides to its pitch over `pitchTime` seconds.
+    float pitchEnv = 0.0f;           // -48..48 semitones
+    float pitchTime = 0.5f;          // seconds
     // plucked string (Wave::Pluck)
     float pluckDecay = 0.5f;         // 0..1 -> 0.3 .. 8 s ring time
     float pluckTone = 0.6f;          // 0..1 brightness of the string
@@ -53,7 +57,7 @@ struct SynthParams
     static SynthParams fromString (const std::string&);
 };
 
-struct SynthPreset { const char* name; SynthParams params; };
+struct SynthPreset { const char* name; SynthParams params; const char* category = ""; };
 const std::vector<SynthPreset>& synthPresets();
 
 class HybridSynth

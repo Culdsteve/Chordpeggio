@@ -1,8 +1,10 @@
-# Chordpeggio v2: Build Prompt (Fantasy Orchestral Edition)
+# Chordpeggio v3: Build Prompt (Fantasy Orchestral Edition + Cutscenes & Magic FX)
 
 > Give this prompt to an AI coding assistant, or to a developer, to build Chordpeggio
 > from scratch. The code in this repository is one implementation of it.
 > v2 aims the whole plugin at **fantasy, symphonic, orchestral RPG video-game music**.
+> v3 adds **fantasy ambience for cutscenes** and **magical sound effects** (spells,
+> portals, sparkles, level-ups, thunder) to the presets, arps, progressions and sounds.
 
 ---
 
@@ -17,7 +19,9 @@ its own.
 
 Every preset, chord progression, arp, sound and default must fit **fantasy RPG
 scores**. Think overworlds, taverns, elven forests, royal courts, dungeons, battles,
-final bosses, laments, deserts, oceans and ice caves. **There is no pop, jazz or blues
+final bosses, laments, deserts, oceans and ice caves, plus **cutscenes, title screens,
+flashbacks and ambient exploration**, and **magic sound effects** for spells and game
+events. **There is no pop, jazz or blues
 content and no swing control.**
 
 ## Deliverables
@@ -193,6 +197,25 @@ cell per bar.
   Mystic Library, Frozen Peaks, Desert Kingdom, Sea Voyage, Village Morning,
   Monastery Chant, Fallen Hero Lament, Cathedral Organ, Music Box Lullaby,
   Medieval Estampie, and Init.
+- **18 more factory presets for cutscenes, ambience and magic FX**, in their own
+  headed sections of the preset menu:
+  - *Cutscene*: Prologue, Flashback, Starlit Camp, The Gods Awaken.
+  - *Ambient*: Misty Ruins, Underworld, Ocean of Stars.
+  - *Magic FX*: Spell Cast, Fairy Sparkle, Healing Light, Portal, Level Up,
+    Treasure, Ice Shards, Fireball, Thunder, Curse, Summoning.
+
+### Cutscene, ambient and magic FX content
+
+- **Arp categories**: *Ambient & Cutscene* (at least 10: slow blooms, distant bells,
+  drifting motes, dawn breaks) and *Magic FX* (at least 12: spell glissandi, sparkle
+  bursts, healing cascades, portal spirals, teleport blips, level-up and treasure
+  jingles, frost shards, fire bursts, thunder rolls, curse wobbles, summoning circles,
+  wand waves). Fast FX arps use 1/32 and 1/64 rates and wide octave leaps.
+- **Progression categories**: *Cutscene & Ambient* (at least 10: Prologue, Once Upon a
+  Time, Flashback, Ancient Prophecy, The Gods Awaken, Hero's Farewell, World Map Reveal,
+  Dark Omen, Eclipse, Credits Roll…) and *Magic & Mystery* (at least 5: Spell Chord,
+  Portal Opens, Curse Chord, Enchantment, Arcane Ritual, Fairy Ring Chords). Each sets a
+  fitting mode (Lydian, whole tone, Hungarian minor…) and a slow, sustained rhythm.
 
 ## Sound: the built-in Orchestral Hybrid Synth
 
@@ -207,6 +230,8 @@ The built-in synth is the default whenever no VST is loaded. It has:
 - An LFO with **vibrato delay**, so vibrato fades in like a real player's.
 - A **vowel formant filter** (amount, plus a morph from A to O to U) for choirs,
   monks and elven voices.
+- A **pitch envelope** (±48 semitones that glide back to the played pitch over a set
+  time) for swoops, zaps, risers and falling thunder.
 - Chorus, ping-pong delay, and a hall reverb with **room size** (chamber to cathedral).
 
 There are **at least 36 orchestral, medieval and fantasy instrument presets**:
@@ -222,6 +247,14 @@ There are **at least 36 orchestral, medieval and fantasy instrument presets**:
 - **Voices**: Cathedral Choir, Ethereal Choir, Monks' Chant, Elven Voices.
 - **Keys and folk**: Pipe Organ, Hurdy-Gurdy, Bagpipe Drone, Fireside Piano.
 - **Atmospheres**: Elven Pad, Dark Cathedral, Frozen Wastes, Ancient Drone, Timpani.
+- **Ambient & Cutscene** (at least 10): Cutscene Strings Swell, Misty Vale, Starlit Sky,
+  Ancient Ruins Pad, Memory Flashback, Dream Sequence, Sunrise Over the Kingdom,
+  Celestial Choir Pad, Underworld Drone, Sorrowful Wind, Fog Bells, Ocean of Stars.
+- **Magic Sound Effects** (at least 12): Spell Cast, Fairy Sparkle, Healing Light,
+  Portal Swirl, Teleport Zap, Ice Shards, Fireball Whoosh, Thunder Strike, Magic Riser,
+  Level Up Chime, Treasure Shimmer, Curse, Summoning Rumble, Wind Gust, Item Pickup.
+
+The synth preset menu groups sounds under a heading for each family.
 
 Other sound features:
 
@@ -251,4 +284,7 @@ Other sound features:
   - that bar-limited operations leave the other bars untouched
   - that per-chord inversions reach the engine and survive a session save
   - that the pluck rings and decays, and the formant filter stays stable
+  - the ambient and magic FX counts for arps, progressions and sounds
+  - that the pitch envelope really bends the pitch, and that every ambient and FX
+    sound renders a finite, audible signal
 - Use no copyrighted assets, names or artwork from other products.

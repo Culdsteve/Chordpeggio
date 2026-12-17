@@ -129,13 +129,20 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     addAndMakeVisible (editInstrumentButton);
 
     int sid = 1;
-    for (auto& sp : synthPresets()) synthPresetBox.addItem (sp.name, sid++);
-    synthPresetBox.setTooltip ("Hybrid synth presets");
+    {
+        juce::String cat;
+        for (auto& sp : synthPresets())
+        {
+            if (cat != sp.category) { cat = sp.category; synthPresetBox.addSectionHeading (cat); }
+            synthPresetBox.addItem (sp.name, sid++);
+        }
+    }
+    synthPresetBox.setTooltip ("Orchestral synth presets, including ambient cutscene pads and magic sound effects");
     synthPresetBox.setTextWhenNothingSelected ("Synth presets...");
     synthPresetBox.onChange = [this]
     {
-        int i = synthPresetBox.getSelectedItemIndex();
-        if (i < 0) return;
+        int i = synthPresetBox.getSelectedId() - 1;
+        if (i < 0 || i >= (int) synthPresets().size()) return;
         if (proc.instrument.isLoaded()) { closeInstrumentWindows(); proc.instrument.unload(); rebuildInstrumentBox(); }
         proc.setSynthParams (synthPresets()[(size_t) i].params, synthPresets()[(size_t) i].name);
         showMessage (juce::String ("Synth: ") + synthPresets()[(size_t) i].name);
@@ -353,9 +360,16 @@ void ChordpeggioEditor::rebuildTemplateBox()
 void ChordpeggioEditor::rebuildPresetBox()
 {
     presetBox.clear (juce::dontSendNotification);
-    presetBox.addSectionHeading ("Factory");
     int id = 1;
-    for (auto& fp : getFactoryPresets()) presetBox.addItem (fp.name, id++);
+    juce::String group;
+    for (auto& fp : getFactoryPresets())
+    {
+        juce::String g = fp.name.startsWith ("Magic FX") ? "Factory - Magic Sound Effects"
+                       : (fp.name.startsWith ("Cutscene") || fp.name.startsWith ("Ambient")) ? "Factory - Cutscenes & Ambience"
+                       : "Factory - Scenes";
+        if (g != group) { group = g; presetBox.addSectionHeading (group); }
+        presetBox.addItem (fp.name, id++);
+    }
     auto files = proc.getUserFolder ("Presets").findChildFiles (juce::File::findFiles, false, "*.cpgpreset");
     if (! files.isEmpty())
     {

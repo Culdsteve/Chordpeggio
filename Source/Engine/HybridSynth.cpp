@@ -16,7 +16,7 @@ static constexpr double kTwoPi = 6.283185307179586;
     X(waveA) X(tableA) X(waveB) X(tableB) X(mixB) X(semiB) X(fineB) X(pulseWidth) X(sub) X(noise) \
     X(fm) X(unison) X(detune) X(filterMode) X(cutoff) X(resonance) X(filterEnv) X(keyTrack) X(drive) \
     X(aA) X(aD) X(aS) X(aR) X(fA) X(fD) X(fS) X(fR) X(lfoRate) X(lfoPitch) X(lfoFilter) \
-    X(vibDelay) X(pluckDecay) X(pluckTone) X(formant) X(vowel) \
+    X(vibDelay) X(pitchEnv) X(pitchTime) X(pluckDecay) X(pluckTone) X(formant) X(vowel) \
     X(chorus) X(delay) X(delayTime) X(delayFeedback) X(reverb) X(roomSize) X(gain)
 
 std::string SynthParams::toString() const
@@ -52,12 +52,14 @@ const std::vector<SynthPreset>& synthPresets()
     static const std::vector<SynthPreset> presets = []
     {
         std::vector<SynthPreset> v;
+        const char* cat = "";
         auto add = [&] (const char* name, std::function<void (SynthParams&)> f)
         {
-            SynthParams p; f (p); v.push_back ({ name, p });
+            SynthParams p; f (p); v.push_back ({ name, p, cat });
         };
         using W = Wave;
         // ---------------- strings
+        cat = "Strings";
         add ("String Ensemble", [] (SynthParams& p) {
             p.waveA = (int) W::Saw; p.waveB = (int) W::Saw; p.fineB = 0.11f; p.mixB = 0.5f; p.unison = 4; p.detune = 0.14f;
             p.cutoff = 0.5f; p.filterEnv = 0.08f; p.keyTrack = 0.5f; p.aA = 0.35f; p.aD = 0.8f; p.aS = 0.9f; p.aR = 0.8f;
@@ -84,6 +86,7 @@ const std::vector<SynthPreset>& synthPresets()
             p.cutoff = 0.62f; p.filterEnv = 0.0f; p.aA = 0.001f; p.aD = 0.5f; p.aS = 0.0f; p.aR = 0.25f;
             p.reverb = 0.45f; p.roomSize = 0.7f; p.gain = 0.9f; });
         // ---------------- plucked
+        cat = "Plucked";
         add ("Concert Harp", [] (SynthParams& p) {
             p.waveA = (int) W::Pluck; p.pluckDecay = 0.55f; p.pluckTone = 0.55f; p.waveB = (int) W::Sine; p.semiB = 12; p.fineB = 0; p.mixB = 0.08f;
             p.cutoff = 0.75f; p.filterEnv = 0; p.aA = 0.001f; p.aD = 2.5f; p.aS = 0.0f; p.aR = 1.2f;
@@ -107,6 +110,7 @@ const std::vector<SynthPreset>& synthPresets()
             p.waveA = (int) W::Sine; p.waveB = (int) W::Triangle; p.semiB = 31; p.fineB = 0; p.mixB = 0.08f; p.fm = 0.15f;
             p.cutoff = 0.75f; p.filterEnv = 0; p.aA = 0.001f; p.aD = 0.6f; p.aS = 0; p.aR = 0.4f; p.reverb = 0.35f; });
         // ---------------- mallets & bells
+        cat = "Mallets & Bells";
         add ("Celesta", [] (SynthParams& p) {
             p.waveA = (int) W::Sine; p.waveB = (int) W::Sine; p.semiB = 12; p.fineB = 0; p.mixB = 0.2f; p.fm = 0.2f;
             p.cutoff = 0.9f; p.filterEnv = 0; p.aA = 0.001f; p.aD = 0.9f; p.aS = 0.0f; p.aR = 0.7f; p.reverb = 0.45f; p.roomSize = 0.7f; p.delay = 0.12f; });
@@ -132,6 +136,7 @@ const std::vector<SynthPreset>& synthPresets()
             p.waveA = (int) W::Sine; p.waveB = (int) W::Sine; p.semiB = 24; p.fineB = 0; p.mixB = 0.1f; p.fm = 0.3f;
             p.cutoff = 0.7f; p.filterEnv = 0; p.aA = 0.001f; p.aD = 0.4f; p.aS = 0.0f; p.aR = 0.3f; p.reverb = 0.3f; });
         // ---------------- brass
+        cat = "Brass";
         add ("French Horns", [] (SynthParams& p) {
             p.waveA = (int) W::Saw; p.waveB = (int) W::Triangle; p.mixB = 0.35f; p.fineB = 0.05f; p.unison = 2; p.detune = 0.06f;
             p.cutoff = 0.3f; p.filterEnv = 0.22f; p.resonance = 0.1f; p.keyTrack = 0.4f; p.fA = 0.12f; p.fD = 0.6f; p.fS = 0.6f;
@@ -151,6 +156,7 @@ const std::vector<SynthPreset>& synthPresets()
             p.cutoff = 0.25f; p.filterEnv = 0.3f; p.fA = 0.06f; p.fD = 0.5f; p.fS = 0.4f; p.drive = 0.3f;
             p.aA = 0.05f; p.aD = 0.4f; p.aS = 0.85f; p.aR = 0.35f; p.reverb = 0.4f; p.roomSize = 0.8f; p.gain = 0.65f; });
         // ---------------- woodwinds
+        cat = "Woodwinds";
         add ("Flute", [] (SynthParams& p) {
             p.waveA = (int) W::Sine; p.waveB = (int) W::Triangle; p.mixB = 0.25f; p.fineB = 0; p.noise = 0.06f;
             p.cutoff = 0.6f; p.filterEnv = 0.05f; p.lfoPitch = 0.1f; p.lfoRate = 5.0f; p.vibDelay = 0.3f;
@@ -176,6 +182,7 @@ const std::vector<SynthPreset>& synthPresets()
             p.cutoff = 0.32f; p.resonance = 0.25f; p.keyTrack = 0.4f; p.aA = 0.05f; p.aD = 0.3f; p.aS = 0.85f; p.aR = 0.15f;
             p.reverb = 0.35f; p.roomSize = 0.6f; p.gain = 0.7f; });
         // ---------------- voices
+        cat = "Voices & Choir";
         add ("Cathedral Choir", [] (SynthParams& p) {
             p.waveA = (int) W::Saw; p.waveB = (int) W::Saw; p.fineB = 0.1f; p.mixB = 0.5f; p.unison = 4; p.detune = 0.12f;
             p.cutoff = 0.62f; p.formant = 0.85f; p.vowel = 0.0f; p.aA = 0.45f; p.aD = 0.8f; p.aS = 0.9f; p.aR = 1.0f;
@@ -193,6 +200,7 @@ const std::vector<SynthPreset>& synthPresets()
             p.cutoff = 0.7f; p.formant = 0.6f; p.vowel = 0.3f; p.aA = 0.6f; p.aS = 0.85f; p.aR = 1.5f;
             p.lfoPitch = 0.05f; p.lfoRate = 4.5f; p.vibDelay = 0.8f; p.chorus = 0.55f; p.delay = 0.25f; p.reverb = 0.7f; p.roomSize = 0.9f; p.gain = 0.65f; });
         // ---------------- keys, organs, folk
+        cat = "Keys, Organ & Folk";
         add ("Pipe Organ", [] (SynthParams& p) {
             p.waveA = (int) W::Square; p.pulseWidth = 0.5f; p.waveB = (int) W::Sine; p.semiB = 12; p.fineB = 0; p.mixB = 0.45f; p.sub = 0.35f;
             p.cutoff = 0.62f; p.filterEnv = 0; p.aA = 0.04f; p.aD = 0.1f; p.aS = 1.0f; p.aR = 0.35f;
@@ -209,6 +217,7 @@ const std::vector<SynthPreset>& synthPresets()
             p.waveA = (int) W::Pluck; p.pluckDecay = 0.65f; p.pluckTone = 0.5f; p.waveB = (int) W::Sine; p.fineB = 0; p.mixB = 0.25f;
             p.cutoff = 0.6f; p.aA = 0.001f; p.aD = 2.5f; p.aS = 0.0f; p.aR = 0.6f; p.chorus = 0.15f; p.reverb = 0.35f; p.roomSize = 0.5f; p.gain = 0.8f; });
         // ---------------- pads & atmospheres
+        cat = "Pads & Atmospheres";
         add ("Elven Pad", [] (SynthParams& p) {
             p.waveA = (int) W::Table; p.tableA = 0.4f; p.waveB = (int) W::Triangle; p.semiB = 7; p.mixB = 0.4f; p.unison = 3; p.detune = 0.12f;
             p.cutoff = 0.55f; p.lfoFilter = 0.2f; p.lfoRate = 0.3f; p.aA = 1.0f; p.aD = 1.2f; p.aS = 0.85f; p.aR = 2.0f;
@@ -229,6 +238,123 @@ const std::vector<SynthPreset>& synthPresets()
             p.waveA = (int) W::Sine; p.waveB = (int) W::Noise; p.mixB = 0.18f; p.sub = 0.2f;
             p.cutoff = 0.3f; p.filterEnv = 0.25f; p.fA = 0.001f; p.fD = 0.15f; p.fS = 0.0f;
             p.aA = 0.001f; p.aD = 0.9f; p.aS = 0.0f; p.aR = 0.8f; p.lfoPitch = 0; p.reverb = 0.5f; p.roomSize = 0.85f; p.gain = 0.9f; });
+        // ---------------- ambient & cutscene
+        cat = "Ambient & Cutscene";
+        add ("Cutscene Strings Swell", [] (SynthParams& p) {
+            p.waveA = (int) W::Saw; p.waveB = (int) W::Saw; p.fineB = 0.12f; p.mixB = 0.5f; p.unison = 4; p.detune = 0.16f;
+            p.cutoff = 0.32f; p.filterEnv = 0.3f; p.fA = 2.5f; p.fD = 2.0f; p.fS = 0.8f; p.fR = 3.0f;
+            p.aA = 2.2f; p.aD = 1.5f; p.aS = 0.9f; p.aR = 3.0f; p.lfoPitch = 0.06f; p.lfoRate = 4.6f; p.vibDelay = 1.5f;
+            p.chorus = 0.5f; p.reverb = 0.7f; p.roomSize = 0.95f; p.gain = 0.55f; });
+        add ("Misty Vale", [] (SynthParams& p) {
+            p.waveA = (int) W::Table; p.tableA = 0.2f; p.waveB = (int) W::Noise; p.mixB = 0.1f; p.unison = 3; p.detune = 0.14f;
+            p.cutoff = 0.45f; p.lfoFilter = 0.25f; p.lfoRate = 0.08f; p.formant = 0.35f; p.vowel = 0.4f;
+            p.aA = 3.0f; p.aD = 2.0f; p.aS = 0.85f; p.aR = 4.0f; p.chorus = 0.6f; p.delay = 0.3f; p.delayTime = 0.6f;
+            p.delayFeedback = 0.55f; p.reverb = 0.8f; p.roomSize = 1.0f; p.gain = 0.6f; });
+        add ("Starlit Sky", [] (SynthParams& p) {
+            p.waveA = (int) W::Sine; p.waveB = (int) W::Sine; p.semiB = 19; p.fineB = 0.1f; p.mixB = 0.25f; p.fm = 0.2f; p.unison = 2; p.detune = 0.08f;
+            p.cutoff = 0.85f; p.filterEnv = 0; p.aA = 1.2f; p.aD = 2.0f; p.aS = 0.6f; p.aR = 4.0f;
+            p.chorus = 0.5f; p.delay = 0.45f; p.delayTime = 0.75f; p.delayFeedback = 0.6f; p.reverb = 0.8f; p.roomSize = 1.0f; p.gain = 0.6f; });
+        add ("Ancient Ruins Pad", [] (SynthParams& p) {
+            p.waveA = (int) W::Table; p.tableA = 0.45f; p.waveB = (int) W::Table; p.tableB = 0.8f; p.semiB = 7; p.mixB = 0.35f; p.unison = 4; p.detune = 0.2f;
+            p.filterMode = (int) FilterMode::BandPass; p.cutoff = 0.5f; p.resonance = 0.35f; p.lfoFilter = 0.3f; p.lfoRate = 0.1f;
+            p.aA = 2.5f; p.aS = 0.9f; p.aR = 4.0f; p.chorus = 0.5f; p.reverb = 0.8f; p.roomSize = 0.95f; p.gain = 0.75f; });
+        add ("Memory Flashback", [] (SynthParams& p) {
+            p.waveA = (int) W::Pluck; p.pluckDecay = 0.8f; p.pluckTone = 0.4f; p.waveB = (int) W::Sine; p.semiB = 12; p.fineB = 0.2f; p.mixB = 0.3f;
+            p.cutoff = 0.55f; p.lfoPitch = 0.12f; p.lfoRate = 0.6f; p.aA = 0.001f; p.aD = 3.0f; p.aS = 0.0f; p.aR = 2.0f;
+            p.chorus = 0.7f; p.delay = 0.45f; p.delayTime = 0.5f; p.delayFeedback = 0.6f; p.reverb = 0.75f; p.roomSize = 0.95f; p.gain = 0.8f; });
+        add ("Dream Sequence", [] (SynthParams& p) {
+            p.waveA = (int) W::Triangle; p.waveB = (int) W::Sine; p.semiB = 12; p.mixB = 0.4f; p.unison = 3; p.detune = 0.25f;
+            p.cutoff = 0.6f; p.lfoPitch = 0.2f; p.lfoRate = 0.25f; p.aA = 1.5f; p.aS = 0.8f; p.aR = 3.5f;
+            p.chorus = 0.8f; p.delay = 0.4f; p.delayTime = 0.66f; p.delayFeedback = 0.6f; p.reverb = 0.85f; p.roomSize = 1.0f; p.gain = 0.6f; });
+        add ("Sunrise Over the Kingdom", [] (SynthParams& p) {
+            p.waveA = (int) W::Saw; p.waveB = (int) W::Triangle; p.semiB = 12; p.mixB = 0.35f; p.unison = 4; p.detune = 0.12f;
+            p.cutoff = 0.2f; p.filterEnv = 0.5f; p.fA = 4.0f; p.fD = 2.0f; p.fS = 0.9f; p.fR = 3.0f;
+            p.aA = 2.5f; p.aS = 0.9f; p.aR = 3.0f; p.chorus = 0.5f; p.reverb = 0.7f; p.roomSize = 0.9f; p.gain = 0.55f; });
+        add ("Celestial Choir Pad", [] (SynthParams& p) {
+            p.waveA = (int) W::Saw; p.waveB = (int) W::Table; p.tableB = 0.5f; p.semiB = 12; p.fineB = 0.1f; p.mixB = 0.4f; p.unison = 4; p.detune = 0.18f;
+            p.cutoff = 0.7f; p.formant = 0.75f; p.vowel = 0.15f; p.lfoFilter = 0.1f; p.lfoRate = 0.15f;
+            p.aA = 2.0f; p.aS = 0.9f; p.aR = 4.0f; p.chorus = 0.6f; p.delay = 0.2f; p.reverb = 0.85f; p.roomSize = 1.0f; p.gain = 0.6f; });
+        add ("Underworld Drone", [] (SynthParams& p) {
+            p.waveA = (int) W::Saw; p.waveB = (int) W::Square; p.semiB = -12; p.fineB = 0.3f; p.mixB = 0.45f; p.unison = 4; p.detune = 0.35f; p.sub = 0.4f;
+            p.cutoff = 0.22f; p.resonance = 0.4f; p.lfoFilter = 0.4f; p.lfoRate = 0.07f; p.drive = 0.4f;
+            p.aA = 3.0f; p.aS = 1.0f; p.aR = 5.0f; p.formant = 0.3f; p.vowel = 1.0f; p.reverb = 0.8f; p.roomSize = 1.0f; p.gain = 0.6f; });
+        add ("Sorrowful Wind", [] (SynthParams& p) {
+            p.waveA = (int) W::Noise; p.waveB = (int) W::Sine; p.mixB = 0.15f;
+            p.filterMode = (int) FilterMode::BandPass; p.cutoff = 0.55f; p.resonance = 0.85f; p.keyTrack = 1.0f; p.lfoFilter = 0.35f; p.lfoRate = 0.2f;
+            p.aA = 2.0f; p.aS = 0.8f; p.aR = 3.0f; p.reverb = 0.8f; p.roomSize = 1.0f; p.gain = 1.2f; });
+        add ("Fog Bells", [] (SynthParams& p) {
+            p.waveA = (int) W::Sine; p.waveB = (int) W::Sine; p.semiB = 15; p.fineB = 0.45f; p.mixB = 0.2f; p.fm = 0.45f;
+            p.cutoff = 0.65f; p.aA = 0.01f; p.aD = 5.0f; p.aS = 0.0f; p.aR = 5.0f;
+            p.chorus = 0.4f; p.delay = 0.35f; p.delayTime = 0.9f; p.delayFeedback = 0.55f; p.reverb = 0.85f; p.roomSize = 1.0f; p.gain = 0.6f; });
+        add ("Ocean of Stars", [] (SynthParams& p) {
+            p.waveA = (int) W::Table; p.tableA = 0.05f; p.waveB = (int) W::Sine; p.semiB = 24; p.mixB = 0.2f; p.unison = 4; p.detune = 0.1f;
+            p.cutoff = 0.75f; p.lfoFilter = 0.15f; p.lfoRate = 0.12f; p.aA = 2.5f; p.aS = 0.85f; p.aR = 5.0f;
+            p.chorus = 0.7f; p.delay = 0.5f; p.delayTime = 1.0f; p.delayFeedback = 0.65f; p.reverb = 0.9f; p.roomSize = 1.0f; p.gain = 0.55f; });
+        // ---------------- magic sound effects
+        cat = "Magic Sound Effects";
+        add ("FX Spell Cast", [] (SynthParams& p) {
+            p.waveA = (int) W::Saw; p.waveB = (int) W::Sine; p.semiB = 7; p.mixB = 0.4f; p.fm = 0.3f; p.unison = 3; p.detune = 0.3f;
+            p.pitchEnv = -24; p.pitchTime = 0.35f; p.cutoff = 0.3f; p.filterEnv = 0.6f; p.fA = 0.2f; p.fD = 0.6f; p.fS = 0.2f; p.resonance = 0.5f;
+            p.aA = 0.05f; p.aD = 0.8f; p.aS = 0.3f; p.aR = 1.2f; p.delay = 0.35f; p.delayTime = 0.25f; p.reverb = 0.6f; p.roomSize = 0.9f; p.gain = 0.55f; });
+        add ("FX Fairy Sparkle", [] (SynthParams& p) {
+            p.waveA = (int) W::Sine; p.waveB = (int) W::Sine; p.semiB = 31; p.fineB = 0.2f; p.mixB = 0.2f; p.fm = 0.4f;
+            p.pitchEnv = 12; p.pitchTime = 0.06f; p.cutoff = 1.0f; p.filterEnv = 0;
+            p.aA = 0.001f; p.aD = 0.4f; p.aS = 0.0f; p.aR = 0.5f; p.delay = 0.45f; p.delayTime = 0.18f; p.delayFeedback = 0.6f;
+            p.reverb = 0.6f; p.roomSize = 0.9f; p.gain = 0.55f; });
+        add ("FX Healing Light", [] (SynthParams& p) {
+            p.waveA = (int) W::Table; p.tableA = 0.1f; p.waveB = (int) W::Sine; p.semiB = 12; p.mixB = 0.4f; p.unison = 4; p.detune = 0.12f;
+            p.pitchEnv = -5; p.pitchTime = 1.2f; p.cutoff = 0.4f; p.filterEnv = 0.45f; p.fA = 1.0f; p.fS = 0.6f;
+            p.formant = 0.4f; p.vowel = 0.1f; p.aA = 0.6f; p.aS = 0.8f; p.aR = 2.5f; p.chorus = 0.6f; p.delay = 0.3f; p.reverb = 0.8f; p.roomSize = 1.0f; p.gain = 0.6f; });
+        add ("FX Portal Swirl", [] (SynthParams& p) {
+            p.waveA = (int) W::Saw; p.waveB = (int) W::Noise; p.mixB = 0.25f; p.unison = 4; p.detune = 0.6f;
+            p.filterMode = (int) FilterMode::BandPass; p.cutoff = 0.5f; p.resonance = 0.75f; p.lfoFilter = 0.8f; p.lfoRate = 3.5f;
+            p.lfoPitch = 0.5f; p.pitchEnv = -12; p.pitchTime = 2.0f;
+            p.aA = 0.06f; p.aD = 0.4f; p.aS = 0.7f; p.aR = 1.5f; p.chorus = 0.7f; p.delay = 0.3f; p.reverb = 0.7f; p.roomSize = 1.0f; p.gain = 0.7f; });
+        add ("FX Teleport Zap", [] (SynthParams& p) {
+            p.waveA = (int) W::Square; p.pulseWidth = 0.2f; p.waveB = (int) W::Saw; p.semiB = 12; p.mixB = 0.3f; p.fm = 0.5f;
+            p.pitchEnv = 36; p.pitchTime = 0.25f; p.cutoff = 0.8f; p.filterEnv = -0.3f; p.fD = 0.3f; p.fS = 0;
+            p.aA = 0.001f; p.aD = 0.35f; p.aS = 0.0f; p.aR = 0.3f; p.delay = 0.3f; p.delayTime = 0.12f; p.reverb = 0.5f; p.gain = 0.45f; });
+        add ("FX Ice Shards", [] (SynthParams& p) {
+            p.waveA = (int) W::Pluck; p.pluckDecay = 0.3f; p.pluckTone = 1.0f; p.waveB = (int) W::Sine; p.semiB = 26; p.fineB = 0.4f; p.mixB = 0.3f;
+            p.pitchEnv = 7; p.pitchTime = 0.03f; p.filterMode = (int) FilterMode::HighPass; p.cutoff = 0.45f;
+            p.aA = 0.001f; p.aD = 0.6f; p.aS = 0.0f; p.aR = 0.6f; p.delay = 0.4f; p.delayTime = 0.15f; p.delayFeedback = 0.5f;
+            p.reverb = 0.65f; p.roomSize = 0.9f; p.gain = 0.9f; });
+        add ("FX Fireball Whoosh", [] (SynthParams& p) {
+            p.waveA = (int) W::Noise; p.waveB = (int) W::Saw; p.semiB = -24; p.mixB = 0.2f; p.sub = 0.2f; p.drive = 0.5f;
+            p.filterMode = (int) FilterMode::BandPass; p.cutoff = 0.2f; p.resonance = 0.4f; p.filterEnv = 0.6f; p.fA = 0.35f; p.fD = 0.8f; p.fS = 0.0f;
+            p.pitchEnv = 12; p.pitchTime = 0.8f; p.aA = 0.25f; p.aD = 0.9f; p.aS = 0.0f; p.aR = 0.8f; p.reverb = 0.5f; p.roomSize = 0.8f; p.gain = 0.9f; });
+        add ("FX Thunder Strike", [] (SynthParams& p) {
+            p.waveA = (int) W::Noise; p.waveB = (int) W::Sine; p.semiB = -24; p.mixB = 0.25f; p.sub = 0.5f; p.drive = 0.7f;
+            p.cutoff = 0.5f; p.filterEnv = 0.4f; p.fA = 0.001f; p.fD = 0.3f; p.fS = 0.15f; p.fR = 2.0f; p.keyTrack = 0;
+            p.pitchEnv = -12; p.pitchTime = 1.5f; p.aA = 0.001f; p.aD = 2.5f; p.aS = 0.0f; p.aR = 2.5f; p.reverb = 0.7f; p.roomSize = 1.0f; p.gain = 1.0f; });
+        add ("FX Magic Riser", [] (SynthParams& p) {
+            p.waveA = (int) W::Saw; p.waveB = (int) W::Noise; p.mixB = 0.2f; p.unison = 4; p.detune = 0.25f;
+            p.pitchEnv = -36; p.pitchTime = 4.0f; p.cutoff = 0.15f; p.filterEnv = 0.7f; p.fA = 4.0f; p.fS = 1.0f; p.resonance = 0.5f;
+            p.aA = 3.0f; p.aS = 1.0f; p.aR = 1.0f; p.chorus = 0.5f; p.reverb = 0.6f; p.roomSize = 0.95f; p.gain = 0.55f; });
+        add ("FX Level Up Chime", [] (SynthParams& p) {
+            p.waveA = (int) W::Sine; p.waveB = (int) W::Sine; p.semiB = 12; p.mixB = 0.35f; p.fm = 0.25f;
+            p.pitchEnv = -1; p.pitchTime = 0.04f; p.cutoff = 1.0f; p.filterEnv = 0;
+            p.aA = 0.001f; p.aD = 1.2f; p.aS = 0.0f; p.aR = 1.0f; p.delay = 0.3f; p.delayTime = 0.2f; p.reverb = 0.5f; p.roomSize = 0.8f; p.gain = 0.6f; });
+        add ("FX Treasure Shimmer", [] (SynthParams& p) {
+            p.waveA = (int) W::Sine; p.waveB = (int) W::Triangle; p.semiB = 24; p.fineB = 0.12f; p.mixB = 0.3f; p.fm = 0.3f; p.unison = 3; p.detune = 0.1f;
+            p.lfoPitch = 0.3f; p.lfoRate = 9.0f; p.cutoff = 0.95f; p.aA = 0.4f; p.aD = 1.5f; p.aS = 0.4f; p.aR = 2.0f;
+            p.chorus = 0.5f; p.delay = 0.5f; p.delayTime = 0.15f; p.delayFeedback = 0.65f; p.reverb = 0.75f; p.roomSize = 1.0f; p.gain = 0.5f; });
+        add ("FX Curse", [] (SynthParams& p) {
+            p.waveA = (int) W::Saw; p.waveB = (int) W::Saw; p.semiB = 1; p.fineB = 0.2f; p.mixB = 0.5f; p.unison = 4; p.detune = 0.5f;
+            p.pitchEnv = 7; p.pitchTime = 2.5f; p.cutoff = 0.4f; p.resonance = 0.6f; p.lfoFilter = 0.5f; p.lfoRate = 5.0f;
+            p.formant = 0.6f; p.vowel = 0.9f; p.drive = 0.4f; p.aA = 0.5f; p.aS = 0.9f; p.aR = 2.0f; p.reverb = 0.7f; p.roomSize = 1.0f; p.gain = 0.6f; });
+        add ("FX Summoning Rumble", [] (SynthParams& p) {
+            p.waveA = (int) W::Noise; p.waveB = (int) W::Saw; p.semiB = -24; p.mixB = 0.5f; p.sub = 0.6f; p.drive = 0.6f;
+            p.cutoff = 0.15f; p.filterEnv = 0.35f; p.fA = 3.0f; p.fS = 0.8f; p.keyTrack = 0; p.lfoFilter = 0.3f; p.lfoRate = 6.0f;
+            p.pitchEnv = -7; p.pitchTime = 3.0f; p.aA = 2.0f; p.aS = 1.0f; p.aR = 3.0f; p.reverb = 0.7f; p.roomSize = 1.0f; p.gain = 0.8f; });
+        add ("FX Wind Gust", [] (SynthParams& p) {
+            p.waveA = (int) W::Noise; p.mixB = 0.0f; p.filterMode = (int) FilterMode::BandPass; p.cutoff = 0.4f; p.resonance = 0.6f;
+            p.filterEnv = 0.35f; p.fA = 1.2f; p.fD = 1.5f; p.fS = 0.1f; p.keyTrack = 0.5f; p.lfoFilter = 0.2f; p.lfoRate = 0.7f;
+            p.aA = 1.0f; p.aD = 1.5f; p.aS = 0.2f; p.aR = 2.0f; p.reverb = 0.6f; p.roomSize = 0.9f; p.gain = 1.1f; });
+        add ("FX Item Pickup", [] (SynthParams& p) {
+            p.waveA = (int) W::Triangle; p.waveB = (int) W::Square; p.pulseWidth = 0.25f; p.semiB = 12; p.mixB = 0.2f;
+            p.pitchEnv = -12; p.pitchTime = 0.05f; p.cutoff = 0.9f; p.aA = 0.001f; p.aD = 0.25f; p.aS = 0.0f; p.aR = 0.2f;
+            p.delay = 0.2f; p.delayTime = 0.1f; p.reverb = 0.35f; p.gain = 0.55f; });
         return v;
     }();
     return presets;
@@ -400,8 +526,11 @@ void HybridSynth::renderVoice (Voice& v, float* L, float* R, int n)
         if (v.amp.stage == Env::Off) { v.note = -1; return; }
 
         float vibAmt = p.vibDelay > 0.001f ? std::min (1.0f, (float) (v.t / (p.vibDelay * sr))) : 1.0f;
+        double pEnv = 0.0;
+        if (std::abs (p.pitchEnv) > 0.01f)
+            pEnv = p.pitchEnv * std::exp (-4.6 * (double) v.t / (std::max (0.005f, p.pitchTime) * sr));
         ++v.t;
-        double baseNote = v.note + p.lfoPitch * vibAmt * lfo;
+        double baseNote = v.note + p.lfoPitch * vibAmt * lfo + pEnv;
 
         float ksOut = 0;
         const bool pluck = (p.waveA == (int) Wave::Pluck || p.waveB == (int) Wave::Pluck) && ! v.ks.empty();

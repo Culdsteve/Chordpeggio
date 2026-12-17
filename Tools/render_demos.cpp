@@ -239,6 +239,39 @@ static void runChecks()
         check (synthPresets().size() >= 36, "at least 36 orchestral / medieval instrument presets");
     }
 
+    // ---- cutscene / ambient / magic sound-effect content
+    {
+        auto countArp = [] (const char* cat) { int n = 0; for (auto& a : arpPresets()) n += std::string (a.category) == cat; return n; };
+        auto countProg = [] (const char* cat) { int n = 0; for (auto& c : chordProgressions()) n += std::string (c.category) == cat; return n; };
+        auto countSyn = [] (const char* cat) { int n = 0; for (auto& c : synthPresets()) n += std::string (c.category) == cat; return n; };
+        check (countArp ("Ambient & Cutscene") >= 10 && countArp ("Magic FX") >= 12, "ambient/cutscene and magic FX arp categories");
+        check (countProg ("Cutscene & Ambient") >= 10 && countProg ("Magic & Mystery") >= 5, "cutscene/ambient and magic progressions");
+        check (countSyn ("Ambient & Cutscene") >= 10 && countSyn ("Magic Sound Effects") >= 12, "ambient pads and magic sound-effect synth presets");
+
+        // pitch envelope: a riser starts low and glides up to the note
+        SynthParams rp; rp.waveA = (int) Wave::Sine; rp.mixB = 0; rp.cutoff = 1; rp.filterEnv = 0; rp.reverb = 0; rp.chorus = 0;
+        rp.aA = 0.001f; rp.aS = 1; rp.pitchEnv = -24; rp.pitchTime = 1.0f;
+        HybridSynth sy; sy.prepare (44100, 44100 * 2); sy.params = rp;
+        std::vector<float> l (44100 * 2), r (44100 * 2);
+        sy.render ({ MidiEvent::noteOn (1, 69, 100, 0) }, l.data(), r.data(), 44100 * 2);
+        auto zc = [&] (size_t a, size_t b) { int z = 0; for (size_t i = a + 1; i < b; ++i) z += (l[i - 1] < 0) != (l[i] < 0); return z; };
+        int early = zc (0, 2205), late = zc (44100 + 22050, 44100 + 22050 + 2205);
+        check (early * 3 < late, ("pitch envelope sweeps up (riser / zap effects): " + std::to_string (early) + " -> " + std::to_string (late) + " zero crossings").c_str());
+
+        bool fxOk = true;
+        for (auto& sp : synthPresets())
+        {
+            std::string c = sp.category;
+            if (c != "Magic Sound Effects" && c != "Ambient & Cutscene") continue;
+            HybridSynth fx; fx.prepare (44100, 44100); fx.params = sp.params;
+            std::vector<float> a (44100), b (44100);
+            fx.render ({ MidiEvent::noteOn (1, 64, 110, 0) }, a.data(), b.data(), 44100);
+            bool fin = true; for (auto x : a) fin &= std::isfinite (x);
+            if (! fin || rms (a, 0, 44100) < 0.002) { fxOk = false; std::printf ("    silent/unstable: %s\n", sp.name); }
+        }
+        check (fxOk, "every ambient and magic FX sound renders a stable, audible signal");
+    }
+
     // ---- Record: capture what you hear and quantize it
     Engine e; e.settings.section[ChordSection].enabled = false;
     e.settings.bpm = 120; e.settings.syncToHost = false;
@@ -312,6 +345,38 @@ int main (int argc, char** argv)
       setChords (d, "Minstrel's Lay", nullptr);
       d.pats[ChordSection] = varyChords (d.pats[ChordSection], rng, 16, 4, 2, 13);
       d.held = { 57 }; d.synthName = "Lute"; demos.push_back (d); }
+
+    { Demo d; d.file = "13_cutscene_prologue"; d.s.bpm = 70; d.s.scale = 1; d.s.chordType = ChordType::Add9;
+      setArp (d, "Slow Bloom", 2); setChords (d, "Prologue", nullptr); d.held = { 50 };
+      d.synthName = "Cutscene Strings Swell"; demos.push_back (d); }
+
+    { Demo d; d.file = "14_ambient_misty_ruins"; d.s.bpm = 60; d.s.scale = 5; d.s.chordType = ChordType::Sus2;
+      d.s.section[ArpSection].enabled = false; setChords (d, "Misty Ruins", nullptr); d.held = { 52 };
+      d.synthName = "Misty Vale"; demos.push_back (d); }
+
+    { Demo d; d.file = "15_cutscene_starlit_camp"; d.s.bpm = 72; d.s.scale = 6;
+      setArp (d, "Drifting Motes", 2); setChords (d, "Starlit Camp", nullptr); d.held = { 53 };
+      d.synthName = "Starlit Sky"; demos.push_back (d); }
+
+    { Demo d; d.file = "16_fx_spell_cast"; d.s.bpm = 100; d.s.scale = 6; d.bars = 2;
+      setArp (d, "Spell Glissando Up", 1); setChords (d, "Spell Chord", nullptr); d.held = { 62 };
+      d.synthName = "FX Spell Cast"; demos.push_back (d); }
+
+    { Demo d; d.file = "17_fx_fairy_sparkle"; d.s.bpm = 96; d.s.scale = 9; d.bars = 2;
+      setArp (d, "Sparkle Burst", 1); setChords (d, "Fairy Ring Chords", nullptr); d.held = { 64 };
+      d.s.section[ArpSection].octave = 1; d.synthName = "FX Fairy Sparkle"; demos.push_back (d); }
+
+    { Demo d; d.file = "18_fx_portal_swirl"; d.s.bpm = 90; d.s.scale = 14; d.bars = 2;
+      setArp (d, "Portal Spiral", 1); setChords (d, "Portal Opens", nullptr); d.held = { 60 };
+      d.synthName = "FX Portal Swirl"; demos.push_back (d); }
+
+    { Demo d; d.file = "19_fx_healing_light"; d.s.bpm = 80; d.s.scale = 6; d.bars = 2;
+      setArp (d, "Healing Cascade", 1); setChords (d, "Spell Chord", nullptr); d.held = { 55 };
+      d.synthName = "FX Healing Light"; demos.push_back (d); }
+
+    { Demo d; d.file = "20_fx_thunder_strike"; d.s.bpm = 70; d.s.scale = 12; d.bars = 2;
+      setArp (d, "Thunder Roll", 1); setChords (d, "Curse Chord", nullptr); d.held = { 50 };
+      d.s.section[ArpSection].octave = -2; d.synthName = "FX Thunder Strike"; demos.push_back (d); }
 
     std::printf ("\nRendering demos to %s\n", dir.c_str());
     for (auto& d : demos)

@@ -113,6 +113,62 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { "Medieval Estampie", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); arp (p, "Estampie"); chords (p, "Dorian Dance");
             synth (p, "Hurdy-Gurdy"); set (p, "bpm", 120); } },
+        // ---- cutscenes & ambience
+        { "Cutscene - Prologue", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Slow Bloom", 2); chords (p, "Prologue");
+            set (p, "chordType", (float) CT::Add9); synth (p, "Cutscene Strings Swell"); set (p, "bpm", 70); } },
+        { "Cutscene - Flashback", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); arp (p, "Memory Echo", 2); chords (p, "Flashback");
+            synth (p, "Memory Flashback"); set (p, "bpm", 66); } },
+        { "Cutscene - Starlit Camp", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); arp (p, "Drifting Motes", 2); chords (p, "Starlit Camp");
+            synth (p, "Starlit Sky"); set (p, "bpm", 72); } },
+        { "Cutscene - The Gods Awaken", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "The Gods Awaken");
+            set (p, "voicing", (float) Voicing::Orchestral); synth (p, "Celestial Choir Pad"); set (p, "bpm", 60); } },
+        { "Ambient - Misty Ruins", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Misty Ruins");
+            set (p, "chordType", (float) CT::Sus2); synth (p, "Misty Vale"); set (p, "bpm", 60); } },
+        { "Ambient - Underworld", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Dark Omen");
+            set (p, PID::sec (ChordSection, "octave"), -1); synth (p, "Underworld Drone"); set (p, "bpm", 56); } },
+        { "Ambient - Ocean of Stars", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); arp (p, "Starfield", 1); chords (p, "Lost in Time");
+            synth (p, "Ocean of Stars"); set (p, "bpm", 64); } },
+        // ---- magic sound effects (hold a key or press PLAY)
+        { "Magic FX - Spell Cast", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Spell Glissando Up"); chords (p, "Spell Chord");
+            synth (p, "FX Spell Cast"); set (p, "bpm", 100); } },
+        { "Magic FX - Fairy Sparkle", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Sparkle Burst"); chords (p, "Fairy Ring Chords");
+            set (p, PID::sec (ArpSection, "octave"), 1); synth (p, "FX Fairy Sparkle"); set (p, "bpm", 96); } },
+        { "Magic FX - Healing Light", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); arp (p, "Healing Cascade"); chords (p, "Spell Chord");
+            synth (p, "FX Healing Light"); set (p, "bpm", 80); } },
+        { "Magic FX - Portal", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); arp (p, "Portal Spiral"); chords (p, "Portal Opens");
+            synth (p, "FX Portal Swirl"); set (p, "bpm", 90); } },
+        { "Magic FX - Level Up", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); arp (p, "Level Up"); chords (p, "Spell Chord");
+            synth (p, "FX Level Up Chime"); set (p, "bpm", 110); } },
+        { "Magic FX - Treasure", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); arp (p, "Treasure Chest"); chords (p, "Spell Chord");
+            synth (p, "FX Treasure Shimmer"); set (p, "bpm", 100); } },
+        { "Magic FX - Ice Shards", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 11); arp (p, "Frost Shards"); chords (p, "Spell Chord");
+            set (p, PID::sec (ArpSection, "octave"), 1); synth (p, "FX Ice Shards"); set (p, "bpm", 92); } },
+        { "Magic FX - Fireball", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Fire Burst"); chords (p, "Curse Chord");
+            set (p, PID::sec (ArpSection, "octave"), -1); synth (p, "FX Fireball Whoosh"); set (p, "bpm", 96); } },
+        { "Magic FX - Thunder", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Thunder Roll"); chords (p, "Curse Chord");
+            set (p, PID::sec (ArpSection, "octave"), -2); synth (p, "FX Thunder Strike"); set (p, "bpm", 70); } },
+        { "Magic FX - Curse", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Curse Chord");
+            synth (p, "FX Curse"); set (p, "bpm", 60); } },
+        { "Magic FX - Summoning", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Summon Circle"); chords (p, "Arcane Ritual");
+            set (p, PID::sec (ArpSection, "octave"), -1); synth (p, "FX Summoning Rumble"); set (p, "bpm", 84); } },
     };
     return presets;
 }

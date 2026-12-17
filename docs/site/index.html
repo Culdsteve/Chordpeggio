@@ -49,11 +49,11 @@ footer{border-top:1px solid var(--line)}
   <div class="wrap hero">
     <div>
       <h1>Chordpeggio</h1>
-      <p class="small" style="letter-spacing:.12em;text-transform:uppercase;color:var(--chord)">v2 · Fantasy Orchestral Edition</p>
-      <p class="lede">A chord + arpeggio sequencer for symphonic, medieval and RPG game music. Hold one key and a modal progression plays through a harp glissando, a lute pattern, a string ostinato or a brass fanfare. It uses the built-in orchestral synth or any VST3 library you load.</p>
-      <p class="small">VST3 + Standalone · Windows x64 · 139 arp presets · 126 progressions · 42 orchestral sounds · Invert · Vary · Bar select</p>
+      <p class="small" style="letter-spacing:.12em;text-transform:uppercase;color:var(--chord)">v3 · Fantasy Orchestral · Cutscenes &amp; Magic FX</p>
+      <p class="lede">A chord + arpeggio sequencer for symphonic, medieval and RPG game music. Hold one key and a modal progression plays through a harp glissando, a lute pattern, a string ostinato or a brass fanfare. It uses the built-in orchestral synth or any VST3 library you load. v3 adds ambient cutscene beds and magic sound effects: spells, portals, sparkles, level-ups and thunder.</p>
+      <p class="small">VST3 + Standalone · Windows x64 · 165 arp presets · 146 progressions · 69 sounds incl. ambient &amp; magic FX · Invert · Vary · Bar select</p>
       <div class="cta">
-        <a class="btn" href="https://github.com/Culdsteve/Chordpeggio/raw/claude/peaceful-cannon-vi6dvc/release/Chordpeggio-Windows-x64.zip">Download for Windows (zip, 11 MB)</a>
+        <a class="btn" href="https://github.com/Culdsteve/Chordpeggio/raw/claude/peaceful-cannon-vi6dvc/release/Chordpeggio-Windows-x64.zip">Download for Windows (zip, 15 MB)</a>
         <a class="btn alt" href="https://github.com/Culdsteve/Chordpeggio/tree/claude/peaceful-cannon-vi6dvc">Source on GitHub</a>
       </div>
       <p class="small" style="margin-top:12px">The zip also contains these MP3s.</p>
@@ -72,7 +72,14 @@ footer{border-top:1px solid var(--line)}
 
 <section class="band">
   <div class="wrap">
-    <h2>New in v2</h2>
+    <h2>New in v3: cutscenes, ambience and magic</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--chord)"><b>Cutscene &amp; ambient</b>12 slow pads and swells (Cutscene Strings Swell, Misty Vale, Starlit Sky, Memory Flashback, Underworld Drone…), 12 ambient arps and 14 cutscene progressions: Prologue, Flashback, The Gods Awaken, Credits Roll…</div>
+      <div class="mode" style="--c:var(--arp)"><b>Magic sound effects</b>15 FX sounds (Spell Cast, Fairy Sparkle, Healing Light, Portal Swirl, Fireball, Thunder Strike, Level Up…) with 14 Magic FX arps and 6 Magic &amp; Mystery progressions.</div>
+      <div class="mode" style="--c:var(--rec)"><b>Pitch envelope</b>A new synth control that bends each note in from up to ±4 octaves, for swoops, zaps, risers and falling thunder.</div>
+      <div class="mode" style="--c:var(--chord)"><b>18 new factory presets</b>In their own menu sections: Cutscene, Ambient and Magic FX. Hold one key to fire a spell.</div>
+    </div>
+    <h2 style="margin-top:36px">New in v2</h2>
     <div class="modes">
       <div class="mode" style="--c:var(--arp)"><b>Invert</b>On the Arp, bar 1 becomes the motif and later bars get random inversions of it. On the Chords, the first chord stays and the rest get smooth-voice-leading inversions (Dm/F, Bb/D…).</div>
       <div class="mode" style="--c:var(--chord)"><b>Vary</b>Makes a variation of the current sequence: neighbour and passing notes on the arp; third-relation substitutes, passing chords and pickups on the chords.</div>
@@ -118,7 +125,15 @@ footer{border-top:1px solid var(--line)}
     ["09_frozen_peaks_crystal", "Frozen Peaks", "F# minor sus2 chords through the Frozen Lake arp.", ["arp", "chord"], "Crystal Cave"],
     ["10_final_boss_spiccato", "Final Boss", "E harmonic minor epic fifths driving the Boss Ostinato.", ["arp", "chord"], "Spiccato Strings"],
     ["11_invert_and_vary_lute", "Invert + Vary", "A Dorian lute motif inverted across bars 2–4, bar 4 varied, and Minstrel's Lay varied in bar 3.", ["arp", "chord"], "Lute"],
-    ["12_recorded_take_music_box", "Recorded take, replayed", "The Tavern Jig captured by the Record section, quantized, then replayed on a music box.", ["rec"], "Music Box"]
+    ["12_recorded_take_music_box", "Recorded take, replayed", "The Tavern Jig captured by the Record section, quantized, then replayed on a music box.", ["rec"], "Music Box"],
+    ["13_cutscene_prologue", "Cutscene: Prologue", "D minor add9 Prologue progression blooming through a slow arp.", ["arp", "chord"], "Cutscene Strings Swell"],
+    ["14_ambient_misty_ruins", "Ambient: Misty Ruins", "Chords only: E Phrygian sus2 bed for exploring ruins.", ["chord"], "Misty Vale"],
+    ["15_cutscene_starlit_camp", "Cutscene: Starlit Camp", "F Lydian Starlit Camp with drifting, twinkling motes.", ["arp", "chord"], "Starlit Sky"],
+    ["16_fx_spell_cast", "Magic FX: Spell Cast", "A Lydian glissando over the Spell Chord, each note swooping in on the pitch envelope.", ["arp", "chord"], "FX Spell Cast"],
+    ["17_fx_fairy_sparkle", "Magic FX: Fairy Sparkle", "Pentatonic sparkle bursts over Fairy Ring Chords.", ["arp", "chord"], "FX Fairy Sparkle"],
+    ["18_fx_portal_swirl", "Magic FX: Portal Swirl", "Whole-tone Portal Spiral as the portal opens.", ["arp", "chord"], "FX Portal Swirl"],
+    ["19_fx_healing_light", "Magic FX: Healing Light", "G Lydian healing cascade, soft and bright.", ["arp", "chord"], "FX Healing Light"],
+    ["20_fx_thunder_strike", "Magic FX: Thunder Strike", "D Hungarian minor Thunder Roll under the Curse Chord.", ["arp", "chord"], "FX Thunder Strike"]
   ];
   const label = { arp: "Arp", chord: "Chord", rec: "Record" };
   document.getElementById("tracks").innerHTML = tracks.map(([file, title, desc, tags, synth]) => `
