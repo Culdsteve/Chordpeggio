@@ -10,10 +10,10 @@ jobs:
     name: Windows x64 (VST3 + Standalone)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Configure
-        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+        run: cmake -B build -A x64
 
       - name: Build
         run: cmake --build build --config Release --parallel --target Chordpeggio_VST3 Chordpeggio_Standalone chordpeggio_render ChordpeggioSelfTest
@@ -34,7 +34,7 @@ jobs:
           Copy-Item build/selftest_out/selftest_export.* dist/ -ErrorAction SilentlyContinue
           Compress-Archive -Path dist/* -DestinationPath Chordpeggio-Windows-x64.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: Chordpeggio-Windows-x64
           path: Chordpeggio-Windows-x64.zip
@@ -43,7 +43,7 @@ jobs:
     name: Engine tests + demos (Linux)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build engine
         run: |
           cmake -B build -DCHORDPEGGIO_BUILD_PLUGIN=OFF -DCMAKE_BUILD_TYPE=Release
@@ -52,7 +52,7 @@ jobs:
         run: |
           mkdir -p build/demo_out
           ./build/chordpeggio_render build/demo_out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: Chordpeggio-demo-renders
           path: build/demo_out

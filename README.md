@@ -82,10 +82,10 @@ list. If no VST is loaded, the built-in Hybrid Synth plays.
 
 Needs CMake 3.22+ and a C++17 compiler. JUCE 8 is fetched automatically.
 
-**On Windows** (Visual Studio 2022):
+**On Windows** (Visual Studio 2022 or newer):
 
 ```bash
-cmake -B build -G "Visual Studio 17 2022" -A x64
+cmake -B build -A x64
 cmake --build build --config Release --target Chordpeggio_VST3 Chordpeggio_Standalone
 ```
 
