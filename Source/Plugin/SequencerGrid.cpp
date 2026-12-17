@@ -1,0 +1,430 @@
+#include "SequencerGrid.h"
+
+using namespace cp;
+
+static constexpr float kGutter = 64.0f;
+
+SequencerGrid::SequencerGrid (ChordpeggioProcessor& p, int s) : proc (p), section (s)
+{
+    setRepaintsOnMouseActivity (false);
+    refresh();
+}
+
+juce::Colour SequencerGrid::accent() const
+{
+    auto* lf = dynamic_cast<ChordpeggioLookAndFeel*> (&getLookAndFeel());
+    auto& t = lf != nullptr ? lf->getTheme() : getThemes().front();
+    return section == ArpSection ? t.arp : section == ChordSection ? t.chord : t.record;
+}
+
+int SequencerGrid::numRows() const { return section == ArpSection ? 12 : section == ChordSection ? 14 : 25; }
+
+int SequencerGrid::totalSteps() const
+{
+    auto& ss = settings.section[(size_t) section];
+    return stepsPerBar (settings.timeSig, ss.rate) * juce::jlimit (1, 8, ss.bars);
+}
+
+juce::Rectangle<float> SequencerGrid::gridArea() const
+{
+    return getLocalBounds().toFloat().withTrimmedLeft (kGutter).reduced (0, 1);
+}
+
+float SequencerGrid::stepWidth() const { return gridArea().getWidth() / (float) juce::jmax (1, totalSteps()); }
+float SequencerGrid::rowHeight() const { return gridArea().getHeight() / (float) numRows(); }
+
+int SequencerGrid::rowValueAt (float y) const
+{
+    int visual = juce::jlimit (0, numRows() - 1, (int) ((y - gridArea().getY()) / rowHeight()));
+    int idx = numRows() - 1 - visual;
+    return section == RecordSection ? recordViewLow + idx : idx;
+}
+
+float SequencerGrid::yForRow (int rowValue) const
+{
+    int idx = section == RecordSection ? rowValue - recordViewLow : rowValue;
+    return gridArea().getY() + (numRows() - 1 - idx) * rowHeight();
+}
+
+double SequencerGrid::stepAt (float x) const
+{
+    return juce::jlimit (0.0, (double) totalSteps() - 1e-3, (double) ((x - gridArea().getX()) / stepWidth()));
+}
+
+juce::Rectangle<float> SequencerGrid::noteRect (const SeqNote& n) const
+{
+    return { gridArea().getX() + (float) n.start * stepWidth(), yForRow (n.row),
+             juce::jmax (3.0f, (float) n.length * stepWidth()), rowHeight() };
+}
+
+int SequencerGrid::noteIndexAt (juce::Point<float> p) const
+{
+    for (int i = (int) pattern.notes.size() - 1; i >= 0; --i)
+        if (noteRect (pattern.notes[(size_t) i]).contains (p)) return i;
+    return -1;
+}
+
+juce::String SequencerGrid::rowLabel (int row) const
+{
+    if (section == ArpSection)
+    {
+        int n = Engine::arpRowToNote (pool, row, settings.arpMode, settings.key, settings.scale);
+        n += 12 * settings.section[ArpSection].octave;
+        return juce::String (row + 1) + "  " + juce::String (noteName (juce::jlimit (0, 127, n)));
+    }
+    if (section == ChordSection)
+        return juce::String (romanNumeral (settings.scale, row + degreeOffset)) + "  "
+             + juce::String (chordName (tonic, settings.scale, row + degreeOffset, settings.chordType));
+    return noteName (row);
+}
+
+juce::String SequencerGrid::noteLabel (const SeqNote& n) const
+{
+    if (section == ArpSection)
+    {
+        int note = Engine::arpRowToNote (pool, n.row, settings.arpMode, settings.key, settings.scale);
+        return noteName (juce::jlimit (0, 127, note + 12 * settings.section[ArpSection].octave));
+    }
+    if (section == ChordSection)
+        return chordName (tonic, settings.scale, n.row + degreeOffset, settings.chordType);
+    return noteName (juce::jlimit (0, 127, n.row + 12 * settings.section[RecordSection].octave));
+}
+
+void SequencerGrid::refresh()
+{
+    pattern = proc.getPattern (section);
+    settings = proc.buildSettings();
+    pool = proc.engine.getLabelPool();
+    if (pool.empty()) pool = Engine::defaultTriad (settings);
+    tonic = proc.engine.getLabelTonic();
+    degreeOffset = proc.engine.getLabelDegreeOffset();
+    playStep = proc.engine.getPlayStep (section);
+
+    // repaint only when something visible changed
+    juce::String sig;
+    sig << pattern.toString() << "|" << playStep << "|" << tonic << "|" << degreeOffset << "|" << (int) dropHover
+        << "|" << settings.key << settings.scale << (int) settings.chordType << (int) settings.arpMode
+        << settings.section[(size_t) section].bars << (int) settings.section[(size_t) section].rate
+        << settings.section[(size_t) section].octave << settings.timeSig.num << settings.timeSig.den << recordViewLow;
+    for (int n : pool) sig << "," << n;
+    if (sig != lastSignature) { lastSignature = sig; repaint(); }
+}
+
+void SequencerGrid::fitRecordView()
+{
+    if (section != RecordSection) return;
+    auto p = proc.getPattern (section);
+    if (p.empty()) return;
+    int lo = 127, hi = 0;
+    for (auto& n : p.notes) { lo = juce::jmin (lo, n.row); hi = juce::jmax (hi, n.row); }
+    int mid = (lo + hi) / 2;
+    recordViewLow = juce::jlimit (0, 127 - numRows() + 1, mid - numRows() / 2);
+    refresh();
+}
+
+void SequencerGrid::paint (juce::Graphics& g)
+{
+    auto* lf = dynamic_cast<ChordpeggioLookAndFeel*> (&getLookAndFeel());
+    auto& t = lf != nullptr ? lf->getTheme() : getThemes().front();
+    auto area = gridArea();
+    const int rows = numRows(), steps = totalSteps();
+    const float sw = stepWidth(), rh = rowHeight();
+    const auto col = accent();
+
+    g.setColour (t.grid);
+    g.fillRect (area);
+
+    // row stripes + gutter labels
+    g.setFont (juce::Font (juce::FontOptions (juce::jlimit (7.5f, 12.0f, rh * 0.85f))));
+    for (int v = 0; v < rows; ++v)
+    {
+        int idx = rows - 1 - v;
+        int rowValue = section == RecordSection ? recordViewLow + idx : idx;
+        float y = area.getY() + v * rh;
+        bool shade = section == RecordSection ? juce::MidiMessage::isMidiNoteBlack (rowValue)
+                   : section == ChordSection ? (rowValue % 7 == 0) : (rowValue % 2 == 1);
+        if (shade) { g.setColour (t.gridAlt); g.fillRect (area.getX(), y, area.getWidth(), rh); }
+        g.setColour (t.line.withAlpha (0.5f));
+        g.drawHorizontalLine ((int) y, area.getX(), area.getRight());
+        if (rh >= 6.0f)
+        {
+            g.setColour (shade ? t.textDim : t.text.withAlpha (0.8f));
+            g.drawText (rowLabel (rowValue), juce::Rectangle<float> (2, y, kGutter - 6, rh), juce::Justification::centredLeft, false);
+        }
+    }
+
+    // vertical lines: steps, beats, bars
+    const int perBar = stepsPerBar (settings.timeSig, settings.section[(size_t) section].rate);
+    const double beatQ = 4.0 / settings.timeSig.den;
+    const double perBeat = beatQ / rateToQuarters (settings.section[(size_t) section].rate);
+    for (int s = 0; s <= steps; ++s)
+    {
+        float x = area.getX() + s * sw;
+        bool bar = s % perBar == 0;
+        bool beat = perBeat >= 1.0 && std::fmod (s, perBeat) < 1e-6;
+        if (! bar && ! beat && sw < 5) continue;
+        g.setColour (bar ? t.barLine : beat ? t.line : t.line.withAlpha (0.35f));
+        g.fillRect (x - (bar ? 1.0f : 0.5f), area.getY(), bar ? 2.0f : 1.0f, area.getHeight());
+        if (bar && s < steps)
+        {
+            g.setColour (t.textDim.withAlpha (0.5f));
+            g.setFont (juce::Font (juce::FontOptions (10.0f)));
+            g.drawText (juce::String (s / perBar + 1), juce::Rectangle<float> (x + 3, area.getY() + 1, 20, 11), juce::Justification::topLeft);
+        }
+    }
+
+    // playhead
+    if (playStep >= 0 && playStep < steps)
+    {
+        g.setColour (col.withAlpha (0.16f));
+        g.fillRect (area.getX() + playStep * sw, area.getY(), sw, area.getHeight());
+    }
+
+    // notes
+    for (auto& n : pattern.notes)
+    {
+        if (n.start >= steps) continue;
+        auto r = noteRect (n).reduced (1.0f, juce::jmin (1.0f, rh * 0.06f));
+        if (r.getBottom() < area.getY() || r.getY() > area.getBottom() - 1) continue;
+        r = r.getIntersection (area);
+        bool playing = playStep >= 0 && playStep >= (int) n.start && playStep < n.start + n.length;
+        auto c = col.withMultipliedAlpha (0.45f + 0.55f * juce::jlimit (0.0f, 1.0f, n.velocity));
+        if (playing) c = c.brighter (0.5f);
+        g.setColour (c);
+        g.fillRoundedRectangle (r, juce::jmin (4.0f, r.getHeight() * 0.3f));
+        // velocity bar
+        g.setColour (t.text.withAlpha (0.55f));
+        g.fillRect (r.getX() + 2, r.getBottom() - 2.5f, (r.getWidth() - 4) * juce::jlimit (0.0f, 1.0f, n.velocity), 1.5f);
+        if (r.getWidth() > 18 && r.getHeight() >= 6)
+        {
+            g.setColour (c.getPerceivedBrightness() > 0.6f ? juce::Colours::black : juce::Colours::white);
+            g.setFont (juce::Font (juce::FontOptions (juce::jlimit (7.0f, 12.0f, r.getHeight() * 0.95f), juce::Font::bold)));
+            g.drawText (noteLabel (n), r.reduced (3, 0), juce::Justification::centredLeft, true);
+        }
+    }
+
+    if (pattern.empty())
+    {
+        g.setColour (t.textDim.withAlpha (0.7f));
+        g.setFont (juce::Font (juce::FontOptions (13.0f)));
+        juce::String hint = section == RecordSection
+            ? "Press REC and play - what you hear is captured here (drop a .mid to import)"
+            : "Click to draw notes - right-click erases - mouse wheel sets velocity - drop a .mid to import";
+        g.drawText (hint, area, juce::Justification::centred);
+    }
+    if (dropHover)
+    {
+        g.setColour (col.withAlpha (0.2f));
+        g.fillRect (area);
+        g.setColour (col);
+        g.drawRect (area, 2.0f);
+    }
+    g.setColour (t.barLine);
+    g.drawRect (area, 1.0f);
+}
+
+void SequencerGrid::edit (std::function<void (Pattern&)> fn)
+{
+    proc.editPattern (section, [&] (Pattern& p) { fn (p); });
+    pattern = proc.getPattern (section);
+    lastSignature = {};
+    refresh();
+    if (onPatternEdited) onPatternEdited();
+}
+
+void SequencerGrid::eraseAt (juce::Point<float> p)
+{
+    int i = noteIndexAt (p);
+    if (i < 0) return;
+    auto victim = pattern.notes[(size_t) i];
+    edit ([&] (Pattern& pat)
+    {
+        for (size_t k = 0; k < pat.notes.size(); ++k)
+            if (pat.notes[k].start == victim.start && pat.notes[k].row == victim.row) { pat.notes.erase (pat.notes.begin() + (long) k); break; }
+    });
+}
+
+void SequencerGrid::paintAt (juce::Point<float> p)
+{
+    if (! gridArea().contains (p) || noteIndexAt (p) >= 0) return;
+    SeqNote n;
+    n.start = std::floor (stepAt (p.x));
+    n.row = rowValueAt (p.y);
+    n.length = 1;
+    n.velocity = 0.8f;
+    edit ([&] (Pattern& pat) { pat.addOrReplace (n); });
+}
+
+void SequencerGrid::mouseDown (const juce::MouseEvent& e)
+{
+    auto p = e.position;
+    moved = false;
+    if (! gridArea().contains (p)) return;
+
+    if (e.mods.isPopupMenu())
+    {
+        drag = Drag::Erase;
+        eraseAt (p);
+        return;
+    }
+
+    int idx = noteIndexAt (p);
+    if (paintMode)
+    {
+        if (idx >= 0) { drag = Drag::Erase; eraseAt (p); }
+        else { drag = Drag::Paint; paintAt (p); }
+        return;
+    }
+
+    if (idx >= 0)
+    {
+        dragIndex = idx;
+        original = pattern.notes[(size_t) idx];
+        dragStartStep = stepAt (p.x);
+        dragStartRow = rowValueAt (p.y);
+        auto r = noteRect (original);
+        drag = (r.getRight() - p.x < juce::jmax (5.0f, juce::jmin (10.0f, r.getWidth() * 0.3f))) ? Drag::Resize : Drag::Move;
+        return;
+    }
+
+    // create a new note; dragging right sets its length
+    SeqNote n;
+    n.start = std::floor (stepAt (p.x));
+    n.row = rowValueAt (p.y);
+    n.length = 1;
+    n.velocity = 0.8f;
+    edit ([&] (Pattern& pat) { pat.addOrReplace (n); });
+    original = n;
+    dragIndex = -1;
+    drag = Drag::Create;
+}
+
+void SequencerGrid::mouseDrag (const juce::MouseEvent& e)
+{
+    auto p = e.position;
+    if (e.getDistanceFromDragStart() > 3) moved = true;
+    switch (drag)
+    {
+        case Drag::Erase: eraseAt (p); break;
+        case Drag::Paint: paintAt (p); break;
+        case Drag::Create:
+        case Drag::Resize:
+        {
+            double end = std::floor (stepAt (p.x)) + 1;
+            double len = juce::jmax (1.0, end - std::floor (original.start));
+            if (section == RecordSection && drag == Drag::Resize)
+                len = juce::jmax (0.25, stepAt (p.x) - original.start);
+            len = juce::jmin (len, totalSteps() - original.start);
+            auto o = original;
+            edit ([&] (Pattern& pat)
+            {
+                for (auto& n : pat.notes)
+                    if (n.start == o.start && n.row == o.row) { n.length = len; break; }
+            });
+            break;
+        }
+        case Drag::Move:
+        {
+            if (! moved) break;
+            double ds = std::round (stepAt (p.x) - dragStartStep);
+            int dr = rowValueAt (p.y) - dragStartRow;
+            auto moveTo = original;
+            moveTo.start = juce::jlimit (0.0, (double) totalSteps() - 1, original.start + ds);
+            moveTo.row = original.row + dr;
+            if (section != RecordSection) moveTo.row = juce::jlimit (0, numRows() - 1, moveTo.row);
+            else moveTo.row = juce::jlimit (0, 127, moveTo.row);
+            auto cur = pattern.notes.size() > (size_t) juce::jmax (0, dragIndex) ? pattern.notes[(size_t) juce::jmax (0, dragIndex)] : original;
+            edit ([&] (Pattern& pat)
+            {
+                for (size_t k = 0; k < pat.notes.size(); ++k)
+                    if (pat.notes[k].start == cur.start && pat.notes[k].row == cur.row)
+                    { pat.notes.erase (pat.notes.begin() + (long) k); break; }
+                pat.addOrReplace (moveTo);
+            });
+            for (size_t k = 0; k < pattern.notes.size(); ++k)
+                if (pattern.notes[k].start == moveTo.start && pattern.notes[k].row == moveTo.row) dragIndex = (int) k;
+            break;
+        }
+        default: break;
+    }
+}
+
+void SequencerGrid::mouseUp (const juce::MouseEvent&)
+{
+    if (drag == Drag::Move && ! moved)
+    {
+        auto o = original; // click on a note without dragging deletes it
+        edit ([&] (Pattern& pat)
+        {
+            for (size_t k = 0; k < pat.notes.size(); ++k)
+                if (pat.notes[k].start == o.start && pat.notes[k].row == o.row) { pat.notes.erase (pat.notes.begin() + (long) k); break; }
+        });
+    }
+    drag = Drag::None;
+    dragIndex = -1;
+}
+
+void SequencerGrid::mouseMove (const juce::MouseEvent& e)
+{
+    int idx = noteIndexAt (e.position);
+    if (idx >= 0 && ! paintMode)
+    {
+        auto r = noteRect (pattern.notes[(size_t) idx]);
+        bool edge = r.getRight() - e.position.x < juce::jmax (5.0f, juce::jmin (10.0f, r.getWidth() * 0.3f));
+        setMouseCursor (edge ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::DraggingHandCursor);
+        setTooltip (noteLabel (pattern.notes[(size_t) idx]) + "  vel " + juce::String ((int) std::lround (pattern.notes[(size_t) idx].velocity * 127)));
+    }
+    else
+    {
+        setMouseCursor (paintMode ? juce::MouseCursor::CrosshairCursor : juce::MouseCursor::NormalCursor);
+        setTooltip ({});
+    }
+}
+
+void SequencerGrid::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    int idx = noteIndexAt (e.position);
+    if (idx >= 0)
+    {
+        auto o = pattern.notes[(size_t) idx];
+        float delta = w.deltaY > 0 ? 0.05f : -0.05f;
+        edit ([&] (Pattern& pat)
+        {
+            for (auto& n : pat.notes)
+                if (n.start == o.start && n.row == o.row) { n.velocity = juce::jlimit (0.05f, 1.0f, n.velocity + delta); break; }
+        });
+        return;
+    }
+    if (section == RecordSection)
+    {
+        recordViewLow = juce::jlimit (0, 127 - numRows() + 1, recordViewLow + (w.deltaY > 0 ? 1 : -1));
+        refresh();
+        return;
+    }
+    Component::mouseWheelMove (e, w);
+}
+
+bool SequencerGrid::isInterestedInFileDrag (const juce::StringArray& files)
+{
+    for (auto& f : files) if (f.endsWithIgnoreCase (".mid") || f.endsWithIgnoreCase (".midi")) return true;
+    return false;
+}
+
+void SequencerGrid::filesDropped (const juce::StringArray& files, int, int)
+{
+    dropHover = false;
+    for (auto& f : files)
+    {
+        if (! isInterestedInFileDrag ({ f })) continue;
+        juce::String err;
+        if (proc.importMidi (section, juce::File (f), err))
+        {
+            if (section == RecordSection) fitRecordView();
+            if (onMessage) onMessage ("Imported " + juce::File (f).getFileName());
+        }
+        else if (onMessage) onMessage ("Import failed: " + err);
+        break;
+    }
+    lastSignature = {};
+    refresh();
+}

@@ -1,0 +1,58 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Windows x64 (VST3 + Standalone)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build
+        run: cmake --build build --config Release --parallel --target Chordpeggio_VST3 Chordpeggio_Standalone chordpeggio_render ChordpeggioSelfTest
+
+      - name: Engine checks + demo render
+        run: build\Release\chordpeggio_render.exe build\demo_out
+
+      - name: Plugin self-test
+        run: build\ChordpeggioSelfTest_artefacts\Release\ChordpeggioSelfTest.exe build\selftest_out
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item -Recurse build/Chordpeggio_artefacts/Release/VST3/Chordpeggio.vst3 dist/
+          Copy-Item build/Chordpeggio_artefacts/Release/Standalone/Chordpeggio.exe dist/
+          Copy-Item README.md dist/
+          Copy-Item build/selftest_out/selftest_export.* dist/ -ErrorAction SilentlyContinue
+          Compress-Archive -Path dist/* -DestinationPath Chordpeggio-Windows-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chordpeggio-Windows-x64
+          path: Chordpeggio-Windows-x64.zip
+
+  engine:
+    name: Engine tests + demos (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build engine
+        run: |
+          cmake -B build -DCHORDPEGGIO_BUILD_PLUGIN=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+      - name: Run checks and render demos
+        run: |
+          mkdir -p build/demo_out
+          ./build/chordpeggio_render build/demo_out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chordpeggio-demo-renders
+          path: build/demo_out

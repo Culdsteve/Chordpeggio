@@ -1,0 +1,536 @@
+#include "PluginEditor.h"
+#include "SynthPanel.h"
+#include "FactoryPresets.h"
+#include "../Engine/HybridSynth.h"
+
+using namespace cp;
+
+namespace
+{
+/** Simple window that hosts a component and deletes itself through a callback. */
+class ToolWindow : public juce::DocumentWindow
+{
+public:
+    ToolWindow (const juce::String& name, juce::Colour bg, juce::Component* content, std::function<void()> onClose)
+        : DocumentWindow (name, bg, DocumentWindow::closeButton | DocumentWindow::minimiseButton), closeFn (std::move (onClose))
+    {
+        setUsingNativeTitleBar (true);
+        setContentOwned (content, true);
+        setResizable (true, false);
+        centreWithSize (getWidth(), getHeight());
+        setVisible (true);
+        setAlwaysOnTop (true);
+    }
+    void closeButtonPressed() override { if (closeFn) juce::MessageManager::callAsync (closeFn); }
+private:
+    std::function<void()> closeFn;
+};
+}
+
+ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
+    : AudioProcessorEditor (&p), proc (p),
+      keyboard (p.keyboardState, juce::MidiKeyboardComponent::horizontalKeyboard)
+{
+    setLookAndFeel (&lnf);
+    auto& st = proc.apvts;
+
+    logo.setText ("CHORDPEGGIO", juce::dontSendNotification);
+    logo.setFont (juce::Font (juce::FontOptions (22.0f, juce::Font::bold)));
+    addAndMakeVisible (logo);
+
+    auto toggle = [&] (juce::ToggleButton& b, const juce::String& id, const juce::String& tip)
+    {
+        b.setTooltip (tip);
+        buttonAtts.push_back (std::make_unique<BA> (st, id, b));
+        addAndMakeVisible (b);
+    };
+    toggle (playButton, "play", "Preview: plays the sequence on the key's root chord without a keyboard");
+    toggle (lockButton, "scaleLock", "Lock to scale: incoming notes snap to the key/scale, chords stay in key");
+    toggle (syncButton, "sync", "Follow the host tempo (off = use the BPM box)");
+    toggle (latchButton, "latch", "Keep playing after you release the keys");
+    toggle (followButton, "follow", "On: chords play through the arp sequence. Off: chords and arp play separately");
+    toggle (soundButton, "sound", "Turn audio on/off (off = MIDI out only)");
+
+    auto combo = [&] (juce::ComboBox& b, juce::Label& l, const juce::String& id, const juce::String& text, const juce::String& tip)
+    {
+        if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (st.getParameter (id))) b.addItemList (c->choices, 1);
+        comboAtts.push_back (std::make_unique<CA> (st, id, b));
+        b.setTooltip (tip);
+        l.setText (text, juce::dontSendNotification);
+        l.setJustificationType (juce::Justification::centredRight);
+        addAndMakeVisible (b);
+        addAndMakeVisible (l);
+    };
+    combo (keyBox, keyLabel, "key", "Key", "Key root");
+    combo (scaleBox, scaleLabel, "scale", "Scale", "Scale used for chords, Scale Steps arps and scale lock");
+    combo (denBox, tsLabel, "tsDen", "Time", "Time signature denominator");
+
+    auto incDec = [&] (juce::Slider& s, const juce::String& id, const juce::String& tip, juce::Slider::SliderStyle style)
+    {
+        s.setSliderStyle (style);
+        s.setTextBoxStyle (style == juce::Slider::LinearBar ? juce::Slider::TextBoxLeft : juce::Slider::TextBoxLeft, false, 34, 22);
+        s.setTooltip (tip);
+        sliderAtts.push_back (std::make_unique<SA> (st, id, s));
+        addAndMakeVisible (s);
+    };
+    incDec (numSlider, "tsNum", "Time signature numerator (beats per bar)", juce::Slider::IncDecButtons);
+    incDec (outChSlider, "outCh", "MIDI output channel", juce::Slider::IncDecButtons);
+    incDec (bpmSlider, "bpm", "Internal tempo (used when Host sync is off or there is no host tempo)", juce::Slider::LinearBar);
+    bpmSlider.setNumDecimalPlacesToDisplay (1);
+    bpmSlider.setColour (juce::Slider::trackColourId, lnf.getTheme().control.brighter (0.2f));
+    bpmLabel.setText ("BPM", juce::dontSendNotification);
+    bpmLabel.setJustificationType (juce::Justification::centredRight);
+    outLabel.setText ("Out Ch", juce::dontSendNotification);
+    outLabel.setJustificationType (juce::Justification::centredRight);
+    addAndMakeVisible (bpmLabel);
+    addAndMakeVisible (outLabel);
+
+    retrigButton.setTooltip ("What happens when you press keys again: Restart from step 1, Continue where it left off, or lock to the Host timeline");
+    retrigButton.onClick = [this]
+    {
+        if (auto* prm = proc.apvts.getParameter ("retrig"))
+        {
+            int cur = (int) proc.apvts.getRawParameterValue ("retrig")->load();
+            prm->setValueNotifyingHost (prm->convertTo0to1 ((float) ((cur + 1) % 3)));
+        }
+    };
+    addAndMakeVisible (retrigButton);
+
+    panicButton.setTooltip ("MIDI panic: stop all notes on all channels");
+    panicButton.onClick = [this] { proc.engine.requestPanic(); proc.keyboardState.allNotesOff (0); showMessage ("All notes off"); };
+    addAndMakeVisible (panicButton);
+
+    maximizeButton.setTooltip ("Maximize / restore the window");
+    maximizeButton.onClick = [this] { toggleMaximize(); };
+    addAndMakeVisible (maximizeButton);
+
+    int tid = 1;
+    for (auto& t : getThemes()) themeBox.addItem (t.name, tid++);
+    themeBox.setTooltip ("Colour theme");
+    themeBox.onChange = [this] { applyTheme (themeBox.getSelectedItemIndex()); };
+    themeLabel.setText ("Theme", juce::dontSendNotification);
+    themeLabel.setJustificationType (juce::Justification::centredRight);
+    addAndMakeVisible (themeBox);
+    addAndMakeVisible (themeLabel);
+
+    // ---- instrument bar
+    instrumentLabel.setText ("Instrument", juce::dontSendNotification);
+    addAndMakeVisible (instrumentLabel);
+    instrumentBox.setTooltip ("Built-in hybrid synth or a scanned VST3 instrument");
+    instrumentBox.onChange = [this] { instrumentChosen(); };
+    addAndMakeVisible (instrumentBox);
+
+    scanButton.setTooltip ("Scan your system for VST3 instruments");
+    scanButton.onClick = [this] { openScanner(); };
+    addAndMakeVisible (scanButton);
+
+    editInstrumentButton.setTooltip ("Open the synth / VST editor");
+    editInstrumentButton.onClick = [this] { openInstrumentEditor(); };
+    addAndMakeVisible (editInstrumentButton);
+
+    int sid = 1;
+    for (auto& sp : synthPresets()) synthPresetBox.addItem (sp.name, sid++);
+    synthPresetBox.setTooltip ("Hybrid synth presets");
+    synthPresetBox.setTextWhenNothingSelected ("Synth presets...");
+    synthPresetBox.onChange = [this]
+    {
+        int i = synthPresetBox.getSelectedItemIndex();
+        if (i < 0) return;
+        if (proc.instrument.isLoaded()) { closeInstrumentWindows(); proc.instrument.unload(); rebuildInstrumentBox(); }
+        proc.setSynthParams (synthPresets()[(size_t) i].params, synthPresets()[(size_t) i].name);
+        showMessage (juce::String ("Synth: ") + synthPresets()[(size_t) i].name);
+    };
+    addAndMakeVisible (synthPresetBox);
+
+    templateBox.setTooltip ("Instrument templates: saved states of the internal synth or a VST");
+    templateBox.setTextWhenNothingSelected ("Templates...");
+    templateBox.onChange = [this]
+    {
+        auto name = templateBox.getText();
+        if (templateBox.getSelectedId() <= 0 || name.isEmpty()) return;
+        closeInstrumentWindows();
+        juce::String err;
+        if (proc.loadTemplate (name, err)) showMessage ("Loaded template " + name);
+        else showMessage ("Template error: " + err);
+        rebuildInstrumentBox();
+    };
+    addAndMakeVisible (templateBox);
+
+    saveTemplateButton.setTooltip ("Save the current instrument state as a template");
+    saveTemplateButton.onClick = [this]
+    {
+        auto* aw = new juce::AlertWindow ("Save Instrument Template", "Name for this template:", juce::MessageBoxIconType::NoIcon, this);
+        aw->addTextEditor ("name", proc.instrument.isLoaded() ? proc.instrument.getName() : proc.synthPresetName.trimCharactersAtEnd ("*"));
+        aw->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        aw->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        aw->enterModalState (true, juce::ModalCallbackFunction::create ([this, aw] (int r)
+        {
+            auto name = aw->getTextEditorContents ("name").trim();
+            if (r == 1 && name.isNotEmpty())
+            {
+                showMessage (proc.saveTemplate (name) ? "Saved template " + name : "Could not save template");
+                rebuildTemplateBox();
+            }
+        }), true);
+    };
+    addAndMakeVisible (saveTemplateButton);
+
+    presetLabel.setText ("Preset", juce::dontSendNotification);
+    addAndMakeVisible (presetLabel);
+    presetBox.setTooltip ("Factory and user presets");
+    presetBox.setTextWhenNothingSelected ("Presets...");
+    presetBox.onChange = [this]
+    {
+        int id = presetBox.getSelectedId();
+        if (id <= 0) return;
+        if (id < 1000)
+        {
+            auto& fp = getFactoryPresets()[(size_t) (id - 1)];
+            closeInstrumentWindows();
+            fp.apply (proc);
+            showMessage ("Preset: " + fp.name);
+        }
+        else
+        {
+            auto f = proc.getUserFolder ("Presets").getChildFile (presetBox.getText() + ".cpgpreset");
+            closeInstrumentWindows();
+            showMessage (proc.loadPresetFile (f) ? "Loaded " + f.getFileName() : "Could not load preset");
+        }
+        rebuildInstrumentBox();
+    };
+    addAndMakeVisible (presetBox);
+
+    savePresetButton.setTooltip ("Save everything (patterns, settings, instrument) as a preset file");
+    savePresetButton.onClick = [this]
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Save Preset", proc.getUserFolder ("Presets").getChildFile ("My Preset.cpgpreset"), "*.cpgpreset");
+        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this] (const juce::FileChooser& fc)
+        {
+            auto f = fc.getResult();
+            if (f == juce::File()) return;
+            f = f.withFileExtension ("cpgpreset");
+            showMessage (proc.savePresetFile (f) ? "Saved " + f.getFullPathName() : "Could not save preset");
+            rebuildPresetBox();
+        });
+    };
+    addAndMakeVisible (savePresetButton);
+
+    loadPresetButton.setTooltip ("Load a preset file");
+    loadPresetButton.onClick = [this]
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Load Preset", proc.getUserFolder ("Presets"), "*.cpgpreset");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& fc)
+        {
+            auto f = fc.getResult();
+            if (! f.existsAsFile()) return;
+            closeInstrumentWindows();
+            showMessage (proc.loadPresetFile (f) ? "Loaded " + f.getFileName() : "Not a Chordpeggio preset");
+            rebuildInstrumentBox();
+        });
+    };
+    addAndMakeVisible (loadPresetButton);
+
+    exportAudioButton.setTooltip ("Render the Record clip (or the current sequence) to MP3 or WAV");
+    exportAudioButton.onClick = [this]
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Export Audio", proc.getUserFolder ("Exports").getChildFile ("Chordpeggio Export.mp3"), "*.mp3;*.wav");
+        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this] (const juce::FileChooser& fc)
+        {
+            auto f = fc.getResult();
+            if (f == juce::File()) return;
+            if (! f.hasFileExtension ("mp3;wav")) f = f.withFileExtension ("mp3");
+            showMessage ("Rendering...");
+            juce::String err;
+            auto out = proc.exportAudio (f, err);
+            if (out.existsAsFile()) showMessage ("Exported " + out.getFullPathName() + (err.isNotEmpty() ? "  (" + err + ")" : juce::String()));
+            else showMessage ("Export failed: " + err);
+        });
+    };
+    addAndMakeVisible (exportAudioButton);
+
+    // ---- sections, keyboard, status
+    for (int s = 0; s < 3; ++s)
+    {
+        sections[s] = std::make_unique<SectionPanel> (proc, s);
+        sections[s]->onMessage = [this] (const juce::String& m) { showMessage (m); };
+        addAndMakeVisible (*sections[s]);
+    }
+    keyboard.setAvailableRange (36, 96);
+    keyboard.setLowestVisibleKey (36);
+    addAndMakeVisible (keyboard);
+    status.setText ("Hold a chord (or press PLAY) to hear the sequence.", juce::dontSendNotification);
+    addAndMakeVisible (status);
+
+    proc.instrument.knownPlugins.addChangeListener (this);
+    rebuildInstrumentBox();
+    rebuildTemplateBox();
+    rebuildPresetBox();
+    applyTheme (proc.themeIndex);
+
+    setResizable (true, true);
+    setResizeLimits (1240, 760, 4096, 2400);
+    setSize (proc.editorWidth, proc.editorHeight);
+    startTimerHz (30);
+}
+
+ChordpeggioEditor::~ChordpeggioEditor()
+{
+    proc.instrument.knownPlugins.removeChangeListener (this);
+    closeInstrumentWindows();
+    scannerWindow.reset();
+    setLookAndFeel (nullptr);
+}
+
+void ChordpeggioEditor::applyTheme (int index)
+{
+    index = juce::jlimit (0, (int) getThemes().size() - 1, index);
+    proc.themeIndex = index;
+    lnf.setTheme (getThemes()[(size_t) index]);
+    themeBox.setSelectedItemIndex (index, juce::dontSendNotification);
+    auto& t = lnf.getTheme();
+    logo.setColour (juce::Label::textColourId, t.arp);
+    for (auto* b : { &playButton, &lockButton, &syncButton, &latchButton, &followButton, &soundButton })
+        b->setColour (juce::ToggleButton::tickColourId, t.arp);
+    followButton.setColour (juce::ToggleButton::tickColourId, t.chord);
+    status.setColour (juce::Label::textColourId, t.textDim);
+    bpmSlider.setColour (juce::Slider::trackColourId, t.control.brighter (0.25f));
+    keyboard.setColour (juce::MidiKeyboardComponent::keyDownOverlayColourId, t.arp.withAlpha (0.7f));
+    keyboard.setColour (juce::MidiKeyboardComponent::whiteNoteColourId, t.text.interpolatedWith (t.panel, 0.08f));
+    keyboard.setColour (juce::MidiKeyboardComponent::blackNoteColourId, t.background);
+    keyboard.setColour (juce::MidiKeyboardComponent::keySeparatorLineColourId, t.line);
+    for (auto& s : sections) if (s) s->themeChanged();
+    sendLookAndFeelChange();
+    repaint();
+}
+
+void ChordpeggioEditor::showMessage (const juce::String& m)
+{
+    status.setText (m, juce::dontSendNotification);
+    statusTicks = 30 * 8;
+}
+
+void ChordpeggioEditor::rebuildInstrumentBox()
+{
+    instrumentList = proc.instrument.getInstruments();
+    instrumentBox.clear (juce::dontSendNotification);
+    instrumentBox.addItem ("Hybrid Synth (built-in)", 1);
+    if (! instrumentList.isEmpty()) instrumentBox.addSeparator();
+    for (int i = 0; i < instrumentList.size(); ++i)
+        instrumentBox.addItem (instrumentList[i].name + "  (" + instrumentList[i].manufacturerName + ")", 100 + i);
+
+    int sel = 1;
+    if (proc.instrument.isLoaded())
+    {
+        sel = 0;
+        auto& cur = proc.instrument.getDescription();
+        for (int i = 0; i < instrumentList.size(); ++i)
+            if (instrumentList[i].isDuplicateOf (cur)) sel = 100 + i;
+        if (sel == 0) { instrumentBox.addItem (cur.name, 99); sel = 99; }
+    }
+    instrumentBox.setSelectedId (sel, juce::dontSendNotification);
+    editInstrumentButton.setButtonText (proc.instrument.isLoaded() ? "Edit VST" : "Edit Synth");
+    synthPresetBox.setEnabled (true);
+    int idx = 0;
+    synthPresetBox.setSelectedId (0, juce::dontSendNotification);
+    for (auto& sp : synthPresets())
+    {
+        ++idx;
+        if (! proc.instrument.isLoaded() && proc.synthPresetName == sp.name) synthPresetBox.setSelectedId (idx, juce::dontSendNotification);
+    }
+}
+
+void ChordpeggioEditor::rebuildTemplateBox()
+{
+    templateBox.clear (juce::dontSendNotification);
+    auto names = proc.getTemplateNames();
+    for (int i = 0; i < names.size(); ++i) templateBox.addItem (names[i], i + 1);
+    if (names.isEmpty()) templateBox.addItem ("(no templates yet)", -1);
+    templateBox.setSelectedId (0, juce::dontSendNotification);
+}
+
+void ChordpeggioEditor::rebuildPresetBox()
+{
+    presetBox.clear (juce::dontSendNotification);
+    presetBox.addSectionHeading ("Factory");
+    int id = 1;
+    for (auto& fp : getFactoryPresets()) presetBox.addItem (fp.name, id++);
+    auto files = proc.getUserFolder ("Presets").findChildFiles (juce::File::findFiles, false, "*.cpgpreset");
+    if (! files.isEmpty())
+    {
+        presetBox.addSectionHeading ("User");
+        int uid = 1000;
+        for (auto& f : files) presetBox.addItem (f.getFileNameWithoutExtension(), uid++);
+    }
+}
+
+void ChordpeggioEditor::instrumentChosen()
+{
+    int id = instrumentBox.getSelectedId();
+    closeInstrumentWindows();
+    if (id == 1)
+    {
+        proc.instrument.unload();
+        showMessage ("Using the built-in Hybrid Synth");
+    }
+    else if (id >= 100 && id - 100 < instrumentList.size())
+    {
+        juce::String err;
+        auto desc = instrumentList[id - 100];
+        if (proc.instrument.load (desc, err)) showMessage ("Loaded " + desc.name);
+        else showMessage ("Could not load " + desc.name + ": " + err);
+    }
+    rebuildInstrumentBox();
+}
+
+void ChordpeggioEditor::openScanner()
+{
+    if (scannerWindow != nullptr) { scannerWindow->toFront (true); return; }
+    auto deadMans = proc.instrument.getAppDataFolder().getChildFile ("scan-crash.txt");
+    auto* list = new juce::PluginListComponent (proc.instrument.formatManager, proc.instrument.knownPlugins,
+                                                deadMans, &proc.instrument.getProperties(), true);
+    list->setSize (760, 520);
+    scannerWindow = std::make_unique<ToolWindow> ("Chordpeggio - VST Scanner", lnf.getTheme().panel, list,
+                                                  [this] { scannerWindow.reset(); proc.instrument.saveKnownList(); rebuildInstrumentBox(); });
+    showMessage ("Click 'Options...' > 'Scan for new or updated VST3 plug-ins'");
+}
+
+void ChordpeggioEditor::openInstrumentEditor()
+{
+    if (instrumentWindow != nullptr) { instrumentWindow->toFront (true); return; }
+    juce::Component* content = nullptr;
+    juce::String title;
+    if (auto* inst = proc.instrument.getInstance())
+    {
+        content = inst->createEditorIfNeeded();
+        if (content == nullptr) content = new juce::GenericAudioProcessorEditor (*inst);
+        title = proc.instrument.getName();
+    }
+    else
+    {
+        content = new SynthPanel (proc);
+        title = "Hybrid Synth";
+    }
+    instrumentWindow = std::make_unique<ToolWindow> ("Chordpeggio - " + title, lnf.getTheme().panel, content,
+                                                     [this] { instrumentWindow.reset(); });
+}
+
+void ChordpeggioEditor::closeInstrumentWindows()
+{
+    // must happen before the hosted plugin instance is destroyed
+    instrumentWindow.reset();
+}
+
+void ChordpeggioEditor::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    rebuildInstrumentBox();
+}
+
+void ChordpeggioEditor::toggleMaximize()
+{
+    if (! maximized)
+    {
+        restoreBounds = getBounds();
+        if (auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds()))
+        {
+            auto area = d->userArea;
+            setSize (juce::jmin (area.getWidth() - 16, 4096), juce::jmin (area.getHeight() - 60, 2400));
+            if (auto* top = getTopLevelComponent(); top != nullptr && top != this && juce::JUCEApplicationBase::isStandaloneApp())
+                top->setTopLeftPosition (area.getX() + 8, area.getY() + 8);
+        }
+        maximizeButton.setButtonText ("Restore");
+        maximized = true;
+    }
+    else
+    {
+        setSize (restoreBounds.getWidth(), restoreBounds.getHeight());
+        maximizeButton.setButtonText ("Maximize");
+        maximized = false;
+    }
+}
+
+void ChordpeggioEditor::timerCallback()
+{
+    if (proc.stateChanged.exchange (false))
+    {
+        applyTheme (proc.themeIndex);
+        rebuildInstrumentBox();
+        for (auto& s : sections) s->grid.fitRecordView();
+    }
+    for (auto& s : sections) s->refresh();
+
+    static const char* modes[] = { "Restart", "Continue", "Host" };
+    auto mode = modes[juce::jlimit (0, 2, (int) proc.apvts.getRawParameterValue ("retrig")->load())];
+    if (retrigButton.getButtonText() != mode) retrigButton.setButtonText (mode);
+
+    if (statusTicks > 0 && --statusTicks == 0)
+        status.setText (juce::String::formatted ("%.1f BPM", proc.getCurrentBpm()) + "   |   Hold a chord or press PLAY. Drag the 'Drag' buttons into your DAW.", juce::dontSendNotification);
+}
+
+void ChordpeggioEditor::paint (juce::Graphics& g)
+{
+    auto& t = lnf.getTheme();
+    g.fillAll (t.background);
+    auto top = getLocalBounds().removeFromTop (114).toFloat();
+    g.setColour (t.panelHeader);
+    g.fillRect (top);
+    g.setColour (t.line);
+    for (int y : { 38, 76, 114 }) g.drawHorizontalLine (y, 0, (float) getWidth());
+}
+
+void ChordpeggioEditor::resized()
+{
+    proc.editorWidth = getWidth();
+    proc.editorHeight = getHeight();
+    auto r = getLocalBounds();
+
+    // row 1: global musical settings
+    auto row = r.removeFromTop (38).reduced (8, 6);
+    auto place = [&] (juce::Component& c, int w, int gap = 5) { c.setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap); };
+    auto placeR = [&] (juce::Component& c, int w, int gap = 5) { c.setBounds (row.removeFromRight (w)); row.removeFromRight (gap); };
+    place (logo, 150);
+    place (playButton, 58);
+    place (keyLabel, 28, 3); place (keyBox, 56);
+    place (scaleLabel, 38, 3); place (scaleBox, 132);
+    place (lockButton, 86);
+    place (tsLabel, 34, 3); place (numSlider, 66, 2); place (denBox, 48);
+    place (bpmLabel, 32, 3); place (bpmSlider, 70); place (syncButton, 48);
+    place (retrigButton, 74); place (latchButton, 54); place (followButton, 62);
+    placeR (panicButton, 60);
+
+    // row 2: instrument
+    row = r.removeFromTop (38).reduced (8, 5);
+    place (instrumentLabel, 70, 2);
+    place (instrumentBox, 230);
+    place (scanButton, 84);
+    place (editInstrumentButton, 84);
+    place (synthPresetBox, 160);
+    place (templateBox, 150);
+    place (saveTemplateButton, 76);
+    placeR (soundButton, 64);
+    placeR (outChSlider, 72, 3); placeR (outLabel, 48);
+
+    // row 3: presets, export, view
+    row = r.removeFromTop (38).reduced (8, 5);
+    place (presetLabel, 48, 2);
+    place (presetBox, 210);
+    place (savePresetButton, 56);
+    place (loadPresetButton, 56);
+    place (exportAudioButton, 100);
+    placeR (maximizeButton, 84);
+    placeR (themeBox, 120, 3); placeR (themeLabel, 46);
+
+    // bottom: status + keyboard
+    status.setBounds (r.removeFromBottom (22).reduced (10, 0));
+    auto kb = r.removeFromBottom (juce::jlimit (44, 80, getHeight() / 14)).reduced (8, 2);
+    keyboard.setBounds (kb);
+    keyboard.setKeyWidth (kb.getWidth() / 36.0f);
+
+    r.reduce (6, 4);
+    // arp and chord get a bit more room than record
+    int h = r.getHeight();
+    sections[0]->setBounds (r.removeFromTop ((int) (h * 0.35f)));
+    sections[1]->setBounds (r.removeFromTop ((int) (h * 0.34f)));
+    sections[2]->setBounds (r);
+}
+
+juce::AudioProcessorEditor* ChordpeggioProcessor::createEditor() { return new ChordpeggioEditor (*this); }
