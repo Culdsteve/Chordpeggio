@@ -1,0 +1,24 @@
+CHORDPEGGIO - Windows install
+==============================
+
+VST3 plug-in
+  1. Copy the "Chordpeggio.vst3" folder to:
+         C:\Program Files\Common Files\VST3\
+  2. Open your DAW, rescan plug-ins, and add "Chordpeggio" to an instrument track.
+  3. Hold a chord on your MIDI keyboard (or press PLAY in the plug-in) to hear it.
+     To send Chordpeggio's MIDI to another instrument track, route the plug-in's
+     MIDI output in your DAW. Switch "Sound" off if you only want the MIDI.
+
+Standalone app
+  Double-click Chordpeggio.exe. Use "Options" (top-left) to pick your audio
+  device and MIDI input.
+
+Your files
+  Presets, instrument templates, MIDI and audio exports are saved in
+      Documents\Chordpeggio\
+
+Notes
+  - Windows may show a SmartScreen warning because the files are not code-signed.
+    Click "More info" > "Run anyway".
+  - MP3 export uses Windows Media Foundation. On Windows "N" editions, install
+    the Media Feature Pack, or the export is saved as WAV instead.

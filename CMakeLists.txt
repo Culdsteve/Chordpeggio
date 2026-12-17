@@ -32,6 +32,13 @@ if (NOT CHORDPEGGIO_BUILD_PLUGIN)
 endif()
 
 # ---------------------------------------------------------------------------
+# moduleinfo.json generation runs the built plugin, which is impossible when cross-compiling
+if (CMAKE_CROSSCOMPILING)
+    set (CHORDPEGGIO_VST3_MANIFEST FALSE)
+else()
+    set (CHORDPEGGIO_VST3_MANIFEST TRUE)
+endif()
+
 # JUCE (fetched automatically; pass -DFETCHCONTENT_SOURCE_DIR_JUCE=<path> to use a local copy)
 include (FetchContent)
 FetchContent_Declare (JUCE
@@ -54,6 +61,7 @@ juce_add_plugin (Chordpeggio
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
     VST3_CATEGORIES Instrument Generator
+    VST3_AUTO_MANIFEST ${CHORDPEGGIO_VST3_MANIFEST}
     DESCRIPTION "Chord + arpeggio sequencer instrument")
 
 juce_generate_juce_header (Chordpeggio)
@@ -90,8 +98,7 @@ target_link_libraries (Chordpeggio
         juce::juce_recommended_warning_flags)
 
 if (WIN32)
-    target_link_libraries (Chordpeggio PRIVATE mfplat mfreadwrite mfuuid ole32 delayimp)
-    target_link_options (Chordpeggio PRIVATE /DELAYLOAD:mfplat.dll /DELAYLOAD:mfreadwrite.dll)
+    target_link_libraries (Chordpeggio PRIVATE mfuuid ole32)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -118,8 +125,7 @@ if (CHORDPEGGIO_BUILD_SELFTEST)
         chordpeggio_engine juce::juce_audio_utils juce::juce_audio_processors
         juce::juce_recommended_config_flags)
     if (WIN32)
-        target_link_libraries (ChordpeggioSelfTest PRIVATE mfplat mfreadwrite mfuuid ole32 delayimp)
-        target_link_options (ChordpeggioSelfTest PRIVATE /DELAYLOAD:mfplat.dll /DELAYLOAD:mfreadwrite.dll)
+        target_link_libraries (ChordpeggioSelfTest PRIVATE mfuuid ole32)
     endif()
     add_test (NAME plugin_selftest COMMAND ChordpeggioSelfTest ${CMAKE_BINARY_DIR}/selftest_out)
 endif()

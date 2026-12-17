@@ -54,31 +54,49 @@ static bool writeMp3MediaFoundation (const juce::File& f, const juce::AudioBuffe
         if (buffer.getNumChannels() == 1) { buffer.setSize (2, buffer.getNumSamples(), true); buffer.copyFrom (1, 0, buffer, 0, 0, buffer.getNumSamples()); }
     }
 
-    // mfplat/mfreadwrite are delay-loaded so the plugin still loads on Windows "N" editions
-    if (LoadLibraryW (L"mfplat.dll") == nullptr || LoadLibraryW (L"mfreadwrite.dll") == nullptr)
+    // Media Foundation is loaded at run time so the plugin still loads on Windows "N" editions
+    HMODULE plat = LoadLibraryW (L"mfplat.dll"), rw = LoadLibraryW (L"mfreadwrite.dll");
+    if (plat == nullptr || rw == nullptr)
     {
         error = "Windows Media Foundation is not installed";
+        return false;
+    }
+    using StartupFn = HRESULT (WINAPI*) (ULONG, DWORD);
+    using ShutdownFn = HRESULT (WINAPI*) ();
+    using SinkWriterFn = HRESULT (WINAPI*) (LPCWSTR, IMFByteStream*, IMFAttributes*, IMFSinkWriter**);
+    using MediaTypeFn = HRESULT (WINAPI*) (IMFMediaType**);
+    using MemBufferFn = HRESULT (WINAPI*) (DWORD, IMFMediaBuffer**);
+    using SampleFn = HRESULT (WINAPI*) (IMFSample**);
+    auto pMFStartup = (StartupFn) (void*) GetProcAddress (plat, "MFStartup");
+    auto pMFShutdown = (ShutdownFn) (void*) GetProcAddress (plat, "MFShutdown");
+    auto pMFCreateMediaType = (MediaTypeFn) (void*) GetProcAddress (plat, "MFCreateMediaType");
+    auto pMFCreateMemoryBuffer = (MemBufferFn) (void*) GetProcAddress (plat, "MFCreateMemoryBuffer");
+    auto pMFCreateSample = (SampleFn) (void*) GetProcAddress (plat, "MFCreateSample");
+    auto pMFCreateSinkWriterFromURL = (SinkWriterFn) (void*) GetProcAddress (rw, "MFCreateSinkWriterFromURL");
+    if (! pMFStartup || ! pMFShutdown || ! pMFCreateMediaType || ! pMFCreateMemoryBuffer || ! pMFCreateSample || ! pMFCreateSinkWriterFromURL)
+    {
+        error = "Windows Media Foundation is incomplete on this system";
         return false;
     }
 
     HRESULT coHr = CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED);
     bool ok = false;
-    if (SUCCEEDED (MFStartup (MF_VERSION)))
+    if (SUCCEEDED (pMFStartup (MF_VERSION, MFSTARTUP_FULL)))
     {
         f.deleteFile();
         ComPtr<IMFSinkWriter> writer;
         ComPtr<IMFMediaType> outType, inType;
         DWORD stream = 0;
         const UINT32 rate = (UINT32) outRate;
-        HRESULT hr = MFCreateSinkWriterFromURL (f.getFullPathName().toWideCharPointer(), nullptr, nullptr, &writer);
-        if (SUCCEEDED (hr)) hr = MFCreateMediaType (&outType);
+        HRESULT hr = pMFCreateSinkWriterFromURL (f.getFullPathName().toWideCharPointer(), nullptr, nullptr, &writer);
+        if (SUCCEEDED (hr)) hr = pMFCreateMediaType (&outType);
         if (SUCCEEDED (hr)) hr = outType->SetGUID (MF_MT_MAJOR_TYPE, MFMediaType_Audio);
         if (SUCCEEDED (hr)) hr = outType->SetGUID (MF_MT_SUBTYPE, MFAudioFormat_MP3);
         if (SUCCEEDED (hr)) hr = outType->SetUINT32 (MF_MT_AUDIO_SAMPLES_PER_SECOND, rate);
         if (SUCCEEDED (hr)) hr = outType->SetUINT32 (MF_MT_AUDIO_NUM_CHANNELS, 2);
         if (SUCCEEDED (hr)) hr = outType->SetUINT32 (MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 320000 / 8);
         if (SUCCEEDED (hr)) hr = writer->AddStream (outType.p, &stream);
-        if (SUCCEEDED (hr)) hr = MFCreateMediaType (&inType);
+        if (SUCCEEDED (hr)) hr = pMFCreateMediaType (&inType);
         if (SUCCEEDED (hr)) hr = inType->SetGUID (MF_MT_MAJOR_TYPE, MFMediaType_Audio);
         if (SUCCEEDED (hr)) hr = inType->SetGUID (MF_MT_SUBTYPE, MFAudioFormat_PCM);
         if (SUCCEEDED (hr)) hr = inType->SetUINT32 (MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
@@ -96,7 +114,7 @@ static bool writeMp3MediaFoundation (const juce::File& f, const juce::AudioBuffe
             const int n = juce::jmin (chunk, total - pos);
             ComPtr<IMFMediaBuffer> mb;
             ComPtr<IMFSample> sample;
-            hr = MFCreateMemoryBuffer ((DWORD) (n * 4), &mb);
+            hr = pMFCreateMemoryBuffer ((DWORD) (n * 4), &mb);
             BYTE* data = nullptr;
             if (SUCCEEDED (hr)) hr = mb->Lock (&data, nullptr, nullptr);
             if (SUCCEEDED (hr))
@@ -108,7 +126,7 @@ static bool writeMp3MediaFoundation (const juce::File& f, const juce::AudioBuffe
                 mb->Unlock();
                 hr = mb->SetCurrentLength ((DWORD) (n * 4));
             }
-            if (SUCCEEDED (hr)) hr = MFCreateSample (&sample);
+            if (SUCCEEDED (hr)) hr = pMFCreateSample (&sample);
             if (SUCCEEDED (hr)) hr = sample->AddBuffer (mb.p);
             if (SUCCEEDED (hr)) hr = sample->SetSampleTime ((LONGLONG) (pos * 10000000.0 / outRate));
             if (SUCCEEDED (hr)) hr = sample->SetSampleDuration ((LONGLONG) (n * 10000000.0 / outRate));
@@ -117,7 +135,7 @@ static bool writeMp3MediaFoundation (const juce::File& f, const juce::AudioBuffe
         if (SUCCEEDED (hr)) hr = writer->Finalize();
         ok = SUCCEEDED (hr);
         if (! ok) error = "Media Foundation MP3 encoder error 0x" + juce::String::toHexString ((int) hr);
-        MFShutdown();
+        pMFShutdown();
     }
     else error = "Media Foundation is not available";
     if (SUCCEEDED (coHr)) CoUninitialize();

@@ -59,13 +59,15 @@ has the MIDI for each example):
 
 ## Install (Windows)
 
-1. Download `Chordpeggio-Windows-x64.zip` from the latest run of the **Build** workflow
-   (GitHub → Actions → Build → *Artifacts*).
-2. Copy `Chordpeggio.vst3` to `C:\Program Files\Common Files\VST3\`.
+1. Download **[`release/Chordpeggio-Windows-x64.zip`](release/Chordpeggio-Windows-x64.zip)** and unzip it.
+2. Copy the `Chordpeggio.vst3` folder to `C:\Program Files\Common Files\VST3\`.
 3. Rescan plug-ins in your DAW and load **Chordpeggio** as an instrument.
    To send its MIDI to another track, route the plugin's MIDI output in your DAW
    (and switch **Sound** off if you only want MIDI).
 4. Or run `Chordpeggio.exe` on its own; pick your audio and MIDI devices under *Options*.
+
+The binaries are not code-signed, so Windows SmartScreen may warn the first time
+(*More info → Run anyway*).
 
 User files are kept in `Documents\Chordpeggio\` (`Presets`, `Templates`, `MIDI`, `Exports`).
 
@@ -78,16 +80,29 @@ list. If no VST is loaded, the built-in Hybrid Synth plays.
 
 ## Build from source
 
-Needs CMake 3.22+ and a C++17 compiler (Visual Studio 2022 on Windows). JUCE 8 is fetched
-automatically.
+Needs CMake 3.22+ and a C++17 compiler. JUCE 8 is fetched automatically.
+
+**On Windows** (Visual Studio 2022):
 
 ```bash
 cmake -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release --target Chordpeggio_VST3 Chordpeggio_Standalone
 ```
 
-On Linux, install the JUCE dependencies first (`libasound2-dev libx11-dev libxrandr-dev
-libxinerama-dev libxcursor-dev libfreetype-dev libgl1-mesa-dev`).
+**Windows binaries from Linux** (clang-cl + lld-link, with the Windows SDK and MSVC CRT
+downloaded by [xwin](https://github.com/Jake-Shadle/xwin); this is how the zip in
+`release/` was built):
+
+```bash
+./scripts/build-windows-cross.sh     # -> release/Chordpeggio-Windows-x64.zip
+```
+
+**Linux**: install the JUCE dependencies first (`libasound2-dev libx11-dev libxrandr-dev
+libxinerama-dev libxcursor-dev libfreetype-dev libgl1-mesa-dev`), then build as above
+without the generator arguments.
+
+The GitHub Actions workflow in `.github/workflows/build.yml` builds and tests on a Windows
+runner and uploads the zip as an artifact.
 
 ### Tests and demos
 
@@ -106,6 +121,9 @@ Source/Engine/    JUCE-free core: theory, patterns, presets, sequencer engine, h
 Source/Plugin/    JUCE plugin: processor, editor, grids, section panels, themes, VST host, audio export
 Tools/            render_demos.cpp (CLI demos + checks), plugin_selftest.cpp (headless plugin test)
 docs/             screenshots and audio examples
+cmake/            clang-cl cross-compile toolchain
+scripts/          build-windows-cross.sh
+release/          prebuilt Windows x64 zip
 .github/          Windows build workflow
 ```
 
