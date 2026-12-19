@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chordpeggio v2: Fantasy Orchestral Edition</title>
-<meta name="claude:search" content="Showcase page for Chordpeggio v2, a fantasy orchestral chord and arpeggio sequencer VST3 for RPG game music on Windows. Visitors listen to twelve audio examples (harp, lute, brass, choir, strings) rendered by its built-in orchestral synth, read about Invert, Vary and bar select, and find the Windows download link. Dark arcane plugin-style page with a screenshot and audio players.">
+<title>Chordpeggio v4: Fantasy Orchestral Edition</title>
+<meta name="claude:search" content="Showcase page for Chordpeggio v4, a fantasy orchestral melody, arpeggio, chord and bass sequencer VST3 for RPG game music on Windows. Visitors listen to 45 audio examples (full band, dungeon, undead, monsters, treasure, royal, battle drums, ambience and sound effects) rendered by its built-in orchestral synth, read what is new, and find the Windows download link. Dark arcane plugin-style page with a screenshot and audio players.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0f1220;--panel:#181c2e;--line:#2a3150;--ink:#e2e8f0;--dim:#9aa3c2;--arp:#4fd1c5;--chord:#b794f4;--rec:#f56565}
+:root{color-scheme:dark;--bg:#0f1220;--panel:#181c2e;--line:#2a3150;--ink:#e2e8f0;--dim:#9aa3c2;--arp:#4fd1c5;--chord:#b794f4;--rec:#fee440;--mel:#4cf08a;--bass:#c46cf5}
 :root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -32,7 +32,7 @@ p{margin:0 0 14px;max-width:68ch}
 .track p{margin:0;color:var(--dim);font-size:15px}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{font-size:13px;padding:2px 8px;border-radius:999px;border:1px solid currentColor}
-.t-arp{color:var(--arp)}.t-chord{color:var(--chord)}.t-rec{color:var(--rec)}.t-syn{color:var(--dim)}
+.t-mel{color:var(--mel)}.t-bass{color:var(--bass)}.t-arp{color:var(--arp)}.t-chord{color:var(--chord)}.t-rec{color:var(--rec)}.t-syn{color:var(--dim)}
 audio{width:100%;height:40px}
 .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
 .mode{border-top:4px solid var(--c);padding-top:12px}
@@ -49,16 +49,16 @@ footer{border-top:1px solid var(--line)}
   <div class="wrap hero">
     <div>
       <h1>Chordpeggio</h1>
-      <p class="small" style="letter-spacing:.12em;text-transform:uppercase;color:var(--chord)">v3 · Fantasy Orchestral · Cutscenes &amp; Magic FX</p>
-      <p class="lede">A chord + arpeggio sequencer for symphonic, medieval and RPG game music. Hold one key and a modal progression plays through a harp glissando, a lute pattern, a string ostinato or a brass fanfare. It uses the built-in orchestral synth or any VST3 library you load. v3 adds ambient cutscene beds and magic sound effects: spells, portals, sparkles, level-ups and thunder.</p>
-      <p class="small">VST3 + Standalone · Windows x64 · 165 arp presets · 146 progressions · 69 sounds incl. ambient &amp; magic FX · Invert · Vary · Bar select</p>
+      <p class="small" style="letter-spacing:.12em;text-transform:uppercase;color:var(--chord)">v4 · Melody &amp; Bass · Dungeon Pack · Dice</p>
+      <p class="lede">A melody, arpeggio, chord and bass sequencer for symphonic, medieval and RPG game music. Hold one key and a whole little orchestra plays: a horn theme, a harp arpeggio, string chords and a cello bass, each on its own sound and MIDI channel. v4 adds the Melody and Bass sequencers, dice that roll new ideas, and a magical dungeon pack full of monsters, treasure and the undead.</p>
+      <p class="small">VST3 + Standalone · Windows x64 · 88 melodies · 241 arps · 200 progressions · 74 bass &amp; drum patterns · 165 sounds · 162 factory presets</p>
       <div class="cta">
-        <a class="btn" href="https://github.com/Culdsteve/Chordpeggio/raw/claude/peaceful-cannon-vi6dvc/release/Chordpeggio-Windows-x64.zip">Download for Windows (zip, 15 MB)</a>
+        <a class="btn" href="https://github.com/Culdsteve/Chordpeggio/raw/claude/peaceful-cannon-vi6dvc/release/Chordpeggio-Windows-x64.zip">Download for Windows (zip, 32 MB)</a>
         <a class="btn alt" href="https://github.com/Culdsteve/Chordpeggio/tree/claude/peaceful-cannon-vi6dvc">Source on GitHub</a>
       </div>
       <p class="small" style="margin-top:12px">The zip also contains these MP3s.</p>
     </div>
-    <img src="screenshot.png" alt="Chordpeggio window: Dragon's Lair Battle preset with inverted D minor chords such as Bb/D and Dm/A, the bar-select strip and Invert and Vary buttons">
+    <img src="screenshot.png" alt="Chordpeggio v4 window: Melody and Arp sequencers on the top row, Chord (in Notes view) and Bass below, Record at the bottom, with dice on every section and a ROLL ALL die">
   </div>
 </section>
 
@@ -72,7 +72,16 @@ footer{border-top:1px solid var(--line)}
 
 <section class="band">
   <div class="wrap">
-    <h2>New in v3: cutscenes, ambience and magic</h2>
+    <h2>New in v4: melody, bass, dice and the dungeon</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--mel)"><b>Melody sequencer</b>88 melodies whose rows are scale degrees, so they fit any key. Chord Snap keeps beat notes on the chord. Heroic, royal, battle, dungeon, undead, treasure, spells, laments.</div>
+      <div class="mode" style="--c:var(--bass)"><b>Bass sequencer</b>74 bass lines that follow the chord root: pedals, marches, gallops, battle ostinatos, plus battle-drum and percussion patterns for taiko, war toms and timpani.</div>
+      <div class="mode" style="--c:var(--rec)"><b>Dice</b>A small die on every sequencer rolls a preset, a fitting sound and settings. ROLL ALL rolls a key, a tempo and the whole band.</div>
+      <div class="mode" style="--c:var(--arp)"><b>Dungeon pack</b>96 new sounds (dungeon pads, monster, undead, treasure and spell effects, royal brass, drums) and 126 new factory presets.</div>
+      <div class="mode" style="--c:var(--mel)"><b>New knobs</b>Length (fixed or random), Rests, Accents, Range, Density up to 200 %, Seed and a MIDI channel on every sequencer.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Workflow</b>Chord Notes view, Ctrl+wheel and +/- zoom, "Style - Key Scale - BPM" file names, PLAY keeps running on preset change, crash-safe VST scanning.</div>
+    </div>
+    <h2 style="margin-top:36px">New in v3: cutscenes, ambience and magic</h2>
     <div class="modes">
       <div class="mode" style="--c:var(--chord)"><b>Cutscene &amp; ambient</b>12 slow pads and swells (Cutscene Strings Swell, Misty Vale, Starlit Sky, Memory Flashback, Underworld Drone…), 12 ambient arps and 14 cutscene progressions: Prologue, Flashback, The Gods Awaken, Credits Roll…</div>
       <div class="mode" style="--c:var(--arp)"><b>Magic sound effects</b>15 FX sounds (Spell Cast, Fairy Sparkle, Healing Light, Portal Swirl, Fireball, Thunder Strike, Level Up…) with 14 Magic FX arps and 6 Magic &amp; Mystery progressions.</div>
@@ -101,15 +110,16 @@ footer{border-top:1px solid var(--line)}
     <h2>Install</h2>
     <ol class="steps">
       <li>Unzip <code>Chordpeggio-Windows-x64.zip</code>.</li>
-      <li>Copy the <code>Chordpeggio.vst3</code> folder to <code>C:\Program Files\Common Files\VST3\</code>.</li>
+      <li>Copy the whole <code>Chordpeggio.vst3</code> folder to <code>C:\Program Files\Common Files\VST3\</code>. It contains <code>ChordpeggioScanner.exe</code>, which scans your VSTs safely.</li>
       <li>Rescan plug-ins in your DAW and add Chordpeggio to an instrument track. Or run <code>Chordpeggio.exe</code> on its own.</li>
       <li>Hold a chord, or press <b>PLAY</b> in the top bar to hear it without a keyboard.</li>
     </ol>
+    <p class="small" style="margin-top:14px">Separate MIDI channels in FL Studio: set each section's MIDI Ch, turn Follow off for separate chords, set a MIDI output port in the wrapper settings, and the same input port on the instruments that should play.</p>
     <p class="small" style="margin-top:14px">The files are not code-signed, so Windows SmartScreen may ask you to confirm (More info → Run anyway).</p>
   </div>
 </section>
 
-<footer class="band"><div class="wrap small">Chordpeggio · JUCE 8 · built from the spec in PROMPT.md</div></footer>
+<footer class="band"><div class="wrap small">Chordpeggio v4 · JUCE 8 · built from the spec in PROMPT.md</div></footer>
 
 <script>
 {
@@ -133,9 +143,34 @@ footer{border-top:1px solid var(--line)}
     ["17_fx_fairy_sparkle", "Magic FX: Fairy Sparkle", "Pentatonic sparkle bursts over Fairy Ring Chords.", ["arp", "chord"], "FX Fairy Sparkle"],
     ["18_fx_portal_swirl", "Magic FX: Portal Swirl", "Whole-tone Portal Spiral as the portal opens.", ["arp", "chord"], "FX Portal Swirl"],
     ["19_fx_healing_light", "Magic FX: Healing Light", "G Lydian healing cascade, soft and bright.", ["arp", "chord"], "FX Healing Light"],
-    ["20_fx_thunder_strike", "Magic FX: Thunder Strike", "D Hungarian minor Thunder Roll under the Curse Chord.", ["arp", "chord"], "FX Thunder Strike"]
+    ["20_fx_thunder_strike", "Magic FX: Thunder Strike", "D Hungarian minor Thunder Roll under the Curse Chord.", ["arp", "chord"], "FX Thunder Strike"],
+    ["21_band_heros_call", "Band: Hero's Call", "All four sequencers, each on its own sound: horn melody, harp arp, string chords, cello bass.", ["mel", "arp", "chord", "bass"], "Solo Horn Call + Harp + Strings + Cello & Bass"],
+    ["22_dungeon_crawl", "Dungeon: Crawl", "Oboe motif creeping over pizzicato and a Dungeon Depths drone.", ["mel", "arp", "chord", "bass"], "Oboe + Dungeon Depths"],
+    ["23_undead_lich_king", "Undead: Lich King", "Undead choir theme, bone chimes and the Lich's Throne.", ["mel", "arp", "chord", "bass"], "Undead Choir + Bone Chimes"],
+    ["24_undead_skeleton_waltz", "Undead: Skeleton Waltz", "A 3/4 waltz of rattling marimba bones.", ["mel", "arp", "chord", "bass"], "Marimba + Pizzicato"],
+    ["25_undead_vampires_ball", "Undead: Vampire's Ball", "Solo violin and harpsichord toccata over a castle organ.", ["mel", "arp", "chord", "bass"], "Violin + Vampire Castle Organ"],
+    ["26_monster_troll_bridge", "Monster: Troll Bridge", "Tuba stomp over a big bass drum.", ["mel", "arp", "chord", "bass"], "Tuba + Big Bass Drum"],
+    ["27_monster_dragons_lair", "Monster: Dragon's Lair", "War horns and spiccato over a doom-chug bass.", ["mel", "arp", "chord", "bass"], "War Horns + Low Brass"],
+    ["28_treasure_golden_hoard", "Treasure: Golden Hoard", "Celesta theme with a shower of gold coins.", ["mel", "arp", "chord", "bass"], "Celesta + FX Gold Coins"],
+    ["29_royal_grand_coronation", "Royal: Grand Coronation", "Royal trumpets, fanfare triplets and the coronation organ.", ["mel", "arp", "chord", "bass"], "Royal Trumpets + Organ"],
+    ["30_royal_palace_ballroom", "Royal: Palace Ballroom", "A 3/4 court dance for violin and harpsichords.", ["mel", "arp", "chord", "bass"], "Violin + Harpsichord Duo"],
+    ["31_battle_call_to_arms", "Battle: Call to Arms", "War horns, spear-line strings, battle choir and an ostinato bass.", ["mel", "arp", "chord", "bass"], "War Horns + Battle Choir"],
+    ["32_battle_drums_taiko", "Battle drums: Taiko", "Taiko ensemble on war toms and taiko.", ["arp", "bass"], "War Toms + Taiko"],
+    ["33_battle_drums_marching_army", "Battle drums: Marching Army", "Marching snares over a bass drum march.", ["arp", "bass"], "Snare + Big Bass Drum"],
+    ["34_battle_siege_of_the_fortress", "Battle: Siege of the Fortress", "Siege march with brass stabs and taiko.", ["mel", "arp", "chord", "bass"], "War Horns + Taiko"],
+    ["35_ambient_dungeon_depths", "Ambient: Dungeon Depths", "A deep dungeon drone with an abyss rumble.", ["chord", "bass"], "Dungeon Depths + Abyssal Rumble"],
+    ["36_ambient_haunted_halls", "Ambient: Haunted Halls", "Bone chimes drifting over the Haunted Halls pad.", ["arp", "chord"], "Bone Chimes + Haunted Halls"],
+    ["37_ambient_underground_lake", "Ambient: Underground Lake", "Water drips over a cavern lake pad.", ["arp", "chord"], "FX Water Drip + Underground Lake"],
+    ["38_fx_dragon_roar", "Dungeon FX: Dragon Roar", "Roars on a low stalking pattern.", ["arp", "chord"], "FX Dragon Roar"],
+    ["39_fx_ghost_wail", "Dungeon FX: Ghost Wail", "Wailing ghosts swirling through the crypt.", ["arp", "chord"], "FX Ghost Wail"],
+    ["40_fx_skeleton_rattle", "Dungeon FX: Skeleton Rattle", "Rattling bones.", ["arp", "chord"], "FX Skeleton Rattle"],
+    ["41_fx_gold_coins", "Dungeon FX: Gold Coins", "A coin shower.", ["arp", "chord"], "FX Gold Coins"],
+    ["42_fx_chest_open", "Dungeon FX: Chest Open", "Treasure chest opening.", ["arp", "chord"], "FX Chest Open"],
+    ["43_fx_lightning_bolt", "Spell FX: Lightning Bolt", "Lightning strikes.", ["arp", "chord"], "FX Lightning Bolt"],
+    ["44_fx_necrotic_blast", "Spell FX: Necrotic Blast", "Dark necromantic blasts through a dark portal.", ["arp", "chord"], "FX Necrotic Blast"],
+    ["45_fx_stone_door", "Dungeon FX: Stone Door", "Grinding stone doors.", ["arp", "chord"], "FX Stone Door"]
   ];
-  const label = { arp: "Arp", chord: "Chord", rec: "Record" };
+  const label = { mel: "Melody", arp: "Arp", chord: "Chord", bass: "Bass", rec: "Record" };
   document.getElementById("tracks").innerHTML = tracks.map(([file, title, desc, tags, synth]) => `
     <article class="track">
       <h3>${title}</h3>
