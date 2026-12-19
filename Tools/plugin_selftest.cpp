@@ -17,7 +17,7 @@ static void setParam (ChordpeggioProcessor& p, const juce::String& id, float v)
     prm->setValueNotifyingHost (prm->convertTo0to1 (v));
 }
 
-struct RunResult { int noteOns = 0; float peak = 0; std::vector<int> notes; };
+struct RunResult { int noteOns = 0; float peak = 0; std::vector<int> notes; std::array<int, 17> perChannel {}; };
 
 static RunResult run (ChordpeggioProcessor& p, int blocks, std::function<void (int, juce::MidiBuffer&)> feed = {})
 {
@@ -29,7 +29,11 @@ static RunResult run (ChordpeggioProcessor& p, int blocks, std::function<void (i
         if (feed) feed (b, midi);
         p.processBlock (buf, midi);
         for (const auto m : midi)
-            if (m.getMessage().isNoteOn()) { ++r.noteOns; r.notes.push_back (m.getMessage().getNoteNumber()); }
+            if (m.getMessage().isNoteOn())
+            {
+                ++r.noteOns; r.notes.push_back (m.getMessage().getNoteNumber());
+                ++r.perChannel[(size_t) juce::jlimit (0, 16, m.getMessage().getChannel())];
+            }
         r.peak = juce::jmax (r.peak, buf.getMagnitude (0, 512));
     }
     return r;
@@ -69,9 +73,48 @@ int main (int argc, char** argv)
     setParam (p, "play", 0);
     run (p, 10);
 
-    // 4. Neither section: pass-through with scale lock
-    setParam (p, PID::sec (0, "enabled"), 0);
-    setParam (p, PID::sec (1, "enabled"), 0);
+    // 3b. Melody + Bass (on by default) each send on their own MIDI channel when asked
+    setParam (p, PID::sec (cp::MelodySection, "chan"), 3);
+    setParam (p, PID::sec (cp::BassSection, "chan"), 4);
+    setParam (p, PID::sec (cp::ChordSection, "chan"), 2);
+    setParam (p, "follow", 0);   // Follow on routes the chords through the arp; off = chords play themselves
+    setParam (p, "play", 1);
+    r = run (p, 300);
+    setParam (p, "play", 0);
+    setParam (p, "follow", 1);
+    run (p, 10);
+    check (r.perChannel[1] > 0 && r.perChannel[2] > 0 && r.perChannel[3] > 0 && r.perChannel[4] > 0,
+           "per-section MIDI channels: arp ch1 " + juce::String (r.perChannel[1]) + ", chord ch2 " + juce::String (r.perChannel[2])
+           + ", melody ch3 " + juce::String (r.perChannel[3]) + ", bass ch4 " + juce::String (r.perChannel[4]));
+    for (int s : { 0, 1, 3, 4 }) setParam (p, PID::sec (s, "chan"), 0);
+
+    // 3c. Density / rests change the number of notes
+    {
+        setParam (p, PID::sec (cp::ChordSection, "enabled"), 0);
+        setParam (p, PID::sec (cp::BassSection, "enabled"), 0);
+        setParam (p, PID::sec (cp::ArpSection, "enabled"), 0);
+        auto count = [&]
+        {
+            setParam (p, "play", 1);
+            auto rr = run (p, 400);
+            setParam (p, "play", 0);
+            run (p, 10);
+            return rr.noteOns;
+        };
+        int base = count();
+        setParam (p, PID::sec (cp::MelodySection, "density"), 2.0f);
+        int dense = count();
+        setParam (p, PID::sec (cp::MelodySection, "density"), 1.0f);
+        setParam (p, PID::sec (cp::MelodySection, "rests"), 0.5f);
+        int sparse = count();
+        setParam (p, PID::sec (cp::MelodySection, "rests"), 0.0f);
+        check (dense > base && sparse < base, "melody density 200% adds notes, rests remove them (" + juce::String (base) + " -> "
+               + juce::String (dense) + " / " + juce::String (sparse) + ")");
+        for (int s : { 0, 1, 4 }) setParam (p, PID::sec (s, "enabled"), 1);
+    }
+
+    // 4. No sequencer: pass-through with scale lock
+    for (int s : { 0, 1, 3, 4 }) setParam (p, PID::sec (s, "enabled"), 0);
     setParam (p, "scaleLock", 1);
     r = run (p, 4, [] (int b, juce::MidiBuffer& m) { if (b == 0) m.addEvent (juce::MidiMessage::noteOn (1, 61, (juce::uint8) 100), 0);
                                                       if (b == 3) m.addEvent (juce::MidiMessage::noteOff (1, 61), 0); });
@@ -103,8 +146,32 @@ int main (int argc, char** argv)
     check (p.savePresetFile (presetFile), "preset save");
     setParam (p, "key", 0);
     check (p.loadPresetFile (presetFile) && (int) p.apvts.getRawParameterValue ("key")->load() == 7, "preset load restores settings");
+    setParam (p, "play", 1);
     for (auto& fp : getFactoryPresets()) fp.apply (p);
-    check (true, juce::String ((int) getFactoryPresets().size()) + " factory presets apply");
+    check (p.apvts.getRawParameterValue ("play")->load() > 0.5f, juce::String ((int) getFactoryPresets().size()) + " factory presets apply and PLAY keeps running");
+    setParam (p, "play", 0);
+    {
+        bool bandOk = false;
+        for (auto& fp : getFactoryPresets())
+            if (fp.name == juce::String ("Undead - Lich King"))
+            {
+                fp.apply (p);
+                bandOk = ! p.getPattern (cp::MelodySection).empty() && ! p.getPattern (cp::BassSection).empty()
+                         && p.getSectionSynthName (cp::MelodySection) == "Undead Choir" && p.getSectionSynthName (cp::BassSection) == "Low Choir Bass";
+            }
+        check (bandOk, "band preset sets melody, bass and a sound per section");
+        setParam (p, "bpm", 120); setParam (p, "key", 9); setParam (p, "scale", 1);
+        p.styleName = "Dungeon";
+        auto fn = p.suggestedFileName();
+        check (fn == "Dungeon - A " + juce::String (cp::scaleNames()[1]) + " - 120 BPM", "file names: " + fn);
+        std::mt19937 rng (7);
+        auto rolled = randomizeAll (p, rng);
+        setParam (p, "play", 1);
+        auto rr = run (p, 300);
+        setParam (p, "play", 0);
+        run (p, 10);
+        check (! p.getPattern (cp::MelodySection).empty() && rr.noteOns > 10, "ROLL ALL die makes a playable song: " + rolled);
+    }
 
     {
         bool scaleOk = true;
@@ -133,6 +200,15 @@ int main (int argc, char** argv)
     // 9. Audio export (MP3 where an encoder exists, else WAV)
     auto audio = p.exportAudio (outDir.getChildFile ("selftest_export.mp3"), err);
     check (audio.existsAsFile() && audio.getSize() > 10000, "audio export -> " + audio.getFileName() + (err.isNotEmpty() ? " (" + err + ")" : juce::String()));
+
+    // 9b. VST scan skips Chordpeggio itself (scanning the plug-in inside itself used to crash)
+    {
+        juce::OwnedArray<juce::PluginDescription> found;
+        bool skipped = InstrumentHost::isOwnPlugin ("C:/Program Files/Common Files/VST3/Chordpeggio.vst3");
+        if (auto* fmt = p.instrument.formatManager.getFormat (0))
+            p.instrument.knownPlugins.scanAndAddFile (outDir.getChildFile ("Chordpeggio.vst3").getFullPathName(), false, found, *fmt);
+        check (skipped && found.isEmpty(), "VST scan skips Chordpeggio's own plug-in file");
+    }
 
     // 10. Panic
     p.engine.requestPanic();

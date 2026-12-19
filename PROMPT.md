@@ -1,10 +1,18 @@
-# Chordpeggio v3: Build Prompt (Fantasy Orchestral Edition + Cutscenes & Magic FX)
+# Chordpeggio v4: Build Prompt (Fantasy Orchestral Edition: Melody & Bass, Dungeon Pack, Dice)
 
 > Give this prompt to an AI coding assistant, or to a developer, to build Chordpeggio
 > from scratch. The code in this repository is one implementation of it.
 > v2 aims the whole plugin at **fantasy, symphonic, orchestral RPG video-game music**.
 > v3 adds **fantasy ambience for cutscenes** and **magical sound effects** (spells,
 > portals, sparkles, level-ups, thunder) to the presets, arps, progressions and sounds.
+> v4 adds a **Melody** and a **Bass** sequencer (two rows of two sequencers), **dice**
+> that randomize sections, per-note **Length / Rests / Accents / Range / Density**,
+> **per-section MIDI channels and sounds**, a big **magical dungeon** content pack
+> (monsters, treasure, the undead, ambience, sound effects), more **royal**, **battle**
+> and **battle-drum / percussion** presets, a safe **out-of-process VST scanner**,
+> **zoom**, a chord **Notes** view and several workflow fixes. See
+> [v4 additions](#v4-additions) at the end: where it differs from the sections
+> above, v4 wins.
 
 ---
 
@@ -288,3 +296,200 @@ Other sound features:
   - that the pitch envelope really bends the pitch, and that every ambient and FX
     sound renders a finite, audible signal
 - Use no copyrighted assets, names or artwork from other products.
+
+---
+
+## v4 additions
+
+### Layout: two rows of two sequencers
+
+Five sections. Section indices stay backward compatible (Arp 0, Chord 1, Record 2,
+Melody 3, Bass 4) so old sessions and presets load unchanged.
+
+```
++------------------+------------------+
+|  MELODY (new)    |  ARP             |   row 1
++------------------+------------------+
+|  CHORD           |  BASS (new)      |   row 2
++------------------+------------------+
+|  RECORD (full width)                |
++-------------------------------------+
+```
+
+Each sequencer panel has two header rows:
+
+1. Enable/name, **preset menu** (Chord: plus the rhythm menu), the section's **sound
+   menu**, a **small die**, **Gen**, **Invert**, **Vary**.
+2. **Paint** (Chord: plus **Notes**), then **Clear**, **Import**, **Export** and **Drag**.
+
+Below the headers, a left column holds combos (Rate, Length, mode menus) and the knobs;
+the grid fills the rest.
+
+### Melody section
+
+- Rows are **scale degrees from the key's tonic**, from -4 to +15 (20 rows). The tonic
+  sits between C4 and B4, so a melody fits any key and scale.
+- **Mode** menu:
+  - *Scale*: rows are plain scale degrees.
+  - *Chord Snap* (default): notes on strong beats snap to the nearest note of the chord
+    that is playing.
+  - *Chord Tones*: every note snaps to the chord.
+  - *Pentatonic*: rows walk the five-note scale (1 2 3 5 6).
+- **80+ melody presets** in categories: Heroic Themes, Royal Fanfares, Battle Calls,
+  Tavern & Village, Elven & Mystic, Dungeon Motifs, Undead & Haunted, Monster Lair,
+  Treasure & Victory, Magic & Spells, Laments & Lullabies, Cutscene Themes, Sea & Travel.
+  - Write presets as compact step strings. A number is a degree (negative allowed),
+    `a+b` is a dyad, `_` ties the previous note, `.` is a rest and `|` is only a visual
+    bar line.
+- **Generate** writes a random, singable melody: mostly stepwise, a few leaps, phrase
+  endings on chord tones.
+
+### Bass section
+
+- Rows are **scale steps from the root of the current chord**, from -7 to +10
+  (18 rows; R, 2, 3 … 7, with `+`/`-` for the octave above or below). The root stays in
+  the low register (at or below D3).
+- **Follow** menu:
+  - *Follow Chord* (default): the root moves with the Chord sequencer.
+  - *Held Note*: uses the root of the held chord.
+  - *Pedal Tonic*: stays on the key's tonic.
+- **Double** menu: Single, + Octave Up, + Fifth, + Octave Down.
+- **70+ bass presets**: Sustained & Pedal, Marching & Royal, Battle Ostinato, Gallop &
+  Chase, Walking & Folk, Courtly Dances, Dungeon & Dark, Undead & Monsters, Ambient &
+  Cutscene, **Battle Drums** and **Percussion**. The drum patterns sound like drums when
+  the section's sound is a drum, for example a taiko or a bass drum.
+
+### New per-section knobs and menus (Melody, Arp, Chord, Bass)
+
+| Control | Behaviour |
+|---------|-----------|
+| **Length** | *As Drawn*, 1/32, 1/16, 1/8, 1/4, 1/2, Bar, or *Random*. A fixed value sets **every** note to that length (× Gate). *Random* gives each note its own length from {1/16, 1/8, 1/4, 1/2}, fixed by the Seed |
+| **Rests** | 0–100 %: that share of notes, picked at random, becomes rests |
+| **Accents** | 0–100 %: that share of notes, picked at random, gets accented (louder) |
+| **Range** | -3 … +3: each loop pass climbs (or falls) an octave, up to the set number of octaves, then starts over |
+| **Density** | 0–200 %. Below 100 %, notes drop out at random. Above 100 %, extra notes are **added** on empty steps (a neighbour of the previous note) |
+| **Seed** | Fixes the random choices of Rests, Accents and Random Length, so a pattern keeps its feel |
+| **MIDI Ch** | Main (= Out Ch) or 1–16 |
+
+Use a stable hash of (seed, section, note) for these choices, so loops repeat exactly.
+
+### Dice
+
+- Each sequencer has a **small die** button that rolls a random preset, a fitting sound
+  and random settings for that section. For example, drum patterns get drum sounds and
+  dungeon arps get dungeon or FX sounds.
+- A **large ROLL ALL die** above the sequencers rolls a key, a tempo and all four
+  sequencers at once. It rolls the chords first, because the progression sets the scale.
+- Draw the dice as small tilted dice with pips; the face changes on every roll.
+
+### Per-section sounds and MIDI channels
+
+- Every section has **its own built-in synth instance and sound**.
+  - Defaults: Melody *Elven Flute*, Arp *Concert Harp*, Chord *String Ensemble*,
+    Bass *Cello & Bass Section*.
+  - The instrument bar's synth menu sets all sections at once.
+  - The synth editor has a section selector.
+- Every section has a **MIDI channel** setting. Notes carry their source section, and
+  retriggering only cuts the same pitch on the same channel.
+- Answer to "can Arp and Chord go to different MIDI channels in FL Studio?":
+  1. Give each section its own channel.
+  2. Turn **Follow** off if the chords should play by themselves rather than through
+     the arp.
+  3. In FL, set the plugin wrapper's MIDI *output port*.
+  4. Give one or more instruments the same *input port*, and filter by channel in each
+     instrument (or use one multi-timbral instrument).
+
+### Content pack: a magical dungeon full of magic, monsters, treasure and the undead
+
+- **Arps (+76)**: Dungeon & Undead, Monster Lair, Treasure & Loot, Dungeon Ambience,
+  Royal Court, Battle Rhythms, Battle Drums, Percussion, and more Magic FX.
+- **Progressions (+54)**: Dungeon & Undead, Dungeon Ambience, Monster Lair, Treasure &
+  Loot, Royal Pageantry, War & Battle.
+- **Synth sounds (+96)**:
+  - Dungeon Ambience pads and drones: Dungeon Depths, Crypt Wind, Catacomb Drone,
+    Haunted Halls, Undead Choir, Lich Throne, Underground Lake and more.
+  - **Monster & Undead FX**: growls, a dragon roar, a skeleton rattle, a ghost wail,
+    a banshee shriek, a bat swarm, a troll stomp, a soul drain and more.
+  - **Treasure & Dungeon FX**: gold coins, a chest opening, a gem sparkle, a trap,
+    a stone door, a lever, a potion, torches, dripping water, a mimic and more.
+  - **Spells & Combat FX**.
+  - **Royal & Battle** brass and choir.
+  - **Percussion & Battle Drums**: taiko, bass drum, war toms, snares, frame drum,
+    bodhran, timpani roll, tam-tam, cymbal, tambourine, anvil, castanets, woodblock.
+  - **Melody Leads** and **Orchestral Bass**.
+- **Factory presets (160+)**, grouped in the menu:
+  - Full Band (Melody + Arp + Chord + Bass)
+  - Royal Court
+  - Battle
+  - Battle Drums & Percussion
+  - Dungeon
+  - Undead & Haunted
+  - Monster Lairs
+  - Treasure
+  - Cutscenes & Ambience
+  - Magic, Dungeon & Spell Sound Effects
+
+  The classic v3 presets keep their sound: they turn Melody and Bass off.
+
+### Files
+
+- Saved presets, MIDI exports and drags, and audio exports default to the name
+  **`Style - Key Scale - BPM BPM`**, for example `Dungeon - A Natural Minor - 92 BPM`.
+  - *Style* is an editable field in the top bar. Loading a factory preset fills it
+    from the preset's group.
+- The default name for an **instrument template** is the loaded VST's name, or the
+  current synth preset's name.
+- The session state stores each section's sound (`synth0..4`, `synthPreset0..4`). An old
+  single `synth` attribute applies to all sections.
+
+### Grid: chord Notes view and zoom
+
+- **Notes** (Chord section): shows **every note of every chord** on a piano roll fitted
+  to the pattern's range, with the chord's own inversion and voicing.
+  - Click to add a chord whose root is nearest the clicked pitch.
+  - Drag a chord up or down to move it by scale degrees.
+  - Right-click erases. Use the wheel to scroll the range.
+- **Zoom**: with the mouse over any sequencer, **Ctrl + mouse wheel** or the **+ / -**
+  keys zoom the time axis (1× to 16×), centred on the mouse.
+  - While zoomed, the wheel or the arrow keys scroll, and `0` resets.
+  - A scroll bar shows the visible part, and the view pages along with the playhead.
+  - The editor must request keyboard focus.
+
+### Fixes
+
+- **Changing preset never stops PLAY**: Play and Latch are transport state. A preset
+  load (factory or file) keeps them as they are.
+- **Slower rate change**: when a section's step length changes, the next step is
+  recalculated from the current position. The arp must keep playing instead of waiting
+  for the old step index to come round.
+- **Default theme**: Obsidian Rune.
+- **VST scan crash**: scan each plug-in file in a separate helper process,
+  `ChordpeggioScanner.exe`, through a `KnownPluginList::CustomScanner`.
+  - A crash or hang (60 s timeout) only marks that file as failed.
+  - Skip Chordpeggio's own files.
+  - Ship the helper next to `Chordpeggio.exe` and inside
+    `Chordpeggio.vst3/Contents/x86_64-win/`.
+  - Fall back to in-process scanning if the helper is missing.
+  - The scanner window must not be always-on-top, so error dialogs can show.
+
+### Tests to add
+
+- Engine:
+  - preset counts, and every melody and bass preset staying inside its grid
+  - melody degree mapping
+  - bass following the chord root, doubling and Pedal Tonic
+  - Rests 100 % silencing every note, Accents, Range +1, Length 1/4 and Random
+  - Density 0 % and 200 %
+  - per-section channels
+  - the rate-change resync
+- Plugin self-test:
+  - per-section MIDI channels
+  - density and rests changing the note count
+  - PLAY surviving all factory presets
+  - a band preset setting a sound per section
+  - the file-name format
+  - ROLL ALL producing a playable song
+  - the scanner skipping Chordpeggio
+- Demos: full-band renders (each section through its own synth), dungeon, undead,
+  monster, treasure, royal, battle, battle drums, dungeon ambience and dungeon FX.
+

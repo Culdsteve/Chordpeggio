@@ -355,6 +355,7 @@ const std::vector<SynthPreset>& synthPresets()
             p.waveA = (int) W::Triangle; p.waveB = (int) W::Square; p.pulseWidth = 0.25f; p.semiB = 12; p.mixB = 0.2f;
             p.pitchEnv = -12; p.pitchTime = 0.05f; p.cutoff = 0.9f; p.aA = 0.001f; p.aD = 0.25f; p.aS = 0.0f; p.aR = 0.2f;
             p.delay = 0.2f; p.delayTime = 0.1f; p.reverb = 0.35f; p.gain = 0.55f; });
+#include "SynthPresetsExtra.inc"
         return v;
     }();
     return presets;

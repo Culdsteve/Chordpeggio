@@ -8,7 +8,7 @@
 
 namespace cp
 {
-struct TimedNote { double startQ, lengthQ; int note, velocity; };
+struct TimedNote { double startQ, lengthQ; int note, velocity; int source = -1; int channel = 1; };
 
 /** Renders the engine for `quarters` with `heldNotes` held the whole time
     (or the record clip playing if `recordOnly`). Returns the notes produced. */
@@ -23,8 +23,20 @@ void renderAudio (const EngineSettings& settings, const std::array<Pattern, NumS
                   double sampleRate, double tailSeconds, std::vector<float>& left, std::vector<float>& right,
                   bool recordOnly = false);
 
+/** Same, but every section plays its own synth sound (index = Section). */
+void renderAudioMulti (const EngineSettings& settings, const std::array<Pattern, NumSections>& patterns,
+                       const std::array<SynthParams, NumSections>& synths, const std::vector<int>& heldNotes,
+                       double quarters, double sampleRate, double tailSeconds,
+                       std::vector<float>& left, std::vector<float>& right, bool recordOnly = false);
+
+/** Renders per-section synths for a block of tagged events (helper shared with the plugin). */
+void renderSections (std::array<HybridSynth, NumSections>& synths, const std::vector<MidiEvent>& events,
+                     float* left, float* right, int numSamples, std::vector<MidiEvent>& scratch,
+                     std::vector<float>& tmpL, std::vector<float>& tmpR, int passThroughSection = ArpSection);
+
 /** Standard MIDI file (format 0, 480 PPQ). */
-std::vector<uint8_t> writeMidiFile (const std::vector<TimedNote>& notes, double bpm, TimeSig ts, int channel = 1);
+std::vector<uint8_t> writeMidiFile (const std::vector<TimedNote>& notes, double bpm, TimeSig ts, int channel = 1,
+                                    bool useNoteChannels = false);
 
 /** 16-bit stereo WAV bytes. */
 std::vector<uint8_t> writeWav (const std::vector<float>& l, const std::vector<float>& r, int sampleRate);

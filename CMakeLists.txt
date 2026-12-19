@@ -15,6 +15,7 @@ add_library (chordpeggio_engine STATIC
     Source/Engine/Theory.cpp
     Source/Engine/Pattern.cpp
     Source/Engine/Presets.cpp
+    Source/Engine/LinePresets.cpp
     Source/Engine/Engine.cpp
     Source/Engine/HybridSynth.cpp
     Source/Engine/OfflineRender.cpp)
@@ -58,7 +59,7 @@ juce_add_plugin (Chordpeggio
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT TRUE
     IS_MIDI_EFFECT FALSE
-    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     COPY_PLUGIN_AFTER_BUILD FALSE
     VST3_CATEGORIES Instrument Generator
     VST3_AUTO_MANIFEST ${CHORDPEGGIO_VST3_MANIFEST}
@@ -99,6 +100,21 @@ target_link_libraries (Chordpeggio
 
 if (WIN32)
     target_link_libraries (Chordpeggio PRIVATE mfuuid ole32)
+endif()
+
+# ---------------------------------------------------------------------------
+# Out-of-process plug-in scanner: Chordpeggio scans each VST3 in this helper so a crashing
+# plug-in can't take the host down. Ship it next to Chordpeggio.exe and inside
+# Chordpeggio.vst3/Contents/x86_64-win/.
+juce_add_console_app (ChordpeggioScanner PRODUCT_NAME "ChordpeggioScanner")
+juce_generate_juce_header (ChordpeggioScanner)
+target_sources (ChordpeggioScanner PRIVATE Tools/vst_scanner.cpp)
+target_compile_definitions (ChordpeggioScanner PRIVATE
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_AU=0 JUCE_STANDALONE_APPLICATION=1)
+target_link_libraries (ChordpeggioScanner PRIVATE
+    juce::juce_audio_processors juce::juce_recommended_config_flags)
+if (WIN32)
+    target_link_libraries (ChordpeggioScanner PRIVATE ole32)
 endif()
 
 # ---------------------------------------------------------------------------

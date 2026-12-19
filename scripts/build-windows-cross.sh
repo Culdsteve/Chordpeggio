@@ -16,7 +16,7 @@ cmake -B "$BUILD" -S "$ROOT" -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/clang-cl-xwin.c
 
 # The Windows SDK uses mixed-case file names; add case aliases on demand.
 for _ in $(seq 1 15); do
-    if cmake --build "$BUILD" --target Chordpeggio_VST3 Chordpeggio_Standalone -j"$(nproc)" > "$BUILD/build.log" 2>&1; then break; fi
+    if cmake --build "$BUILD" --target Chordpeggio_VST3 Chordpeggio_Standalone ChordpeggioScanner -j"$(nproc)" > "$BUILD/build.log" 2>&1; then break; fi
     missing=$(grep -oE "fatal error: '[^']+' file not found|could not open '[^']+'" "$BUILD/build.log" | grep -oE "'[^']+'" | tr -d "'" | sort -u)
     [ -z "$missing" ] && { tail -40 "$BUILD/build.log"; exit 1; }
     for m in $missing; do
@@ -29,6 +29,10 @@ STAGE="$BUILD/stage/Chordpeggio-Windows-x64"
 rm -rf "$BUILD/stage" && mkdir -p "$STAGE/Audio Examples"
 cp -r "$BUILD/Chordpeggio_artefacts/Release/VST3/Chordpeggio.vst3" "$STAGE/"
 cp "$BUILD/Chordpeggio_artefacts/Release/Standalone/Chordpeggio.exe" "$STAGE/"
+# out-of-process VST scanner helper: next to the standalone and inside the VST3 bundle
+SCANNER="$BUILD/ChordpeggioScanner_artefacts/Release/ChordpeggioScanner.exe"
+cp "$SCANNER" "$STAGE/"
+cp "$SCANNER" "$STAGE/Chordpeggio.vst3/Contents/x86_64-win/"
 cp "$ROOT/README.md" "$ROOT/docs/INSTALL.txt" "$STAGE/"
 cp "$ROOT"/docs/audio/*.mp3 "$STAGE/Audio Examples/"
 mkdir -p "$ROOT/release"

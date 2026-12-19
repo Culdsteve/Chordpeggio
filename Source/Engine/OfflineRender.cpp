@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <memory>
 
 namespace cp
 {
@@ -21,8 +22,8 @@ void runEngine (const EngineSettings& settings, const std::array<Pattern, NumSec
     eng.settings.recordPlayback = recordOnly;
     if (recordOnly)
     {
-        eng.settings.section[ArpSection].enabled = false;
-        eng.settings.section[ChordSection].enabled = false;
+        for (int sec : { (int) ArpSection, (int) ChordSection, (int) MelodySection, (int) BassSection })
+            eng.settings.section[(size_t) sec].enabled = false;
     }
     eng.patterns = patterns;
     eng.prepare (sr);
@@ -66,17 +67,21 @@ std::vector<TimedNote> renderNotes (const EngineSettings& settings, const std::a
         for (auto& e : out)
         {
             double q = (s + e.sampleOffset) / samplesPerQ;
+            int key = (e.channel() << 8) | e.data1;
             if (e.isNoteOn())
             {
-                if (open.count (e.data1)) { notes[open[e.data1]].lengthQ = q - notes[open[e.data1]].startQ; }
-                open[e.data1] = notes.size();
-                notes.push_back ({ q, 0.0, e.data1, e.data2 });
+                if (open.count (key)) { notes[open[key]].lengthQ = q - notes[open[key]].startQ; }
+                open[key] = notes.size();
+                TimedNote tn { q, 0.0, e.data1, e.data2 };
+                tn.source = e.source;
+                tn.channel = e.channel();
+                notes.push_back (tn);
             }
-            else if (e.isNoteOff() && open.count (e.data1))
+            else if (e.isNoteOff() && open.count (key))
             {
-                auto& n = notes[open[e.data1]];
+                auto& n = notes[open[key]];
                 n.lengthQ = std::max (0.01, q - n.startQ);
-                open.erase (e.data1);
+                open.erase (key);
             }
         }
     });
@@ -101,6 +106,49 @@ void renderAudio (const EngineSettings& settings, const std::array<Pattern, NumS
     });
 }
 
+void renderSections (std::array<HybridSynth, NumSections>& synths, const std::vector<MidiEvent>& events,
+                     float* left, float* right, int n, std::vector<MidiEvent>& scratch,
+                     std::vector<float>& tmpL, std::vector<float>& tmpR, int passThroughSection)
+{
+    if ((int) tmpL.size() < n) { tmpL.resize ((size_t) n); tmpR.resize ((size_t) n); }
+    std::fill (left, left + n, 0.0f);
+    std::fill (right, right + n, 0.0f);
+    for (int sec = 0; sec < NumSections; ++sec)
+    {
+        scratch.clear();
+        for (auto& e : events)
+        {
+            bool isNote = e.isNoteOn() || e.isNoteOff();
+            int src = e.source >= 0 ? e.source : passThroughSection;
+            if (! isNote || src == sec) scratch.push_back (e);
+        }
+        synths[(size_t) sec].render (scratch, tmpL.data(), tmpR.data(), n);
+        for (int i = 0; i < n; ++i) { left[i] += tmpL[(size_t) i]; right[i] += tmpR[(size_t) i]; }
+    }
+}
+
+void renderAudioMulti (const EngineSettings& settings, const std::array<Pattern, NumSections>& patterns,
+                       const std::array<SynthParams, NumSections>& params, const std::vector<int>& held,
+                       double quarters, double sr, double tailSeconds,
+                       std::vector<float>& left, std::vector<float>& right, bool recordOnly)
+{
+    auto synths = std::make_unique<std::array<HybridSynth, NumSections>>();
+    for (int i = 0; i < NumSections; ++i)
+    {
+        (*synths)[(size_t) i].prepare (sr, 256);
+        (*synths)[(size_t) i].params = params[(size_t) i];
+    }
+    left.clear(); right.clear();
+    std::vector<float> l (256), r (256), tl, tr;
+    std::vector<MidiEvent> scratch;
+    runEngine (settings, patterns, held, quarters, sr, tailSeconds, recordOnly, [&] (long long, int n, const std::vector<MidiEvent>& out)
+    {
+        renderSections (*synths, out, l.data(), r.data(), n, scratch, tl, tr);
+        left.insert (left.end(), l.begin(), l.begin() + n);
+        right.insert (right.end(), r.begin(), r.begin() + n);
+    });
+}
+
 static void put32 (std::vector<uint8_t>& v, uint32_t x) { for (int i = 3; i >= 0; --i) v.push_back ((uint8_t) (x >> (i * 8))); }
 static void put16 (std::vector<uint8_t>& v, uint16_t x) { v.push_back ((uint8_t) (x >> 8)); v.push_back ((uint8_t) x); }
 static void putVar (std::vector<uint8_t>& v, uint32_t x)
@@ -111,14 +159,14 @@ static void putVar (std::vector<uint8_t>& v, uint32_t x)
     while (n) v.push_back (buf[--n]);
 }
 
-std::vector<uint8_t> writeMidiFile (const std::vector<TimedNote>& notes, double bpm, TimeSig ts, int channel)
+std::vector<uint8_t> writeMidiFile (const std::vector<TimedNote>& notes, double bpm, TimeSig ts, int channel, bool useNoteChannels)
 {
     const int ppq = 480;
     struct Ev { long tick; int order; uint8_t a, b, c; };
     std::vector<Ev> evs;
-    uint8_t ch = (uint8_t) ((channel - 1) & 15);
     for (auto& n : notes)
     {
+        uint8_t ch = (uint8_t) (((useNoteChannels ? n.channel : channel) - 1) & 15);
         long on = std::lround (n.startQ * ppq);
         long off = std::max (on + 1, std::lround ((n.startQ + n.lengthQ) * ppq));
         evs.push_back ({ on, 1, (uint8_t) (0x90 | ch), (uint8_t) n.note, (uint8_t) std::clamp (n.velocity, 1, 127) });

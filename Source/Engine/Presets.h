@@ -45,6 +45,33 @@ Pattern makeChordPattern (const ChordProgression& prog, const ChordRhythm& rhyth
 Pattern generateChords (std::mt19937& rng, TimeSig ts, Rate rate, int bars);
 
 // ---------------------------------------------------------------------------
+// Melody and Bass libraries. Steps are scale degrees: Melody degrees count from the tonic
+// (0 = tonic, 4 = fifth, 7 = octave, negatives go below), Bass degrees count from the root of
+// the chord that is playing (0 = root, 4 = fifth, 7 = octave, -3 = fifth below).
+// Tokens: a number, "a+b" for two notes at once, "_" extends the previous note, "." rest.
+struct LinePreset
+{
+    const char* category;
+    const char* name;
+    Rate rate;
+    const char* steps;
+};
+
+const std::vector<LinePreset>& melodyPresets();
+const std::vector<LinePreset>& bassPresets();
+
+/** Number of bars a line preset spans at its rate (1..8). */
+int linePresetBars (const LinePreset& p, TimeSig ts);
+/** Builds a Melody (rowOffset = kMelodyRowOffset) or Bass (kBassRowOffset) pattern, repeating the
+    steps to fill `bars`. */
+Pattern makeLinePattern (const LinePreset& p, TimeSig ts, int bars, int rowOffset, int numRows);
+
+/** Random but singable melody: stepwise motion, leaps that resolve, phrase ending on a chord tone. */
+Pattern generateMelody (std::mt19937& rng, TimeSig ts, Rate rate, int bars);
+/** Random bass line: roots on the downbeats with fifths, octaves and passing notes. */
+Pattern generateBass (std::mt19937& rng, TimeSig ts, Rate rate, int bars);
+
+// ---------------------------------------------------------------------------
 // Bar-aware pattern tools. `selBar` = -1 works on the whole pattern, otherwise only
 // notes starting in that bar are changed and every other bar is left untouched.
 struct StepRange { double from, to; };

@@ -3,8 +3,21 @@
 
 using cp::SynthParams;
 
-SynthPanel::SynthPanel (ChordpeggioProcessor& p) : proc (p)
+SynthPanel::SynthPanel (ChordpeggioProcessor& p, int sec) : proc (p), section (sec)
 {
+    // which section's sound is being edited (each sequencer has its own synth)
+    for (int s : { (int) cp::MelodySection, (int) cp::ArpSection, (int) cp::ChordSection, (int) cp::BassSection, (int) cp::RecordSection })
+        sectionBox.addItem (sectionName (s) + " sound", s + 1);
+    sectionBox.addItem ("All sections", 100);
+    sectionBox.setSelectedId (section + 1, juce::dontSendNotification);
+    sectionBox.setTooltip ("Each sequencer plays its own synth sound: choose which one these controls edit");
+    sectionBox.onChange = [this]
+    {
+        int id = sectionBox.getSelectedId();
+        section = id == 100 ? -1 : id - 1;
+        loadFromProcessor();
+    };
+    addAndMakeVisible (sectionBox);
     title.setText ("ORCHESTRAL HYBRID SYNTH", juce::dontSendNotification);
     title.setFont (juce::Font (juce::FontOptions (18.0f, juce::Font::bold)));
     addAndMakeVisible (title);
@@ -70,17 +83,17 @@ SynthPanel::SynthPanel (ChordpeggioProcessor& p) : proc (p)
 void SynthPanel::loadFromProcessor()
 {
     updating = true;
-    current = proc.getSynthParams();
+    current = proc.getSynthParams (section < 0 ? cp::MelodySection : section);
     for (auto& c : choices) c.box->setSelectedItemIndex (current.*(c.field) - c.offset, juce::dontSendNotification);
     for (auto& fc : floats) fc.slider->setValue (current.*(fc.field), juce::dontSendNotification);
-    title.setText ("ORCHESTRAL HYBRID SYNTH  -  " + proc.synthPresetName, juce::dontSendNotification);
+    title.setText ("ORCHESTRAL HYBRID SYNTH  -  " + (section < 0 ? proc.synthPresetName : proc.getSectionSynthName (section)), juce::dontSendNotification);
     updating = false;
 }
 
 void SynthPanel::timerCallback()
 {
     // reflect preset changes made from the main window
-    auto p = proc.getSynthParams();
+    auto p = proc.getSynthParams (section < 0 ? cp::MelodySection : section);
     if (p.toString() != current.toString()) loadFromProcessor();
 }
 
@@ -89,7 +102,10 @@ void SynthPanel::push()
     if (updating) return;
     for (auto& c : choices) current.*(c.field) = c.box->getSelectedItemIndex() + c.offset;
     for (auto& fc : floats) current.*(fc.field) = (float) fc.slider->getValue();
-    proc.setSynthParams (current, proc.synthPresetName.endsWith ("*") ? proc.synthPresetName : proc.synthPresetName + "*");
+    auto name = section < 0 ? proc.synthPresetName : proc.getSectionSynthName (section);
+    if (! name.endsWith ("*")) name << "*";
+    if (section < 0) proc.setSynthParams (current, name);
+    else proc.setSectionSynth (section, current, name);
 }
 
 void SynthPanel::paint (juce::Graphics& g)
@@ -102,7 +118,9 @@ void SynthPanel::paint (juce::Graphics& g)
 void SynthPanel::resized()
 {
     auto r = getLocalBounds().reduced (12);
-    title.setBounds (r.removeFromTop (28));
+    auto head = r.removeFromTop (28);
+    sectionBox.setBounds (head.removeFromRight (190).reduced (0, 2));
+    title.setBounds (head);
     auto top = r.removeFromTop (28);
     int cw = top.getWidth() / (int) choices.size();
     for (auto& c : choices)

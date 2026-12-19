@@ -1,6 +1,6 @@
 # Chordpeggio
 
-**A fantasy orchestral chord + arpeggio sequencer for Windows (VST3 + Standalone).**
+**A fantasy orchestral melody, arpeggio, chord and bass sequencer for Windows (VST3 + Standalone).**
 It is made for symphonic, medieval and RPG video-game music: overworlds, taverns, elven
 forests, royal courts, dungeons, battles and final bosses.
 
@@ -12,7 +12,72 @@ own VST3 orchestral libraries, and records everything you hear.
 
 The full build spec is in [`PROMPT.md`](PROMPT.md).
 
-![Chordpeggio - Arcane Night theme](docs/screenshot-arcane-night.png)
+![Chordpeggio v4 - Melody | Arp, Chord | Bass, Record (Obsidian Rune theme, chord Notes view, zoomed Melody and Arp)](docs/screenshot-v4-two-rows.png)
+
+## What's new in v4: Melody & Bass, the Dungeon Pack and Dice
+
+- **Two rows of two sequencers**: a new **Melody** section in front of the Arp and a new
+  **Bass** section after the Chord. The Record section sits below them.
+  - **Melody**: rows are scale degrees from the key, so every melody fits every key.
+    - Mode: *Scale*, *Chord Snap* (beats snap to the chord), *Chord Tones* or
+      *Pentatonic*.
+    - **88 melodies**: heroic themes, royal fanfares, battle calls, dungeon motifs,
+      undead & haunted, monster lairs, treasure & victory, spells, laments, cutscenes
+      and more.
+  - **Bass**: rows are steps from the current chord's root, so the bass follows the
+    chords.
+    - *Follow Chord*, *Held Note* or *Pedal Tonic*.
+    - Doubling: + Octave Up, + Fifth or + Octave Down.
+    - **74 bass lines and drum patterns**: pedals, marches, battle ostinatos, gallops,
+      folk walks, courtly dances, dungeon creeps, undead shuffles, **battle drums** and
+      **percussion**.
+- **Dice**:
+  - A small die on every sequencer rolls a random preset, a fitting sound and random
+    settings for that section.
+  - The large **ROLL ALL** die rolls a key, a tempo and all four sequencers at once.
+- **New knobs on every sequencer**:
+  - **Length**: As Drawn, 1/32 … Bar, or *Random*, which gives each note its own length.
+  - **Rests** turns a share of notes into rests, at random.
+  - **Accents** accents a share of notes, at random.
+  - **Range** shifts each loop pass up or down an octave (±3).
+  - **Density** now runs 0–200 %. Above 100 % it **adds** notes.
+  - **Seed** fixes the random choices.
+  - **MIDI Ch** sets the section's own MIDI channel.
+- **Every section has its own sound**: pick it from the section's sound menu. The synth
+  editor has a section selector. The instrument bar's menu still sets every section.
+- **The magical dungeon pack**: monsters, treasure, the undead and dungeon ambience.
+  - **+76 arps** (now 241) and **+54 progressions** (now 200).
+  - **+96 synth sounds** (now 165), including:
+    - 18 *Dungeon Ambience* pads (Dungeon Depths, Crypt Wind, Catacomb Drone, Haunted
+      Halls, Undead Choir, Lich Throne, Underground Lake, Vampire Castle Organ…)
+    - 14 *Monster & Undead FX* (Dragon Roar, Skeleton Rattle, Ghost Wail, Banshee
+      Shriek, Bat Swarm, Troll Stomp, Soul Drain…)
+    - 13 *Treasure & Dungeon FX* (Gold Coins, Chest Open, Gem Sparkle, Trap Trigger,
+      Stone Door, Lever Clank, Mimic Bite…)
+    - 12 *Spells & Combat FX*
+    - 10 *Royal & Battle* sounds
+    - 15 *Percussion & Battle Drums* (Taiko, War Toms, Battle Snare, Timpani Roll,
+      Tam-Tam, Anvil, Castanets…)
+    - 8 *Melody Leads* and 6 *Orchestral Bass* sounds
+  - **162 factory presets** (126 new), in menu groups: Full Band, Royal Court, Battle,
+    Battle Drums & Percussion, Dungeon, Undead & Haunted, Monster Lairs, Treasure,
+    Cutscenes & Ambience, and Dungeon & Spell Sound Effects.
+- **Chord Notes view**: shows each note of every chord on a piano roll. Click to add a
+  chord, drag to move it.
+- **Zoom**: put the mouse over a sequencer and use **Ctrl + mouse wheel** or the
+  **+ / -** keys.
+  - The wheel and arrow keys scroll, and `0` resets.
+  - When zoomed in, the view follows the playhead.
+- **File names**: saved presets and exported MIDI and audio are named
+  **`Style - Key Scale - BPM BPM`**, for example `Dungeon - A Natural Minor - 92 BPM.mid`.
+  - Set *Style* in the top bar. Factory presets fill it in.
+  - Templates default to the current VST or synth preset name.
+- **Fixes**:
+  - Changing presets no longer stops **PLAY**.
+  - The arp no longer stalls when you switch to a slower rate.
+  - **VST scanning runs in a separate helper process**: a plug-in that crashes during the
+    scan no longer takes Chordpeggio or your DAW down, and Chordpeggio skips itself.
+  - **Obsidian Rune** is the default theme.
 
 ## What's new in v3: Cutscenes, Ambience and Magic Sound Effects
 
@@ -96,17 +161,20 @@ factory presets**.
 
 | Area | What you get |
 |------|--------------|
-| **Arp sequencer** | Up to 8 bars, 165 fantasy presets (incl. Ambient & Cutscene and Magic FX) in categories, **Generate**, **Invert**, **Vary**, Chord Tones / Scale Steps modes |
-| **Chord sequencer** | Rows are scale degrees over two octaves. 146 progressions (incl. Cutscene & Ambient and Magic & Mystery) × 16 orchestral rhythms. Chord types: triad, 7th, 9th, sus2, sus4, add9, power, epic 5ths, quartal, octaves. Inversions per chord. Close, open, wide or orchestral voicing. **Generate**, **Invert**, **Vary** |
+| **Melody sequencer** | 88 melodies, scale-degree rows (fits any key), Scale / Chord Snap / Chord Tones / Pentatonic, **Generate**, **Invert**, **Vary**, own sound and MIDI channel |
+| **Bass sequencer** | 74 bass lines and battle-drum/percussion patterns, rows follow the chord root, Follow Chord / Held Note / Pedal Tonic, octave/fifth doubling |
+| **Dice** | A small die per sequencer and a big **ROLL ALL** die |
+| **Arp sequencer** | Up to 8 bars, 241 fantasy presets (incl. Ambient & Cutscene and Magic FX) in categories, **Generate**, **Invert**, **Vary**, Chord Tones / Scale Steps modes |
+| **Chord sequencer** | Rows are scale degrees over two octaves, or a **Notes** view showing every chord note. 200 progressions (incl. Cutscene & Ambient and Magic & Mystery) × 16 orchestral rhythms. Chord types: triad, 7th, 9th, sus2, sus4, add9, power, epic 5ths, quartal, octaves. Inversions per chord. Close, open, wide or orchestral voicing. **Generate**, **Invert**, **Vary** |
 | **Bar select** | A strip above each grid: work on all bars, or on just one |
 | **Record section** | Records the plugin's final output. Waits for the first note, then records 1–8 bars. Auto-quantize, lock to scale, overdub, loop playback, editable piano roll |
-| **Per-section controls** | Enable, bars, rate/note length (1/4 … 1/32, with triplets for jigs and gallops), octave, velocity, gate, density |
+| **Per-section controls** | Enable, bars, rate (1/4 … 1/32, with triplets for jigs and gallops), **Length** (fixed or random), octave, **Range**, velocity, gate, **Density 0–200 %**, **Rests**, **Accents**, **Seed**, **MIDI channel**, own **sound** |
 | **Global** | Key, 17 scales/modes, lock to scale, time signature, BPM with Host/Internal sync, Follow, Latch, Retrigger (Restart / Continue / Host), Play, MIDI out channel |
 | **Editing** | Draw mode or Paint mode, right-click to erase, mouse wheel for velocity, **Shift + wheel** for a chord's inversion. Every note shows its name |
 | **MIDI** | MIDI in and out, **drag-and-drop to the DAW**, drop `.mid` files onto a grid, MIDI import/export per section, **Panic** |
-| **Sound** | Built-in **Orchestral Hybrid Synth**: VA, wavetable, FM, Karplus-Strong pluck, formant filter, pitch envelope, 2 envelopes, LFO with vibrato delay, chorus, delay and hall reverb. 69 presets, including ambient pads and magic sound effects. Plus **VST3 hosting**, **instrument templates**, and **Sound off** for MIDI-only use |
-| **Files** | Presets (`.cpgpreset`) and 36 factory presets (scenes, cutscenes, ambience, magic FX), full DAW state recall, **MP3 export** (WAV fallback) |
-| **UI** | Resizable, **Maximize**, 8 themes (Arcane Night, Obsidian Rune, Dragon Dusk, Elven Forest, Sunken Sea, Fairy Court, Parchment, Forge Ember), tooltips everywhere |
+| **Sound** | Built-in **Orchestral Hybrid Synth**: VA, wavetable, FM, Karplus-Strong pluck, formant filter, pitch envelope, 2 envelopes, LFO with vibrato delay, chorus, delay and hall reverb. 165 presets, including ambient and dungeon pads, magic, monster, undead, treasure and spell sound effects, battle drums and percussion. Each section plays its own instance. Plus **VST3 hosting**, **instrument templates**, and **Sound off** for MIDI-only use |
+| **Files** | Presets (`.cpgpreset`) and 162 factory presets, file names in the form `Style - Key Scale - BPM BPM`, full DAW state recall, **MP3 export** (WAV fallback) |
+| **UI** | Two rows of two sequencers, Ctrl+wheel / +/- **zoom**, resizable, **Maximize**, 8 themes (Obsidian Rune is the default, Arcane Night, Dragon Dusk, Elven Forest, Sunken Sea, Fairy Court, Parchment, Forge Ember), tooltips everywhere |
 
 ![Parchment theme - bar 3 selected after Invert + Vary](docs/screenshot-parchment.png)
 
@@ -119,6 +187,10 @@ factory presets**.
 | on  | on    | **on** (default) | Each chord becomes the arp's note pool: **the chord plays through the arp pattern** |
 | on  | on    | off    | Chords and arp play separately |
 | off | off   | –      | Held notes pass straight through (scale lock still applies) |
+
+**Melody** and **Bass** play along with all of the above. Their rows are relative: Melody
+to the key's tonic and the current chord (Chord Snap), Bass to the current chord's root.
+With the Chord section off, they follow the chord you hold.
 
 **Retrigger** sets what happens when you play again after letting go:
 
@@ -166,10 +238,35 @@ The MIDI for each one is in [`docs/audio`](docs/audio).
 | `19_fx_healing_light.mp3` | G Lydian *Healing Cascade* over the *Spell Chord*, FX Healing Light |
 | `20_fx_thunder_strike.mp3` | D Hungarian minor *Thunder Roll* over the *Curse Chord*, FX Thunder Strike |
 
+**v4: full band (each section through its own synth), dungeon, undead, monsters, treasure, royal and battle**
+
+| File | What it shows |
+|------|---------------|
+| `21_band_heros_call.mp3` | Melody *Hero's Call* (Solo Horn Call) + Arp *Lute Fingerpicking* (Harp) + Chords *Hero's Dawn* + Bass *Root & Fifth Halves* (Cello & Bass) |
+| `22_dungeon_crawl.mp3` | *Dungeon Crawl* melody on Oboe, *Crypt Crawl* pizzicato, *Endless Corridors* on Dungeon Depths, *Creeping Bass* |
+| `23_undead_lich_king.mp3` | *Lich King* on Undead Choir, *Lich Chimes* on Bone Chimes, *Lich's Throne*, *Giant's Footsteps* on Low Choir Bass |
+| `24_undead_skeleton_waltz.mp3` | 3/4 *Skeleton Waltz* on marimba "xylophone" bones with a *Vampire Waltz* bass |
+| `25_undead_vampires_ball.mp3` | *Vampire's Ball* solo violin, *Vampire Toccata* harpsichord, *Blood Moon* on Vampire Castle Organ |
+| `26_monster_troll_bridge.mp3` | *Troll Stomp* on Tuba, *Troll Bridge* low brass, *Troll Steps* on Big Bass Drum |
+| `27_monster_dragons_lair.mp3` | *Dragon Slayer* on War Horns, *Dragon's Breath* spiccato, *Doom Chug* low brass |
+| `28_treasure_golden_hoard.mp3` | *Gold Hoard* celesta, *Golden Hoard* arp on FX Gold Coins, Dragon Hoard Glimmer pad, Harp Bass |
+| `29_royal_grand_coronation.mp3` | *Coronation Theme* on Royal Trumpets, *Fanfare Triplets* brass, Coronation Organ, Tuba |
+| `30_royal_palace_ballroom.mp3` | 3/4 *Noble Court Dance* solo violin, *Ballroom Glide* harpsichords, *Minuet Steps* pizzicato bass |
+| `31_battle_call_to_arms.mp3` | *Call to Arms* on War Horns, *Spear Line* spiccato, Battle Choir, *Battle Ostinato* low strings |
+| `32_battle_drums_taiko.mp3` | Battle drums: *Taiko Ensemble* on War Toms + *Taiko War Drums* on Taiko |
+| `33_battle_drums_marching_army.mp3` | *Marching Snares* + *Battle March Drums* on Big Bass Drum |
+| `34_battle_siege_of_the_fortress.mp3` | *Siege March* horns, *Siege Hits* toms, Epic Brass Stabs, *Siege Drums* taiko |
+| `35_ambient_dungeon_depths.mp3` | Dungeon ambience: *Endless Corridors* drone with an *Abyss Rumble* bass |
+| `36_ambient_haunted_halls.mp3` | *Haunted Halls* bone chimes over the Haunted Halls pad |
+| `37_ambient_underground_lake.mp3` | *Underground River* water drips over the Underground Lake pad |
+| `38_fx_dragon_roar.mp3` … `45_fx_stone_door.mp3` | Dungeon sound effects: Dragon Roar, Ghost Wail, Skeleton Rattle, Gold Coins, Chest Open, Lightning Bolt, Necrotic Blast, Stone Door |
+
 ## Install (Windows)
 
 1. Download **[`release/Chordpeggio-Windows-x64.zip`](release/Chordpeggio-Windows-x64.zip)** and unzip it.
-2. Copy the `Chordpeggio.vst3` folder to `C:\Program Files\Common Files\VST3\`.
+2. Copy the `Chordpeggio.vst3` folder to `C:\Program Files\Common Files\VST3\`. Copy the
+   whole folder: it contains `ChordpeggioScanner.exe`, which the plugin uses to scan VSTs
+   safely. Keep `ChordpeggioScanner.exe` next to `Chordpeggio.exe` as well.
 3. Rescan plug-ins in your DAW and load **Chordpeggio** as an instrument.
    To send its MIDI to another track, route the plugin's MIDI output in your DAW
    (and switch **Sound** off if you only want MIDI).
@@ -179,6 +276,27 @@ The binaries are not code-signed, so Windows SmartScreen may warn the first time
 (*More info → Run anyway*).
 
 User files are kept in `Documents\Chordpeggio\` (`Presets`, `Templates`, `MIDI`, `Exports`).
+
+### Different MIDI channels per section (e.g. FL Studio)
+
+Each sequencer has a **MIDI Ch** knob (*Main* = the **Out Ch** setting).
+
+1. Give Melody, Arp, Chord and Bass different channels.
+2. Turn **Follow** off if you want the Chord section to play its own chords. With
+   Follow on, the chords play *through* the arp, so all of those notes leave on the Arp's
+   channel.
+
+In **FL Studio** (not tested here; these are FL's standard MIDI-out steps):
+
+1. Open the Chordpeggio wrapper's settings (the gear icon) and set a **MIDI output port**,
+   for example 1.
+2. On each instrument that should play a section, set its **MIDI input port** to the same
+   number.
+3. Set each instrument to receive only its channel, for example in its own MIDI-channel
+   setting. Or load one multi-timbral instrument (Kontakt, for example) and put a
+   different patch on each channel.
+
+Switch **Sound** off if you only want MIDI out.
 
 ### Using your own VST instruments
 
@@ -229,7 +347,7 @@ The engine can also be built without JUCE: `cmake -B build -DCHORDPEGGIO_BUILD_P
 ```
 Source/Engine/    JUCE-free core: theory, patterns, fantasy preset libraries + Invert/Vary/bar tools, engine, orchestral synth, offline render
 Source/Plugin/    JUCE plugin: processor, editor, grids, section panels, themes, VST host, audio export
-Tools/            render_demos.cpp (CLI demos + checks), plugin_selftest.cpp (headless plugin test)
+Tools/            render_demos.cpp (CLI demos + checks), plugin_selftest.cpp (headless plugin test), vst_scanner.cpp (out-of-process VST scanner)
 docs/             screenshots and audio examples
 cmake/            clang-cl cross-compile toolchain
 scripts/          build-windows-cross.sh
@@ -242,5 +360,8 @@ release/          prebuilt Windows x64 zip
 - MP3 export uses the Media Foundation encoder that ships with Windows. On Windows "N"
   editions without the Media Feature Pack, and on other systems without a `lame`
   executable, the export is saved as WAV instead.
-- VST scanning runs inside the plugin. If a broken plug-in crashes the scan, it is added to
-  the scanner's blacklist next time.
+- VST scanning runs each plug-in in the separate `ChordpeggioScanner.exe` helper.
+  - If a plug-in crashes or hangs (60 s) while it is scanned, it is listed as failed and
+    Chordpeggio keeps running.
+  - Chordpeggio's own files are skipped.
+  - If the helper is missing, the scan runs inside the plugin, as in v3.

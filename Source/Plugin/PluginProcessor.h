@@ -5,14 +5,21 @@
 #include "../Engine/OfflineRender.h"
 #include "InstrumentHost.h"
 
-/** Parameter id helpers: section params are "<prefix>_<name>", prefixes arp/chd/rec. */
+/** Parameter id helpers: section params are "<prefix>_<name>", prefixes arp/chd/rec/mel/bas. */
 namespace PID
 {
 inline juce::String sec (int section, const char* name)
 {
-    static const char* prefixes[] = { "arp", "chd", "rec" };
+    static const char* prefixes[] = { "arp", "chd", "rec", "mel", "bas" };
     return juce::String (prefixes[section]) + "_" + name;
 }
+}
+
+/** Display name of a section ("Melody", "Arp", ...). */
+inline juce::String sectionName (int section)
+{
+    static const char* names[] = { "Arp", "Chord", "Record", "Melody", "Bass" };
+    return names[juce::jlimit (0, 4, section)];
 }
 
 class ChordpeggioProcessor : public juce::AudioProcessor
@@ -62,9 +69,20 @@ public:
     /** Engine settings built from the parameters (message or audio thread). */
     cp::EngineSettings buildSettings() const;
 
-    cp::SynthParams getSynthParams();
+    /** Built-in synth sound of one section (each section plays its own sound). */
+    cp::SynthParams getSynthParams (int section = cp::ArpSection);
+    /** Sets every section's sound. */
     void setSynthParams (const cp::SynthParams& p, const juce::String& presetName = {});
-    juce::String synthPresetName { "Concert Harp" };
+    void setSectionSynth (int section, const cp::SynthParams& p, const juce::String& presetName = {});
+    /** Loads a synth preset by name into one section (-1 = every section). */
+    bool setSectionSynthByName (int section, const juce::String& presetName);
+    juce::String getSectionSynthName (int section) const { return sectionSynthNames[(size_t) juce::jlimit (0, cp::NumSections - 1, section)]; }
+    juce::String synthPresetName { "Concert Harp" };   // the sound chosen last (used to name templates)
+
+    /** Style shown in file names: the last factory preset or progression category loaded. */
+    juce::String styleName { "Fantasy" };
+    /** "Style - Key Scale - 120 BPM" (+ " - suffix"), safe to use as a file name. */
+    juce::String suggestedFileName (const juce::String& suffix = {}) const;
 
     // Presets & files
     std::unique_ptr<juce::XmlElement> createStateXml (bool includeInstrument = true);
@@ -87,8 +105,8 @@ public:
     juce::File exportAudio (const juce::File& target, juce::String& error);
 
     // UI state
-    int themeIndex = 0;
-    int editorWidth = 1320, editorHeight = 920;
+    int themeIndex = 1;   // Obsidian Rune
+    int editorWidth = 1580, editorHeight = 1010;
     std::atomic<bool> stateChanged { false };   // tells the editor to refresh after a preset load
 
     double getCurrentBpm() const { return lastBpm.load(); }
@@ -98,9 +116,12 @@ private:
     float p (const juce::String& id) const;
 
     juce::SpinLock engineLock, synthLock;
-    cp::HybridSynth synth;
-    cp::SynthParams pendingSynth;
+    std::unique_ptr<std::array<cp::HybridSynth, cp::NumSections>> synths;
+    std::array<cp::SynthParams, cp::NumSections> pendingSynth;
+    std::array<juce::String, cp::NumSections> sectionSynthNames;
     bool synthDirty = true;
+    std::vector<cp::MidiEvent> synthScratch;
+    std::vector<float> synthTmpL, synthTmpR, monoTmp;
     std::vector<cp::MidiEvent> inEvents, outEvents;
     juce::MidiBuffer instrumentMidi;
     std::atomic<double> lastBpm { 120.0 };

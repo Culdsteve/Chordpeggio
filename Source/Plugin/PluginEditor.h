@@ -50,7 +50,11 @@ private:
                      savePresetButton { "Save" }, loadPresetButton { "Load" }, exportAudioButton { "Export MP3" };
     juce::Label instrumentLabel, presetLabel;
 
-    std::unique_ptr<SectionPanel> sections[3];
+    std::unique_ptr<SectionPanel> sections[cp::NumSections];
+    DiceButton rollAllButton { "ROLL ALL" };
+    juce::TextEditor styleEditor;
+    juce::Label styleLabel;
+    std::mt19937 rng { (unsigned) juce::Time::currentTimeMillis() };
     juce::MidiKeyboardComponent keyboard;
     juce::Label status;
     int statusTicks = 0;

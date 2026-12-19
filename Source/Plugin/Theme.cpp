@@ -4,7 +4,8 @@ using juce::Colour;
 
 const std::vector<Theme>& getThemes()
 {
-    static const std::vector<Theme> t = {
+    static const std::vector<Theme> t = [] {
+    std::vector<Theme> v = {
         { "Arcane Night", Colour (0xff0f1220), Colour (0xff181c2e), Colour (0xff20253b), Colour (0xff141828), Colour (0xff181d30),
           Colour (0xff262c45), Colour (0xff3d4670), Colour (0xff4fd1c5), Colour (0xffb794f4), Colour (0xfff56565),
           Colour (0xffe2e8f0), Colour (0xff8a93b2), Colour (0xff2a3150) },
@@ -30,6 +31,15 @@ const std::vector<Theme>& getThemes()
           Colour (0xff33221a), Colour (0xff5a3a2b), Colour (0xffff7b00), Colour (0xffff3d00), Colour (0xffffd000),
           Colour (0xfffbeee6), Colour (0xffb39282), Colour (0xff3a261d) },
     };
+    for (auto& th : v)
+    {
+        const bool light = th.background.getPerceivedBrightness() > 0.5f;
+        th.melody = th.arp.withRotatedHue (-0.16f).withMultipliedSaturation (1.05f);
+        th.bass = th.chord.withRotatedHue (-0.12f);
+        if (light) { th.melody = th.melody.darker (0.15f); th.bass = th.bass.darker (0.15f); }
+    }
+    return v;
+    }();
     return t;
 }
 

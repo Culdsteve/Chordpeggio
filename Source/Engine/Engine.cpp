@@ -5,7 +5,26 @@
 
 namespace cp
 {
-static constexpr int kPassThrough = 3;
+static constexpr int kPassThrough = 9;
+
+std::vector<std::string> noteLengthNames()
+{
+    return { "As Drawn", "1/32", "1/16", "1/8", "1/4", "1/2", "1 Bar", "Random" };
+}
+
+// Small stable hash so rests / accents / random lengths stay on the same notes every loop.
+static uint32_t mix32 (uint32_t x)
+{
+    x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16;
+    return x;
+}
+static float stableRand (int seed, int section, const SeqNote& n, int salt)
+{
+    uint32_t h = mix32 ((uint32_t) seed * 2654435761U ^ (uint32_t) (section * 7919 + salt * 104729));
+    h = mix32 (h ^ (uint32_t) std::lround (n.start * 64.0) * 40503U);
+    h = mix32 (h ^ (uint32_t) (n.row + 1000) * 9973U);
+    return (float) (h & 0xFFFFFF) / (float) 0x1000000;
+}
 
 Engine::Engine()
 {
@@ -23,7 +42,7 @@ void Engine::reset()
     held.clear(); latched.clear(); chordPool.clear();
     inputMap.fill (-1);
     active = false;
-    pos.fill (0); nextK.fill (0); running.fill (false);
+    pos.fill (0); nextK.fill (0); running.fill (false); lastStepQ.fill (0);
     for (auto& p : playStep) p.store (-1);
     recState = RecState::Idle; recStateAtomic.store (0);
 }
@@ -111,6 +130,81 @@ int Engine::arpRowToNote (const std::vector<int>& pool, int row, ArpMode mode, i
     return pool[(size_t) (row % n)] + 12 * (row / n);
 }
 
+int Engine::melodyRowToNote (int row, const EngineSettings& s, int tonic, int degreeOffset,
+                             const std::vector<int>& chordPcs, bool strongBeat)
+{
+    int t = tonic;
+    while (t < 60) t += 12;
+    while (t > 71) t -= 12;
+    int deg = row - kMelodyRowOffset;
+    const int scaleSize = (int) scales()[(size_t) std::clamp (s.scale, 0, (int) scales().size() - 1)].intervals.size();
+    if (s.melodyMode == MelodyMode::Pentatonic && scaleSize == 7)
+    {
+        static const int pent[5] = { 0, 1, 2, 4, 5 };
+        int oct = (int) std::floor (deg / 5.0);
+        deg = pent[((deg % 5) + 5) % 5] + 7 * oct;
+    }
+    int note = degreeToNote (t, s.scale, deg + degreeOffset);
+    const bool snap = ! chordPcs.empty()
+                      && (s.melodyMode == MelodyMode::ChordTones || (s.melodyMode == MelodyMode::ChordSnap && strongBeat));
+    if (snap)
+    {
+        int best = note, bestDist = 99;
+        for (int d = 0; d <= 6 && bestDist > 0; ++d)
+            for (int cand : { note - d, note + d })
+                if (std::find (chordPcs.begin(), chordPcs.end(), ((cand % 12) + 12) % 12) != chordPcs.end() && d < bestDist)
+                { best = cand; bestDist = d; }
+        note = best;
+    }
+    return note;
+}
+
+int Engine::bassRowToNote (int row, const EngineSettings& s, int tonic, int rootDegree)
+{
+    int t = tonic;
+    while (t < 36) t += 12;
+    while (t > 47) t -= 12;
+    int root = degreeToNote (t, s.scale, rootDegree);
+    while (root > 50) root -= 12;   // keep the root in the low register
+    int deg = row - kBassRowOffset;
+    // scale steps measured from the root's own degree
+    return degreeToNote (t, s.scale, rootDegree + deg) - (degreeToNote (t, s.scale, rootDegree) - root);
+}
+
+int Engine::channelFor (int source) const
+{
+    if (source >= 0 && source < NumSections)
+    {
+        int c = settings.section[(size_t) source].channel;
+        if (c >= 1 && c <= 16) return c;
+    }
+    return std::clamp (settings.outChannel, 1, 16);
+}
+
+int Engine::currentChordDegree() const
+{
+    auto h = effectiveHeld();
+    int tonic, off;
+    chordTonic (h.empty() ? defaultTriad (settings)[0] : h.front(), settings, tonic, off);
+    // no chord sequencer running: the bass follows the held chord's root
+    if (lastChordRows.empty() || ! settings.section[ChordSection].enabled) return off;
+    int r = lastChordRows.front().first;
+    for (auto& [row, inv] : lastChordRows) r = std::min (r, row);
+    return r + off;
+}
+
+std::vector<int> Engine::currentChordPcs() const
+{
+    std::vector<int> pcs;
+    std::vector<int> src = (settings.section[ChordSection].enabled && ! chordPool.empty()) ? chordPool : effectiveHeld();
+    for (int n : src)
+    {
+        int pc = ((n % 12) + 12) % 12;
+        if (std::find (pcs.begin(), pcs.end(), pc) == pcs.end()) pcs.push_back (pc);
+    }
+    return pcs;
+}
+
 bool Engine::sectionRunning (int s) const
 {
     if (s == RecordSection) return settings.recordPlayback && ! patterns[RecordSection].empty();
@@ -153,10 +247,13 @@ void Engine::schedule (int note, int vel, double on, double off, int source)
 void Engine::emitOn (Voice& v, int offset, std::vector<MidiEvent>& out)
 {
     // retrigger: one sounding instance per pitch
+    const int ch = channelFor (v.source);
     for (auto& o : voices)
-        if (&o != &v && o.alive && o.started && o.note == v.note)
+        if (&o != &v && o.alive && o.started && o.note == v.note && channelFor (o.source) == ch)
             emitOff (o, offset, out);
-    out.push_back (MidiEvent::noteOn (settings.outChannel, v.note, v.vel, offset));
+    auto e = MidiEvent::noteOn (ch, v.note, v.vel, offset);
+    e.source = (int8_t) (v.source < NumSections ? v.source : -1);
+    out.push_back (e);
     v.started = true;
     if (v.source != RecordSection) recordNoteOn (v.note, v.vel, clock);
 }
@@ -165,7 +262,9 @@ void Engine::emitOff (Voice& v, int offset, std::vector<MidiEvent>& out)
 {
     if (v.alive && v.started)
     {
-        out.push_back (MidiEvent::noteOff (settings.outChannel, v.note, offset));
+        auto e = MidiEvent::noteOff (channelFor (v.source), v.note, offset);
+        e.source = (int8_t) (v.source < NumSections ? v.source : -1);
+        out.push_back (e);
         if (v.source != RecordSection) recordNoteOff (v.note, clock);
     }
     v.alive = false;
@@ -187,50 +286,150 @@ void Engine::fireStep (int s, long long k, double clockAt)
     auto& ss = settings.section[(size_t) s];
     const int total = totalSteps (s);
     const int idx = (int) (k % total);
+    const long long cycle = k / total;
     playStep[(size_t) s].store (idx);
     const double sq = stepQuarters (s);
+    const double qpb = settings.timeSig.quartersPerBar();
     std::uniform_real_distribution<float> u (0.f, 1.f);
 
     const bool followMode = settings.follow && settings.section[ArpSection].enabled && s == ChordSection;
 
+    // Range: each loop pass moves up (or down) an octave, then wraps back
+    int rangeShift = 0;
+    if (ss.range != 0)
+    {
+        int span = std::abs (ss.range) + 1;
+        rangeShift = 12 * (int) (cycle % span) * (ss.range > 0 ? 1 : -1);
+    }
+    const int transpose = 12 * ss.octave + rangeShift;
+
+    auto lengthFor = [&] (const SeqNote& n) -> double
+    {
+        static const double fixedQ[] = { 0, 0.125, 0.25, 0.5, 1.0, 2.0, -1 };
+        int nl = (int) ss.noteLength;
+        double gate = ss.gate;
+        if (nl == (int) NoteLength::Random)
+        {
+            static const double choices[] = { 0.25, 0.5, 1.0, 2.0 };
+            return std::max (0.02, choices[(int) (stableRand (ss.seed, s, n, 3) * 3.999f)] * gate);
+        }
+        if (nl > 0 && nl < (int) NoteLength::Random)
+            return std::max (0.02, (nl == (int) NoteLength::Bar ? qpb : fixedQ[nl]) * gate);
+        return std::max (0.02, std::min (n.length, total - n.start) * sq * gate);
+    };
+
+    // chord context for Melody / Bass
+    int tonic = 60, degOff = 0;
+    if (s == MelodySection || s == BassSection)
+    {
+        auto h = effectiveHeld();
+        int lowest = h.empty() ? defaultTriad (settings)[0] : h.front();
+        chordTonic (lowest, settings, tonic, degOff);
+        if (s == BassSection && settings.bassMode == BassMode::PedalTonic)
+        {
+            tonic = 48 + settings.key; degOff = 0;
+        }
+    }
+    std::vector<int> chordPcs;
+    if (s == MelodySection) chordPcs = currentChordPcs();
+    const int chordDeg = (s == BassSection && settings.bassMode == BassMode::FollowChord) ? currentChordDegree() : degOff;
+
+    auto soundNote = [&] (const SeqNote& n, double on, double len, int vel)
+    {
+        if (s == ArpSection)
+        {
+            std::vector<int> pool = (settings.follow && settings.section[ChordSection].enabled && ! chordPool.empty())
+                                        ? chordPool : effectiveHeld();
+            std::sort (pool.begin(), pool.end());
+            int note = arpRowToNote (pool, n.row, settings.arpMode, settings.key, settings.scale);
+            if (note >= 0) schedule (note + transpose, vel, on, on + len, ArpSection);
+        }
+        else if (s == MelodySection)
+        {
+            double beatQ = 4.0 / settings.timeSig.den;
+            double posQ = n.start * sq;
+            bool strong = std::abs (posQ / beatQ - std::round (posQ / beatQ)) < 1e-6;
+            int note = melodyRowToNote (n.row, settings, tonic, degOff, chordPcs, strong);
+            schedule (note + transpose, vel, on, on + len, MelodySection);
+        }
+        else if (s == BassSection)
+        {
+            int note = bassRowToNote (n.row, settings, tonic, chordDeg) + transpose;
+            schedule (note, vel, on, on + len, BassSection);
+            int extra = -1;
+            switch (settings.bassDouble)
+            {
+                case BassDouble::OctaveUp:   extra = note + 12; break;
+                case BassDouble::OctaveDown: extra = note - 12; break;
+                case BassDouble::Fifth:      extra = bassRowToNote (n.row + 4, settings, tonic, chordDeg) + transpose; break;
+                default: break;
+            }
+            if (extra >= 0) schedule (extra, (int) (vel * 0.85f), on, on + len, BassSection);
+        }
+        else if (s == ChordSection)
+        {
+            auto notes = chordNotesForRow (n.row, n.inversion);
+            for (int x : notes) schedule (x + transpose, vel, on, on + len, ChordSection);
+        }
+        else
+        {
+            schedule (n.row + transpose, vel, on, on + len, RecordSection);
+        }
+    };
+
     std::vector<std::pair<int, int>> newRows;
+    const SeqNote* prev = nullptr;   // most recent note before this step (for density fills)
+    bool anyHere = false;
     for (auto& n : patterns[(size_t) s].notes)
     {
+        if (n.start < idx - 1e-9 && n.start < total) prev = &n;
         if (n.start < idx - 1e-9 || n.start >= idx + 1 - 1e-9 || n.start >= total) continue;
+        anyHere = true;
 
         double on = clockAt + (n.start - idx) * sq;
-        double len = std::max (0.02, std::min (n.length, total - n.start) * sq * ss.gate);
-        int vel = (int) std::lround (n.velocity * ss.velocity * 127.0f);
+        double len = lengthFor (n);
+        float v = n.velocity * ss.velocity;
+        if (ss.accents > 0 && stableRand (ss.seed, s, n, 2) < ss.accents)
+            v = std::min (1.0f, v * 1.25f + 0.18f);
+        int vel = (int) std::lround (v * 127.0f);
 
         if (s == ChordSection)
         {
             newRows.push_back ({ n.row, n.inversion });
             if (followMode) continue;   // chord feeds the arp pool instead of sounding
-            auto notes = chordNotesForRow (n.row, n.inversion);
-            for (auto& x : notes) x += 12 * ss.octave;
-            if (u (rng) > ss.density) continue;
-            for (int x : notes) schedule (x, vel, on, on + len, ChordSection);
         }
-        else if (s == ArpSection)
-        {
-            if (u (rng) > ss.density) continue;
-            std::vector<int> pool = (settings.follow && settings.section[ChordSection].enabled && ! chordPool.empty())
-                                        ? chordPool : effectiveHeld();
-            std::sort (pool.begin(), pool.end());
-            int note = arpRowToNote (pool, n.row, settings.arpMode, settings.key, settings.scale);
-            if (note >= 0) schedule (note + 12 * ss.octave, vel, on, on + len, ArpSection);
-        }
-        else
-        {
-            if (u (rng) > ss.density) continue;
-            schedule (n.row + 12 * ss.octave, vel, on, on + len, RecordSection);
-        }
+        if (ss.rests > 0 && stableRand (ss.seed, s, n, 1) < ss.rests) continue;
+        if (ss.density < 1.0f && u (rng) > ss.density) continue;
+        soundNote (n, on, len, vel);
     }
 
     if (s == ChordSection && ! newRows.empty())
     {
         lastChordRows = newRows;
         rebuildChordPool();
+    }
+
+    // Density above 100%: add fill notes on empty steps
+    if (! anyHere && ss.density > 1.0f && s != RecordSection && ! patterns[(size_t) s].empty()
+        && ! (s == ChordSection && followMode))
+    {
+        if (prev == nullptr)
+            for (auto& n : patterns[(size_t) s].notes) if (n.start < total) prev = &n;   // wrap to the last note
+        if (prev != nullptr && u (rng) < (ss.density - 1.0f))
+        {
+            SeqNote f = *prev;
+            f.start = idx;
+            f.length = 1;
+            if (s != ChordSection)
+            {
+                int maxRow = s == MelodySection ? kMelodyRows - 1 : s == BassSection ? kBassRows - 1 : 11;
+                int step = (int) (u (rng) * 5.0f) - 2;          // -2..+2 rows from the previous note
+                f.row = std::clamp (prev->row + step, 0, maxRow);
+            }
+            double len = std::max (0.02, sq * ss.gate);
+            int vel = (int) std::lround (prev->velocity * ss.velocity * 0.75f * 127.0f);
+            soundNote (f, clockAt, len, vel);
+        }
     }
 }
 
@@ -251,7 +450,7 @@ void Engine::updateActivity (int offset, std::vector<MidiEvent>& out)
     if (nowActive && ! active)
     {
         active = true;
-        for (int s : { (int) ArpSection, (int) ChordSection })
+        for (int s : { (int) ArpSection, (int) ChordSection, (int) MelodySection, (int) BassSection })
         {
             if (settings.retrigger == Retrigger::Restart) resetSection (s, 0);
             else resetSection (s, pos[(size_t) s]);
@@ -265,16 +464,18 @@ void Engine::updateActivity (int offset, std::vector<MidiEvent>& out)
     else if (! nowActive && active)
     {
         active = false;
-        killSource (ArpSection, offset, out);
-        killSource (ChordSection, offset, out);
-        playStep[ArpSection].store (-1);
-        playStep[ChordSection].store (-1);
+        for (int s : { (int) ArpSection, (int) ChordSection, (int) MelodySection, (int) BassSection })
+        {
+            killSource (s, offset, out);
+            playStep[(size_t) s].store (-1);
+        }
     }
 }
 
 void Engine::handleInput (const MidiEvent& e, std::vector<MidiEvent>& out)
 {
-    const bool generating = settings.section[ArpSection].enabled || settings.section[ChordSection].enabled;
+    const bool generating = settings.section[ArpSection].enabled || settings.section[ChordSection].enabled
+                         || settings.section[MelodySection].enabled || settings.section[BassSection].enabled;
 
     if (e.isNoteOn())
     {
@@ -327,6 +528,13 @@ void Engine::advance (int segStart, int segLen, double bpm, std::vector<MidiEven
             && settings.retrigger != Retrigger::Host) resetSection (s, 0);
         if (! r && running[(size_t) s]) playStep[(size_t) s].store (-1);
         running[(size_t) s] = r;
+
+        // A new rate changes every step's time. Re-aim the next step at the current position,
+        // otherwise a slower rate would wait (k * new step length) before playing again.
+        const double sq = stepQuarters (s);
+        if (lastStepQ[(size_t) s] > 0 && std::abs (sq - lastStepQ[(size_t) s]) > 1e-12)
+            nextK[(size_t) s] = firstStepAtOrAfter (s, pos[(size_t) s]);
+        lastStepQ[(size_t) s] = sq;
     }
 
     auto toOffset = [&] (double rel)
@@ -355,7 +563,7 @@ void Engine::advance (int segStart, int segLen, double bpm, std::vector<MidiEven
             if (t < best) { best = t; kind = 1; bv = &v; }
         }
         // section steps: chord first so Follow can feed the arp at the same instant
-        for (int s : { (int) ChordSection, (int) ArpSection, (int) RecordSection })
+        for (int s : { (int) ChordSection, (int) ArpSection, (int) MelodySection, (int) BassSection, (int) RecordSection })
         {
             if (! running[(size_t) s]) continue;
             double t = std::max (0.0, stepTime (s, nextK[(size_t) s]) - pos[(size_t) s]);
@@ -470,6 +678,7 @@ void Engine::process (const std::vector<MidiEvent>& in, int numSamples, const Ho
     chordTonic (h.empty() ? defaultTriad (settings)[0] : h.front(), settings, tonic, offs);
     labelTonic.store (tonic);
     labelDegreeOffset.store (offs);
+    labelChordDegree.store (currentChordDegree());
     recStateAtomic.store ((int) recState);
 }
 

@@ -6,7 +6,7 @@
 class SynthPanel : public juce::Component, private juce::Timer
 {
 public:
-    explicit SynthPanel (ChordpeggioProcessor&);
+    explicit SynthPanel (ChordpeggioProcessor&, int section = cp::MelodySection);
     void paint (juce::Graphics&) override;
     void resized() override;
     void loadFromProcessor();
@@ -22,6 +22,8 @@ private:
     std::vector<FloatControl> floats;
     std::vector<ChoiceControl> choices;
     juce::Label title;
+    juce::ComboBox sectionBox;
+    int section = cp::MelodySection;
     cp::SynthParams current;
     bool updating = false;
 };

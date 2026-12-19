@@ -15,6 +15,7 @@ struct MidiEvent
 {
     int sampleOffset = 0;
     uint8_t status = 0, data1 = 0, data2 = 0;
+    int8_t source = -1;   // section that produced the event (-1 = none / pass-through CC)
 
     bool isNoteOn() const  { return (status & 0xF0) == 0x90 && data2 > 0; }
     bool isNoteOff() const { return (status & 0xF0) == 0x80 || ((status & 0xF0) == 0x90 && data2 == 0); }
@@ -24,9 +25,26 @@ struct MidiEvent
     static MidiEvent cc (int ch, int num, int val, int off)       { return { off, (uint8_t) (0xB0 | ((ch - 1) & 15)), (uint8_t) num, (uint8_t) val }; }
 };
 
-enum Section { ArpSection = 0, ChordSection = 1, RecordSection = 2, NumSections = 3 };
+// Section indices keep the original Arp/Chord/Record numbers so older presets still load;
+// Melody and Bass were added later. On screen the order is Melody | Arp, Chord | Bass, Record.
+enum Section { ArpSection = 0, ChordSection = 1, RecordSection = 2, MelodySection = 3, BassSection = 4, NumSections = 5 };
 enum class Retrigger { Restart, Continue, Host };
 enum class ArpMode { ChordTones, ScaleSteps };
+/** How Melody rows (scale degrees) become pitches. */
+enum class MelodyMode { Scale, ChordSnap, ChordTones, Pentatonic };
+/** What the Bass rows are relative to. */
+enum class BassMode { FollowChord, HeldNote, PedalTonic };
+/** Extra note the Bass adds to every note. */
+enum class BassDouble { Off, OctaveUp, Fifth, OctaveDown };
+
+/** Note Length knob choices (index 0 = keep the drawn lengths, last = random per note). */
+enum class NoteLength { AsDrawn, ThirtySecond, Sixteenth, Eighth, Quarter, Half, Bar, Random, NumLengths };
+std::vector<std::string> noteLengthNames();
+
+// Row layout of the Melody and Bass grids: rows are scale degrees, offset so the
+// tonic / chord root is not the bottom row.
+constexpr int kMelodyRowOffset = 4, kMelodyRows = 20;   // degrees -4 .. +15 from the tonic
+constexpr int kBassRowOffset = 7, kBassRows = 18;       // degrees -7 .. +10 from the chord root
 
 struct SectionSettings
 {
@@ -36,7 +54,13 @@ struct SectionSettings
     int octave = 0;        // -3..+3
     float velocity = 1.0f; // 0..1.5 multiplier
     float gate = 0.8f;     // 0.05..2 (fraction of note length)
-    float density = 1.0f;  // 0..1 probability a note plays
+    float density = 1.0f;  // 0..2: below 1 drops notes at random, above 1 adds fill notes on empty steps
+    NoteLength noteLength = NoteLength::AsDrawn;
+    float rests = 0.0f;    // 0..1 fraction of notes turned into rests (fixed choice, changes with seed)
+    float accents = 0.0f;  // 0..1 fraction of notes that are accented (fixed choice, changes with seed)
+    int range = 0;         // -3..+3 octave range: each loop pass climbs (or falls) an octave, then wraps
+    int channel = 0;       // MIDI channel for this section, 0 = the main Out channel
+    int seed = 1;          // picks which notes rest / accent / get random lengths
 };
 
 struct EngineSettings
@@ -61,6 +85,10 @@ struct EngineSettings
     int inversion = 0;
     Voicing voicing = Voicing::Close;
 
+    MelodyMode melodyMode = MelodyMode::ChordSnap;
+    BassMode bassMode = BassMode::FollowChord;
+    BassDouble bassDouble = BassDouble::Off;
+
     bool quantize = true;
     Rate quantizeRate = Rate::Sixteenth;
     float quantizeStrength = 1.0f;
@@ -75,6 +103,12 @@ struct EngineSettings
         section[ChordSection].gate = 0.95f;
         section[RecordSection].bars = 4;
         section[RecordSection].gate = 1.0f;
+        section[MelodySection].rate = Rate::Eighth;
+        section[MelodySection].bars = 4;
+        section[MelodySection].gate = 0.9f;
+        section[BassSection].rate = Rate::Eighth;
+        section[BassSection].bars = 4;
+        section[BassSection].gate = 0.9f;
     }
 };
 
@@ -126,6 +160,14 @@ public:
     /** Tonic note and degree offset used to build chords from the lowest held note. */
     static void chordTonic (int lowest, const EngineSettings& s, int& tonic, int& degreeOffset);
     static std::vector<int> defaultTriad (const EngineSettings& s);
+    /** Pitch of a Melody row. `chordPcs` are the current chord's pitch classes (may be empty). */
+    static int melodyRowToNote (int row, const EngineSettings& s, int tonic, int degreeOffset,
+                                const std::vector<int>& chordPcs, bool strongBeat);
+    /** Pitch of a Bass row: scale steps above/below the root of `rootDegree`. */
+    static int bassRowToNote (int row, const EngineSettings& s, int tonic, int rootDegree);
+    /** Absolute degree of the chord currently playing (for Bass labels). */
+    int getLabelChordDegree() const { return labelChordDegree.load(); }
+    int channelFor (int source) const;
 
     double getSampleRate() const { return sampleRate; }
 
@@ -135,7 +177,7 @@ private:
         int note = 0, vel = 0;
         double onClock = 0, offClock = 0;
         bool started = false;
-        int source = 0; // 0 arp, 1 chord, 2 record playback, 3 pass-through
+        int source = 0; // a Section, or kPassThrough
         bool alive = false;
     };
 
@@ -167,6 +209,7 @@ private:
     std::array<double, NumSections> pos {};
     std::array<long long, NumSections> nextK {};
     std::array<bool, NumSections> running {};
+    std::array<double, NumSections> lastStepQ {};
     std::array<int, 128> inputMap {};
     std::vector<int> held, latched;
     bool active = false;
@@ -184,6 +227,8 @@ private:
     std::atomic<bool> panicRequest { false };
     std::array<std::atomic<int>, NumSections> playStep;
     std::array<std::atomic<int>, 16> labelPool;
-    std::atomic<int> labelPoolSize { 0 }, labelTonic { 60 }, labelDegreeOffset { 0 };
+    std::atomic<int> labelPoolSize { 0 }, labelTonic { 60 }, labelDegreeOffset { 0 }, labelChordDegree { 0 };
+    int currentChordDegree() const;   // absolute degree of the current chord's root (0 when none)
+    std::vector<int> currentChordPcs() const;
 };
 } // namespace cp

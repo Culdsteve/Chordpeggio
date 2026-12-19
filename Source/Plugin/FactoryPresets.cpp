@@ -43,14 +43,60 @@ void chords (ChordpeggioProcessor& p, const char* prog, const char* rhythm = nul
     p.setPattern (ChordSection, makeChordPattern (*pr, *rh, s.timeSig, s.section[ChordSection].rate, bars));
     set (p, PID::sec (ChordSection, "bars"), (float) bars);
 }
+
+const LinePreset* findLine (const std::vector<LinePreset>& v, const char* name)
+{
+    for (auto& x : v) if (juce::String (x.name) == name) return &x;
+    jassertfalse;
+    return &v[0];
+}
+
+void line (ChordpeggioProcessor& p, int section, const LinePreset& lp, int bars)
+{
+    const bool mel = section == MelodySection;
+    auto ts = p.buildSettings().timeSig;
+    if (bars <= 0) bars = juce::jlimit (1, 8, linePresetBars (lp, ts));
+    set (p, PID::sec (section, "enabled"), 1);
+    set (p, PID::sec (section, "rate"), (float) (int) lp.rate);
+    set (p, PID::sec (section, "bars"), (float) bars);
+    p.setPattern (section, makeLinePattern (lp, ts, bars, mel ? kMelodyRowOffset : kBassRowOffset,
+                                            mel ? kMelodyRows : kBassRows));
+}
+
+/** Melody line from the melody presets (bars 0 = the preset's own length). */
+void mel (ChordpeggioProcessor& p, const char* name, int bars = 0) { line (p, MelodySection, *findLine (melodyPresets(), name), bars); }
+/** Bass line from the bass presets. */
+void bass (ChordpeggioProcessor& p, const char* name, int bars = 0) { line (p, BassSection, *findLine (bassPresets(), name), bars); }
+
+/** Sound for one section only (call after synth(), which sets every section). */
+void snd (ChordpeggioProcessor& p, int section, const char* name)
+{
+    p.instrument.unload();
+    const bool ok = p.setSectionSynthByName (section, name);
+    jassert (ok); juce::ignoreUnused (ok);
+}
+
+/** The usual dungeon-band layout: one sound per section. */
+void band (ChordpeggioProcessor& p, const char* melSnd, const char* arpSnd, const char* chordSnd, const char* bassSnd)
+{
+    synth (p, arpSnd);
+    snd (p, MelodySection, melSnd);
+    snd (p, ChordSection, chordSnd);
+    snd (p, BassSection, bassSnd);
+}
 } // namespace
 
 void resetToDefaults (ChordpeggioProcessor& p)
 {
+    // PLAY and LATCH are transport state, not part of a sound: changing preset keeps them as they are.
     for (auto* prm : p.getParameters())
         if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (prm))
-            r->setValueNotifyingHost (r->getDefaultValue());
+            if (r->getParameterID() != "play" && r->getParameterID() != "latch")
+                r->setValueNotifyingHost (r->getDefaultValue());
     p.setPattern (RecordSection, {});
+    // Classic presets are Arp + Chord only; the band presets switch Melody and Bass on themselves.
+    set (p, PID::sec (MelodySection, "enabled"), 0);
+    set (p, PID::sec (BassSection, "enabled"), 0);
 }
 
 // Key indices: C=0 C#=1 D=2 D#=3 E=4 F=5 F#=6 G=7 G#=8 A=9 A#=10 B=11
@@ -169,6 +215,506 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { "Magic FX - Summoning", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 4); arp (p, "Summon Circle"); chords (p, "Arcane Ritual");
             set (p, PID::sec (ArpSection, "octave"), -1); synth (p, "FX Summoning Rumble"); set (p, "bpm", 84); } },
+        // ================= full band (Melody + Arp + Chord + Bass)
+        { "Band - Hero's Call", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Hero's Call"); arp (p, "Lute Fingerpicking"); chords (p, "Hero's Dawn");
+            bass (p, "Root & Fifth Halves"); band (p, "Solo Horn Call", "Concert Harp", "String Ensemble", "Cello & Bass Section"); set (p, "bpm", 100); } },
+        { "Band - Tavern Night", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Tavern Jig"); arp (p, "Jig"); chords (p, "Tavern Round", "Ostinato Pulse");
+            bass (p, "Jig Bass"); band (p, "Bard's Fiddle", "Bard's Mandolin", "Lute", "Contrabass Pizzicato");
+            set (p, PID::sec (ChordSection, "velocity"), 0.55f); set (p, "bpm", 132); } },
+        { "Band - Elven Grove", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); mel (p, "Elven Air"); arp (p, "Elven Shimmer"); chords (p, "Elven City");
+            bass (p, "Floating Fifths"); band (p, "Elven Flute", "Concert Harp", "Elven Pad", "Harp Bass"); set (p, "bpm", 84); } },
+        { "Band - Sea Shanty", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); mel (p, "Sea Shanty"); arp (p, "Sailing"); chords (p, "Open Sea", "Waltz 1-2-3");
+            bass (p, "Folk Bounce"); band (p, "Tin Whistle", "Lute", "Hurdy-Gurdy", "Contrabass Pizzicato"); set (p, "bpm", 110); } },
+        { "Band - Wizard's Tower", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Wizard's Tower"); arp (p, "Arcane Tower"); chords (p, "Forbidden Library");
+            bass (p, "Dream Bass"); band (p, "Ocarina", "Celesta", "Ethereal Choir", "Sub Drone Bass"); set (p, "bpm", 88); } },
+        { "Band - Fallen Hero", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Fallen Hero's Lament"); arp (p, "Lullaby Harp"); chords (p, "Fallen Hero");
+            bass (p, "Whole-Note Roots"); band (p, "Solo Cello", "Concert Harp", "Violins Legato", "Low Strings"); set (p, "bpm", 68); } },
+        { "Band - Credits Roll", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); mel (p, "Credits Theme"); arp (p, "Slow Bloom", 2); chords (p, "Prologue");
+            bass (p, "Cutscene Swell"); band (p, "Solo Violin", "Concert Harp", "Cutscene Strings Swell", "Cello & Bass Section"); set (p, "bpm", 76); } },
+        // ================= royal court
+        { "Royal - Grand Coronation", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 10); mel (p, "Coronation Theme"); arp (p, "Fanfare Triplets"); chords (p, "Grand Coronation");
+            bass (p, "Coronation Steps"); band (p, "Royal Trumpets", "Herald Brass Section", "Coronation Organ", "Tuba"); set (p, "bpm", 96); } },
+        { "Royal - Herald Trumpets", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 3); mel (p, "Herald Trumpets"); arp (p, "Herald Calls"); chords (p, "Imperial Anthem");
+            bass (p, "Herald Bass"); band (p, "Trumpet Herald", "Brass Fanfare", "Court Strings", "Low Brass"); set (p, "bpm", 108); } },
+        { "Royal - Palace Ballroom", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Noble Court Dance"); arp (p, "Ballroom Glide"); chords (p, "Palace Ballroom", "Waltz 1-2-3");
+            bass (p, "Minuet Steps"); band (p, "Solo Violin", "Court Harpsichord Duo", "Court Strings", "Contrabass Pizzicato"); set (p, "bpm", 120); } },
+        { "Royal - King's Procession", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "King's Procession"); arp (p, "Throne Room Cascade"); chords (p, "Queen's Procession");
+            bass (p, "Processional Drums"); band (p, "French Horns", "Concert Harp", "Heroic Strings Octaves", "Timpani"); set (p, "bpm", 84); } },
+        { "Royal - Throne of Gold", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); mel (p, "Royal Entrance"); arp (p, "Crown Jewels"); chords (p, "Throne of Gold");
+            bass (p, "Royal March"); band (p, "Royal Trumpets", "Glockenspiel", "String Ensemble", "Cello & Bass Section"); set (p, "bpm", 100); } },
+        { "Royal - Courtly Minuet", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); mel (p, "Queen's Grace"); arp (p, "Noble Minuet"); chords (p, "King's Banquet");
+            bass (p, "Courtly Dance"); band (p, "Flute", "Harpsichord", "Court Strings", "Bassoon"); set (p, "bpm", 112); } },
+        // ================= battle
+        { "Battle - Call to Arms", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Call to Arms"); arp (p, "Spear Line"); chords (p, "Battle Hymn");
+            bass (p, "Battle Ostinato"); band (p, "War Horns", "Spiccato Strings", "Battle Choir", "Low Strings"); set (p, "bpm", 150); } },
+        { "Battle - Cavalry Charge", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); mel (p, "Charge!"); arp (p, "Warhorse Charge"); chords (p, "Cavalry Charge");
+            bass (p, "Cavalry"); band (p, "Royal Trumpets", "Spiccato Strings", "Herald Brass Section", "Cello & Bass Section"); set (p, "bpm", 160); } },
+        { "Battle - Siege of the Fortress", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Siege March"); arp (p, "Siege Hits"); chords (p, "Siege of the Fortress");
+            bass (p, "Siege Drums"); band (p, "War Horns", "War Toms", "Epic Brass Stabs", "Taiko War Drum"); set (p, "bpm", 120); } },
+        { "Battle - Clash of Titans", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); mel (p, "Clash of Armies"); arp (p, "Clashing Blades"); chords (p, "Clash of Titans");
+            set (p, "chordType", (float) CT::EpicFifths); bass (p, "Epic 3-3-2");
+            band (p, "Heroic Strings Octaves", "Spiccato Strings", "Battle Choir", "Low Brass"); set (p, "bpm", 156); } },
+        { "Battle - Orc Invasion", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); mel (p, "War Horn"); arp (p, "Orc Warband"); chords (p, "Orc Invasion");
+            bass (p, "Orc Horde Drums"); band (p, "War Horns", "Low Brass", "Battle Choir", "Thunder Drum Ensemble"); set (p, "bpm", 138); } },
+        { "Battle - Dragon's Fury", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Dragon's Fury"); arp (p, "Dragon's Breath"); chords (p, "Dragon's Lair");
+            bass (p, "Dragon Attack Drums"); band (p, "Solo Horn Call", "Spiccato Strings", "Epic Brass Stabs", "Taiko War Drum"); set (p, "bpm", 164); } },
+        { "Battle - Boss Fight", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); mel (p, "Boss Theme"); arp (p, "Boss Ostinato"); chords (p, "Final Battle");
+            set (p, "chordType", (float) CT::EpicFifths); bass (p, "Boss Riff");
+            band (p, "Heroic Strings Octaves", "Spiccato Strings", "Battle Choir", "Low Brass"); set (p, "bpm", 168); } },
+        { "Battle - Last Line of Defense", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Last Stand"); arp (p, "Shield Bash"); chords (p, "Last Line of Defense");
+            bass (p, "Octave Hammer"); band (p, "French Horns", "Spiccato Strings", "String Ensemble", "Low Strings"); set (p, "bpm", 144); } },
+        { "Battle - Victory at Last", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); mel (p, "Victory Fanfare"); arp (p, "Victory Charge"); chords (p, "Victory at Last");
+            bass (p, "Battle March Drums"); band (p, "Royal Trumpets", "Herald Brass Section", "String Ensemble", "Timpani"); set (p, "bpm", 126); } },
+        // ================= battle drums & percussion
+        { "Drums - Taiko War Ensemble", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (ChordSection, "enabled"), 0); arp (p, "Taiko Ensemble");
+            bass (p, "Taiko War Drums"); synth (p, "War Toms"); snd (p, BassSection, "Taiko War Drum"); set (p, "bpm", 120); } },
+        { "Drums - War Drum Charge", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (ChordSection, "enabled"), 0); arp (p, "War Drum Charge");
+            bass (p, "Charge Drums"); synth (p, "Battle Snare"); snd (p, BassSection, "Big Bass Drum"); set (p, "bpm", 150); } },
+        { "Drums - Marching Army", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (ChordSection, "enabled"), 0); arp (p, "Marching Snares");
+            bass (p, "Battle March Drums"); synth (p, "Marching Snare"); snd (p, BassSection, "Big Bass Drum"); set (p, "bpm", 112); } },
+        { "Drums - Thunder Drums", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); set (p, PID::sec (ChordSection, "enabled"), 0); arp (p, "Thunder Drums");
+            bass (p, "Epic Drum Ensemble"); synth (p, "Thunder Drum Ensemble"); snd (p, BassSection, "Taiko War Drum"); set (p, "bpm", 132); } },
+        { "Drums - Viking Stomp", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); set (p, PID::sec (ChordSection, "enabled"), 0); arp (p, "Tribal Toms");
+            bass (p, "Viking Stomp"); synth (p, "Frame Drum"); snd (p, BassSection, "Big Bass Drum"); set (p, "bpm", 96); } },
+        { "Drums - Ambush!", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); set (p, PID::sec (ChordSection, "enabled"), 0); arp (p, "Drum Fill");
+            bass (p, "Ambush Drums"); synth (p, "War Toms"); snd (p, BassSection, "Timpani"); set (p, "bpm", 140); } },
+        { "Drums - Army Approaches", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Army Approaches"); chords (p, "Dark Army Marches");
+            bass (p, "War Drum Roll"); synth (p, "Battle Snare"); snd (p, ChordSection, "Low Brass"); snd (p, BassSection, "Timpani Roll");
+            set (p, "bpm", 100); } },
+        { "Drums - Boss Battle Kit", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Siege Hits"); chords (p, "Hydra Battle"); set (p, "chordType", (float) CT::Power);
+            bass (p, "Boss Battle Drums"); synth (p, "Epic Brass Stabs"); snd (p, ArpSection, "War Toms"); snd (p, BassSection, "Taiko War Drum");
+            set (p, "bpm", 160); } },
+        { "Percussion - Bodhran Reel", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Merry Minstrel"); arp (p, "Frame Drum"); chords (p, "Tavern Round", "Ostinato Pulse");
+            bass (p, "Bodhran Reel"); band (p, "Tin Whistle", "Frame Drum", "Lute", "Bodhran"); set (p, "bpm", 126); } },
+        { "Percussion - Anvil Forge", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); set (p, PID::sec (ChordSection, "enabled"), 0); arp (p, "Anvil Chorus");
+            bass (p, "Anvil Forge"); synth (p, "Anvil Strike"); snd (p, BassSection, "Big Bass Drum"); set (p, "bpm", 104); } },
+        { "Percussion - Gong & Timpani", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); arp (p, "Gong Strike"); chords (p, "Imperial Anthem");
+            bass (p, "Timpani Fifths"); synth (p, "Tam-Tam Gong"); snd (p, ChordSection, "Coronation Organ"); snd (p, BassSection, "Timpani");
+            set (p, "bpm", 72); } },
+        { "Percussion - Desert Castanets", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); set (p, "arpMode", 1); mel (p, "Desert Caravan"); arp (p, "Snake Charmer"); chords (p, "Desert Kingdom");
+            bass (p, "Castanet Flourish"); band (p, "Oboe", "Lute", "Hurdy-Gurdy", "Castanets"); set (p, "bpm", 108); } },
+        { "Percussion - Tambourine Jig", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Harvest Dance"); arp (p, "Tambourine Shake"); chords (p, "Shire Morning");
+            bass (p, "Tambourine Jig"); band (p, "Recorder", "Tambourine", "Bard's Mandolin", "Tambourine"); set (p, "bpm", 128); } },
+        { "Percussion - Bell Tower", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); arp (p, "Bell Tower"); chords (p, "Requiem");
+            bass (p, "Distant Tolling"); synth (p, "Tubular Bells"); snd (p, ChordSection, "Cathedral Choir"); snd (p, BassSection, "Tam-Tam Gong");
+            set (p, "bpm", 66); } },
+        // ================= dungeon
+        { "Dungeon - Crawl", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Dungeon Crawl"); arp (p, "Crypt Crawl"); chords (p, "Endless Corridors");
+            bass (p, "Creeping Bass"); band (p, "Oboe", "Pizzicato", "Dungeon Depths", "Contrabass Pizzicato"); set (p, "bpm", 92); } },
+        { "Dungeon - Torchlit Corridor", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Torchlit Corridor"); arp (p, "Torch Flicker"); chords (p, "Echoing Depths");
+            bass (p, "Dungeon Heartbeat"); band (p, "Clarinet", "Hammered Dulcimer", "Torchlit Corridor", "Sub Drone Bass"); set (p, "bpm", 80); } },
+        { "Dungeon - Dripping Cavern", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); mel (p, "Dripping Cavern"); arp (p, "Echoing Drips"); chords (p, "Underground Lake");
+            bass (p, "Dripping Low"); band (p, "Glass Harmonica", "FX Water Drip", "Dripping Cavern", "Sub Drone Bass"); set (p, "bpm", 70); } },
+        { "Dungeon - Labyrinth", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 11); mel (p, "Labyrinth"); arp (p, "Distant Chains"); chords (p, "Endless Corridors");
+            bass (p, "Labyrinth Walk"); band (p, "Bassoon", "Marimba", "Catacomb Drone", "Contrabass Pizzicato"); set (p, "bpm", 96); } },
+        { "Dungeon - Trap Room", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); mel (p, "Trap Room"); arp (p, "Spider Legs"); chords (p, "Soul Prison");
+            bass (p, "Half-Step Dread"); band (p, "Spiccato Strings", "Tremolo Strings", "Dungeon Depths", "Low Strings"); set (p, "bpm", 132); } },
+        { "Dungeon - Sealed Door", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 6); mel (p, "Sealed Door"); arp (p, "Sealed Chamber"); chords (p, "Abyss Gaze");
+            bass (p, "Abyss Rumble"); band (p, "Monks' Chant", "Fog Bells", "Ancient Ruins Pad", "Abyssal Rumble"); set (p, "bpm", 60); } },
+        { "Dungeon - Forgotten Shrine", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); mel (p, "Rune Glow"); arp (p, "Forgotten Shrine"); chords (p, "Forgotten Shrine");
+            bass (p, "Floating Fifths"); band (p, "Boy Soprano", "Celesta", "Forgotten Shrine", "Low Choir Bass"); set (p, "bpm", 66); } },
+        { "Dungeon - Crystal Grotto", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 8); mel (p, "Spirit Lights"); arp (p, "Glowing Crystals"); chords (p, "Crystal Grotto");
+            bass (p, "Deep Tide"); band (p, "Ocarina", "Crystal Cave", "Underground Lake", "Sub Drone Bass"); set (p, "bpm", 72); } },
+        { "Dungeon - Goblin Warrens", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Goblin Scurry"); arp (p, "Goblin Chatter"); chords (p, "Troll Cave");
+            bass (p, "Skeleton Shuffle"); band (p, "Clarinet", "Pizzicato", "Goblin Warrens", "Bassoon"); set (p, "bpm", 140); } },
+        { "Dungeon - Deeper Down", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 3); mel (p, "Deeper Down"); arp (p, "Cavern Wind"); chords (p, "Echoing Depths");
+            bass (p, "Abyss Rumble"); band (p, "Solo Cello", "Crypt Wind", "Dungeon Depths", "Abyssal Rumble"); set (p, "bpm", 64); } },
+        { "Dungeon - Underground River", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); set (p, PID::sec (MelodySection, "enabled"), 0); arp (p, "Underground River"); chords (p, "Underground Lake");
+            bass (p, "Deep Tide"); band (p, "Elven Flute", "Concert Harp", "Underground Lake", "Sub Drone Bass"); set (p, "bpm", 76); } },
+        // ================= undead & haunted
+        { "Undead - Skeleton Waltz", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Skeleton Waltz"); arp (p, "Skeleton Xylophone"); chords (p, "Skeleton Dance", "Waltz 1-2-3");
+            bass (p, "Vampire Waltz"); band (p, "Marimba", "Marimba", "Pizzicato", "Contrabass Pizzicato"); set (p, "bpm", 138); } },
+        { "Undead - Lich King", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); mel (p, "Lich King"); arp (p, "Lich Chimes"); chords (p, "Lich's Throne");
+            bass (p, "Giant's Footsteps"); band (p, "Undead Choir", "Bone Chimes", "Lich Throne", "Low Choir Bass"); set (p, "bpm", 72); } },
+        { "Undead - Necromancer's Ritual", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 6); mel (p, "Necromancer's Chant"); arp (p, "Necro Ritual"); chords (p, "Necromancer's Tower");
+            bass (p, "Dungeon Heartbeat"); band (p, "Monks' Chant", "Tubular Bells", "Undead Choir", "Low Choir Bass"); set (p, "bpm", 84); } },
+        { "Undead - Graveyard Mist", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); mel (p, "Graveyard Mist"); arp (p, "Ghostly Arpeggio"); chords (p, "Graveyard Mist");
+            bass (p, "Ghoul Crawl"); band (p, "Glass Harmonica", "Celesta", "Ghostly Whispers", "Sub Drone Bass"); set (p, "bpm", 66); } },
+        { "Undead - Haunted Music Box", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 11); mel (p, "Haunted Music Box"); arp (p, "Cursed Lullaby"); chords (p, "Restless Dead");
+            bass (p, "Whole-Note Roots"); band (p, "Music Box", "Music Box", "Haunted Halls", "Low Strings"); set (p, "bpm", 76); } },
+        { "Undead - Vampire's Ball", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Vampire's Ball"); arp (p, "Vampire Toccata"); chords (p, "Blood Moon");
+            bass (p, "Vampire Waltz"); band (p, "Solo Violin", "Harpsichord", "Vampire Castle Organ", "Low Strings"); set (p, "bpm", 126); } },
+        { "Undead - Zombie March", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Restless Spirits"); arp (p, "Grave Digger"); chords (p, "Undead Legion");
+            bass (p, "Zombie March"); band (p, "Bassoon", "Pizzicato", "Catacomb Drone", "Tuba"); set (p, "bpm", 88); } },
+        { "Undead - Ghost Ship", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 3); mel (p, "Ghost Ship"); arp (p, "Wraith Swirl"); chords (p, "Ghost Ship");
+            bass (p, "Deep Tide"); band (p, "Ethereal Choir", "Glass Harmonica", "Ghostly Whispers", "Abyssal Rumble"); set (p, "bpm", 70); } },
+        { "Undead - Tomb of Kings", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); mel (p, "Crypt Lullaby"); arp (p, "Tomb Bells"); chords (p, "Tomb of Kings");
+            bass (p, "Distant Tolling"); band (p, "Boy Soprano", "Tubular Bells", "Cursed Tomb", "Low Choir Bass"); set (p, "bpm", 62); } },
+        { "Undead - Catacomb Echoes", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); set (p, PID::sec (MelodySection, "enabled"), 0); arp (p, "Haunted Halls"); chords (p, "Catacomb Echoes");
+            bass (p, "Ghoul Crawl"); band (p, "Undead Choir", "Bone Chimes", "Catacomb Drone", "Sub Drone Bass"); set (p, "bpm", 60); } },
+        { "Undead - Wraith's Lament", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 8); mel (p, "Ashes"); arp (p, "Wraith Swirl"); chords (p, "Wraith's Lament");
+            bass (p, "Whole-Note Roots"); band (p, "Solo Cello", "Glass Harmonica", "Undead Choir", "Low Strings"); set (p, "bpm", 64); } },
+        // ================= monster lairs
+        { "Monster - Troll Bridge", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); mel (p, "Troll Stomp"); arp (p, "Troll Bridge"); chords (p, "Troll Cave");
+            bass (p, "Troll Steps"); band (p, "Tuba", "Bassoon", "Low Brass", "Big Bass Drum"); set (p, "bpm", 92); } },
+        { "Monster - Spider Nest", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); mel (p, "Spider Nest"); arp (p, "Spider Legs"); chords (p, "Spider Queen");
+            bass (p, "Creeping Bass"); band (p, "Tremolo Strings", "Pizzicato", "Spider Den", "Contrabass Pizzicato"); set (p, "bpm", 112); } },
+        { "Monster - Beast Approaches", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Beast Approaches"); arp (p, "Beast Stalking"); chords (p, "Beast Awakens");
+            bass (p, "Heartbeat Drum"); band (p, "War Horns", "Low Strings", "Dungeon Depths", "Taiko War Drum"); set (p, "bpm", 96); } },
+        { "Monster - Dragon's Lair", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Dragon Slayer"); arp (p, "Dragon's Breath"); chords (p, "Dragon's Lair");
+            bass (p, "Doom Chug"); band (p, "War Horns", "Spiccato Strings", "Dragon Hoard Glimmer", "Low Brass"); set (p, "bpm", 148); } },
+        { "Monster - Ogre's Den", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Ogre's Den"); arp (p, "Ogre Stomp"); chords (p, "Ogre Stronghold");
+            bass (p, "Giant's Footsteps"); band (p, "Tuba", "War Toms", "Low Brass", "Big Bass Drum"); set (p, "bpm", 84); } },
+        { "Monster - Minotaur Maze", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); set (p, "arpMode", 1); mel (p, "Minotaur Maze"); arp (p, "Beast Stalking"); chords (p, "Hydra Battle");
+            bass (p, "Labyrinth Walk"); band (p, "Oboe", "Marimba", "Catacomb Drone", "Timpani"); set (p, "bpm", 120); } },
+        { "Monster - Wyvern Flight", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Wyvern Flight"); arp (p, "Wyvern Dive"); chords (p, "Wyvern Peaks");
+            bass (p, "Gallop"); band (p, "French Horns", "Spiccato Strings", "Battle Choir", "Cello & Bass Section"); set (p, "bpm", 152); } },
+        { "Monster - Kraken Rising", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 3); mel (p, "Deeper Down"); arp (p, "Kraken Rising"); chords (p, "Kraken's Deep");
+            bass (p, "Deep Tide"); band (p, "Low Brass", "Low Strings", "Abyssal Rumble", "Sub Drone Bass"); set (p, "bpm", 72); } },
+        // ================= treasure
+        { "Treasure - Chest Opening", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); mel (p, "Treasure Found"); arp (p, "Chest Opening"); chords (p, "Treasure Vault");
+            bass (p, "Half-Note Roots"); band (p, "Glockenspiel", "FX Chest Open", "Dragon Hoard Glimmer", "Harp Bass"); set (p, "bpm", 100); } },
+        { "Treasure - Golden Hoard", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Gold Hoard"); arp (p, "Golden Hoard"); chords (p, "Golden Hoard");
+            bass (p, "Root & Fifth Halves"); band (p, "Celesta", "FX Gold Coins", "Dragon Hoard Glimmer", "Harp Bass"); set (p, "bpm", 96); } },
+        { "Treasure - Gem Mine", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Gem Glitter"); arp (p, "Gem Twinkle"); chords (p, "Gem Mine");
+            bass (p, "Floating Fifths"); band (p, "Music Box", "FX Gem Sparkle", "Crystal Cave", "Sub Drone Bass"); set (p, "bpm", 90); } },
+        { "Treasure - Secret Room", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); mel (p, "Treasure Room Door"); arp (p, "Secret Found"); chords (p, "Secret Room");
+            bass (p, "Whole-Note Roots"); band (p, "Celesta", "FX Secret Revealed", "Ethereal Choir", "Low Strings"); set (p, "bpm", 92); } },
+        { "Treasure - Loot Shop", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Market Square"); arp (p, "Merchant's Jingle"); chords (p, "Loot Shop");
+            bass (p, "Village Oom-pah"); band (p, "Recorder", "Bard's Mandolin", "Hammered Dulcimer", "Tuba"); set (p, "bpm", 118); } },
+        { "Treasure - Quest Complete", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); mel (p, "Quest Complete"); arp (p, "Rare Drop"); chords (p, "Ancient Relic");
+            bass (p, "Royal March"); band (p, "Royal Trumpets", "Glockenspiel", "String Ensemble", "Timpani"); set (p, "bpm", 112); } },
+        // ================= more dungeon sound effects (hold a key or press PLAY)
+        { "Dungeon FX - Monster Growl", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Beast Stalking"); set (p, PID::sec (ArpSection, "octave"), -2);
+            chords (p, "Curse Chord"); synth (p, "FX Monster Growl"); set (p, "bpm", 70); } },
+        { "Dungeon FX - Dragon Roar", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Curse Chord");
+            set (p, PID::sec (ChordSection, "octave"), -1); synth (p, "FX Dragon Roar"); set (p, "bpm", 60); } },
+        { "Dungeon FX - Skeleton Rattle", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); arp (p, "Bone Rattle"); chords (p, "Curse Chord"); synth (p, "FX Skeleton Rattle"); set (p, "bpm", 120); } },
+        { "Dungeon FX - Ghost Wail", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Wraith Swirl"); chords (p, "Curse Chord"); synth (p, "FX Ghost Wail"); set (p, "bpm", 64); } },
+        { "Dungeon FX - Banshee Shriek", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); arp (p, "Wraith Swirl"); set (p, PID::sec (ArpSection, "octave"), 1);
+            chords (p, "Curse Chord"); synth (p, "FX Banshee Shriek"); set (p, "bpm", 72); } },
+        { "Dungeon FX - Bat Swarm", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 6); arp (p, "Goblin Chatter"); set (p, PID::sec (ArpSection, "octave"), 1);
+            chords (p, "Curse Chord"); synth (p, "FX Bat Swarm"); set (p, "bpm", 140); } },
+        { "Dungeon FX - Zombie Groan", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Curse Chord");
+            set (p, PID::sec (ChordSection, "octave"), -1); synth (p, "FX Zombie Groan"); set (p, "bpm", 60); } },
+        { "Dungeon FX - Spider Skitter", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); arp (p, "Spider Legs"); chords (p, "Curse Chord"); synth (p, "FX Spider Skitter"); set (p, "bpm", 132); } },
+        { "Dungeon FX - Troll Stomp", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Ogre Stomp"); set (p, PID::sec (ArpSection, "octave"), -2);
+            chords (p, "Curse Chord"); synth (p, "FX Troll Stomp"); set (p, "bpm", 84); } },
+        { "Dungeon FX - Soul Drain", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 6); arp (p, "Soul Drain"); chords (p, "Curse Chord"); synth (p, "FX Soul Drain"); set (p, "bpm", 80); } },
+        { "Dungeon FX - Necrotic Blast", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); arp (p, "Dark Portal"); chords (p, "Curse Chord"); synth (p, "FX Necrotic Blast"); set (p, "bpm", 96); } },
+        { "Dungeon FX - Resurrection", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); arp (p, "Resurrection"); chords (p, "Spell Chord"); synth (p, "FX Resurrection"); set (p, "bpm", 80); } },
+        { "Dungeon FX - Poison Cloud", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 3); arp (p, "Poison Cloud"); chords (p, "Curse Chord"); synth (p, "FX Poison Cloud"); set (p, "bpm", 76); } },
+        { "Dungeon FX - Earthquake", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Curse Chord");
+            set (p, PID::sec (ChordSection, "octave"), -2); synth (p, "FX Earthquake"); set (p, "bpm", 60); } },
+        { "Dungeon FX - Gold Coins", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); arp (p, "Coin Shower"); set (p, PID::sec (ArpSection, "octave"), 1);
+            chords (p, "Spell Chord"); synth (p, "FX Gold Coins"); set (p, "bpm", 110); } },
+        { "Dungeon FX - Chest Open", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); arp (p, "Chest Opening"); chords (p, "Spell Chord"); synth (p, "FX Chest Open"); set (p, "bpm", 100); } },
+        { "Dungeon FX - Gem Sparkle", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); arp (p, "Gem Twinkle"); set (p, PID::sec (ArpSection, "octave"), 1);
+            chords (p, "Spell Chord"); synth (p, "FX Gem Sparkle"); set (p, "bpm", 96); } },
+        { "Dungeon FX - Key Pickup", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); arp (p, "Key Pickup"); chords (p, "Spell Chord"); synth (p, "FX Key Pickup"); set (p, "bpm", 120); } },
+        { "Dungeon FX - Trap Trigger", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); arp (p, "Siege Hits"); chords (p, "Curse Chord"); synth (p, "FX Trap Trigger"); set (p, "bpm", 100); } },
+        { "Dungeon FX - Stone Door", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Curse Chord");
+            set (p, PID::sec (ChordSection, "octave"), -2); synth (p, "FX Stone Door"); set (p, "bpm", 60); } },
+        { "Dungeon FX - Lever Clank", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Woodblock Clock"); chords (p, "Curse Chord"); synth (p, "FX Lever Clank"); set (p, "bpm", 90); } },
+        { "Dungeon FX - Potion Bubble", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Echoing Drips"); set (p, PID::sec (ArpSection, "octave"), 1);
+            chords (p, "Spell Chord"); synth (p, "FX Potion Bubble"); set (p, "bpm", 100); } },
+        { "Dungeon FX - Torch Flicker", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Torch Flicker"); chords (p, "Curse Chord"); synth (p, "FX Torch Flicker"); set (p, "bpm", 80); } },
+        { "Dungeon FX - Water Drip", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Echoing Drips"); chords (p, "Spell Chord"); synth (p, "FX Water Drip"); set (p, "bpm", 70); } },
+        { "Dungeon FX - Secret Revealed", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); arp (p, "Secret Found"); chords (p, "Spell Chord"); synth (p, "FX Secret Revealed"); set (p, "bpm", 100); } },
+        { "Dungeon FX - Mimic Bite", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); arp (p, "Shield Bash"); set (p, PID::sec (ArpSection, "octave"), -1);
+            chords (p, "Curse Chord"); synth (p, "FX Mimic Bite"); set (p, "bpm", 110); } },
+        { "Dungeon FX - Footstep Echo", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Woodblock Clock"); set (p, PID::sec (ArpSection, "octave"), -1);
+            chords (p, "Curse Chord"); synth (p, "FX Footstep Echo"); set (p, "bpm", 72); } },
+        { "Spell FX - Lightning Bolt", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Lightning Bolt"); chords (p, "Spell Chord"); synth (p, "FX Lightning Bolt"); set (p, "bpm", 100); } },
+        { "Spell FX - Arcane Missiles", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); arp (p, "Arcane Missiles"); chords (p, "Spell Chord"); synth (p, "FX Arcane Missile"); set (p, "bpm", 120); } },
+        { "Spell FX - Shield Up", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); arp (p, "Shield Spell"); chords (p, "Spell Chord"); synth (p, "FX Shield Up"); set (p, "bpm", 96); } },
+        { "Spell FX - Holy Smite", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); arp (p, "Holy Smite"); chords (p, "Spell Chord"); synth (p, "FX Holy Smite"); set (p, "bpm", 90); } },
+        { "Spell FX - Dark Portal", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); arp (p, "Dark Portal"); chords (p, "Curse Chord"); synth (p, "FX Dark Portal"); set (p, "bpm", 84); } },
+        { "Spell FX - Mana Restore", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); arp (p, "Mana Surge"); chords (p, "Spell Chord"); synth (p, "FX Mana Restore"); set (p, "bpm", 96); } },
+        { "Spell FX - Critical Hit", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Critical Hit"); chords (p, "Spell Chord"); synth (p, "FX Critical Hit"); set (p, "bpm", 120); } },
+        { "Spell FX - Freeze", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 11); arp (p, "Frost Shards"); chords (p, "Spell Chord"); synth (p, "FX Freeze Spell"); set (p, "bpm", 92); } },
+        { "Spell FX - Teleport Out", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Portal Spiral"); chords (p, "Portal Opens"); synth (p, "FX Teleport Out"); set (p, "bpm", 100); } },
+        { "Spell FX - Buff Aura", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); arp (p, "Healing Cascade"); chords (p, "Spell Chord"); synth (p, "FX Buff Aura"); set (p, "bpm", 90); } },
+        { "Spell FX - Sword Slash", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Clashing Blades"); chords (p, "Curse Chord"); synth (p, "FX Sword Slash"); set (p, "bpm", 130); } },
+        { "Spell FX - Fire Roar", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Fire Burst"); set (p, PID::sec (ArpSection, "octave"), -1);
+            chords (p, "Curse Chord"); synth (p, "FX Fire Spell Roar"); set (p, "bpm", 96); } },
+        // ================= dungeon ambience (pads; press PLAY and leave it running)
+        { "Ambient - Dungeon Depths", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Endless Corridors");
+            bass (p, "Abyss Rumble"); synth (p, "Dungeon Depths"); snd (p, BassSection, "Abyssal Rumble"); set (p, "bpm", 56); } },
+        { "Ambient - Crypt Wind", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); arp (p, "Cavern Wind", 2); chords (p, "Catacomb Echoes");
+            synth (p, "Crypt Wind"); snd (p, ChordSection, "Catacomb Drone"); set (p, "bpm", 58); } },
+        { "Ambient - Haunted Halls", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 6); arp (p, "Haunted Halls", 2); chords (p, "Haunted Halls");
+            synth (p, "Bone Chimes"); snd (p, ChordSection, "Haunted Halls"); set (p, "bpm", 60); } },
+        { "Ambient - Undead Choir", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Restless Dead");
+            bass (p, "Whole-Note Roots"); synth (p, "Undead Choir"); snd (p, BassSection, "Low Choir Bass"); set (p, "bpm", 54); } },
+        { "Ambient - Lich Throne", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); arp (p, "Lich Chimes", 2); chords (p, "Lich's Throne");
+            synth (p, "Bone Chimes"); snd (p, ChordSection, "Lich Throne"); set (p, "bpm", 56); } },
+        { "Ambient - Ghostly Whispers", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 11); arp (p, "Ghostly Arpeggio", 2); chords (p, "Graveyard Mist");
+            synth (p, "Glass Harmonica"); snd (p, ChordSection, "Ghostly Whispers"); set (p, "bpm", 60); } },
+        { "Ambient - Cursed Tomb", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 3); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Tomb of Kings");
+            bass (p, "Distant Tolling"); synth (p, "Cursed Tomb"); snd (p, BassSection, "Tam-Tam Gong"); set (p, "bpm", 52); } },
+        { "Ambient - Spider Den", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); arp (p, "Spider Legs"); set (p, PID::sec (ArpSection, "velocity"), 0.5f); chords (p, "Spider Queen");
+            synth (p, "FX Spider Skitter"); snd (p, ChordSection, "Spider Den"); set (p, "bpm", 70); } },
+        { "Ambient - Dragon Hoard", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); arp (p, "Gem Twinkle", 2); chords (p, "Golden Hoard");
+            synth (p, "FX Gem Sparkle"); snd (p, ChordSection, "Dragon Hoard Glimmer"); set (p, "bpm", 64); } },
+        { "Ambient - Vampire Castle", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Blood Moon");
+            bass (p, "Whole-Note Roots"); synth (p, "Vampire Castle Organ"); snd (p, BassSection, "Low Strings"); set (p, "bpm", 60); } },
+        { "Ambient - Underground Lake", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); arp (p, "Underground River", 2); chords (p, "Underground Lake");
+            synth (p, "FX Water Drip"); snd (p, ChordSection, "Underground Lake"); set (p, "bpm", 62); } },
+        { "Ambient - Goblin Warrens", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Goblin Chatter"); set (p, PID::sec (ArpSection, "velocity"), 0.5f); chords (p, "Troll Cave");
+            synth (p, "Goblin Warrens"); set (p, "bpm", 72); } },
+        { "Ambient - Forgotten Shrine", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Forgotten Shrine", 2); chords (p, "Forgotten Shrine");
+            synth (p, "Celesta"); snd (p, ChordSection, "Forgotten Shrine"); set (p, "bpm", 58); } },
+        { "Ambient - Torchlit Corridor", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Torch Flicker", 2); chords (p, "Echoing Depths");
+            synth (p, "FX Torch Flicker"); snd (p, ChordSection, "Torchlit Corridor"); set (p, "bpm", 60); } },
+        { "Ambient - Abyss", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Abyss Gaze");
+            set (p, PID::sec (ChordSection, "octave"), -1); bass (p, "Abyss Rumble"); synth (p, "Abyssal Rumble"); set (p, "bpm", 50); } },
     };
     return presets;
+}
+
+// ============================================================================ dice
+namespace
+{
+template <typename T> const T& pick (const std::vector<T>& v, std::mt19937& rng)
+{
+    return v[std::uniform_int_distribution<size_t> (0, v.size() - 1) (rng)];
+}
+float frand (std::mt19937& rng, float lo, float hi) { return std::uniform_real_distribution<float> (lo, hi) (rng); }
+int irand (std::mt19937& rng, int lo, int hi) { return std::uniform_int_distribution<int> (lo, hi) (rng); }
+bool chance (std::mt19937& rng, float p) { return frand (rng, 0.0f, 1.0f) < p; }
+
+juce::String randomSound (ChordpeggioProcessor& p, int section, std::initializer_list<const char*> cats, std::mt19937& rng)
+{
+    std::vector<const SynthPreset*> pool;
+    for (auto& sp : synthPresets())
+        for (auto* c : cats)
+            if (juce::String (sp.category) == c) pool.push_back (&sp);
+    if (pool.empty()) return {};
+    auto* sp = pool[(size_t) irand (rng, 0, (int) pool.size() - 1)];
+    p.instrument.unload();
+    p.setSectionSynth (section, sp->params, sp->name);
+    return sp->name;
+}
+
+void randomKnobs (ChordpeggioProcessor& p, int section, std::mt19937& rng)
+{
+    auto id = [section] (const char* n) { return PID::sec (section, n); };
+    set (p, id ("enabled"), 1);
+    set (p, id ("octave"), (float) (chance (rng, 0.7f) ? 0 : irand (rng, -1, 1)));
+    set (p, id ("velocity"), section == ChordSection ? frand (rng, 0.6f, 0.85f) : frand (rng, 0.75f, 1.05f));
+    set (p, id ("gate"), section == ChordSection ? frand (rng, 0.85f, 1.05f) : frand (rng, 0.55f, 1.0f));
+    set (p, id ("density"), chance (rng, 0.5f) ? 1.0f : frand (rng, 0.75f, 1.35f));
+    set (p, id ("noteLen"), chance (rng, 0.75f) ? 0.0f : (float) irand (rng, 1, (int) NoteLength::Random));
+    set (p, id ("rests"), chance (rng, 0.55f) ? 0.0f : frand (rng, 0.05f, 0.3f));
+    set (p, id ("accents"), chance (rng, 0.4f) ? 0.0f : frand (rng, 0.1f, 0.5f));
+    set (p, id ("range"), (float) (chance (rng, 0.65f) ? 0 : irand (rng, -1, 1)));
+    set (p, id ("seed"), (float) irand (rng, 1, 9999));
+    if (section == ChordSection) set (p, id ("rests"), 0.0f);   // chord rests are rarely wanted
+}
+
+bool inCat (const char* cat, std::initializer_list<const char*> cats)
+{
+    for (auto* c : cats) if (juce::String (cat) == c) return true;
+    return false;
+}
+} // namespace
+
+juce::String randomizeSection (ChordpeggioProcessor& p, int section, std::mt19937& rng)
+{
+    juce::String pat, sound;
+    switch (section)
+    {
+        case MelodySection:
+        {
+            auto& lp = pick (melodyPresets(), rng);
+            line (p, MelodySection, lp, 0);
+            pat = lp.name;
+            set (p, "melMode", (float) (chance (rng, 0.6f) ? (int) MelodyMode::ChordSnap : irand (rng, 0, 3)));
+            sound = randomSound (p, MelodySection, { "Melody Leads", "Woodwinds", "Brass", "Strings", "Royal & Battle", "Voices & Choir" }, rng);
+            break;
+        }
+        case ArpSection:
+        {
+            auto& ap = pick (arpPresets(), rng);
+            arp (p, ap.name, chance (rng, 0.3f) ? 2 : 1);
+            pat = ap.name;
+            set (p, "arpMode", (float) (chance (rng, 0.8f) ? 0 : 1));
+            if (inCat (ap.category, { "Battle Drums", "Percussion" }))
+                sound = randomSound (p, ArpSection, { "Percussion & Battle Drums" }, rng);
+            else if (inCat (ap.category, { "Magic FX" }))
+                sound = randomSound (p, ArpSection, { "Magic Sound Effects", "Spells & Combat FX" }, rng);
+            else if (inCat (ap.category, { "Dungeon & Undead", "Monster Lair", "Dungeon Ambience" }))
+                sound = randomSound (p, ArpSection, { "Plucked", "Mallets & Bells", "Strings", "Monster & Undead FX", "Treasure & Dungeon FX" }, rng);
+            else if (inCat (ap.category, { "Treasure & Loot" }))
+                sound = randomSound (p, ArpSection, { "Mallets & Bells", "Treasure & Dungeon FX" }, rng);
+            else
+                sound = randomSound (p, ArpSection, { "Plucked", "Mallets & Bells", "Strings", "Keys, Organ & Folk" }, rng);
+            break;
+        }
+        case ChordSection:
+        {
+            auto& cp = pick (chordProgressions(), rng);
+            chords (p, cp.name, chance (rng, 0.3f) ? pick (chordRhythms(), rng).name : nullptr);
+            pat = cp.name;
+            set (p, "chordType", chance (rng, 0.7f) ? 0.0f : (float) irand (rng, 0, 6));
+            if (inCat (cp.category, { "Dungeon & Undead", "Dungeon Ambience", "Monster Lair" }))
+                sound = randomSound (p, ChordSection, { "Dungeon Ambience", "Pads & Atmospheres", "Voices & Choir", "Strings" }, rng);
+            else if (inCat (cp.category, { "Royal Pageantry", "War & Battle", "Kingdom & Royal", "Heroic" }))
+                sound = randomSound (p, ChordSection, { "Strings", "Brass", "Royal & Battle", "Voices & Choir" }, rng);
+            else
+                sound = randomSound (p, ChordSection, { "Strings", "Pads & Atmospheres", "Voices & Choir", "Ambient & Cutscene", "Keys, Organ & Folk" }, rng);
+            break;
+        }
+        case BassSection:
+        {
+            auto& bp = pick (bassPresets(), rng);
+            line (p, BassSection, bp, 0);
+            pat = bp.name;
+            set (p, "bassMode", (float) (chance (rng, 0.8f) ? 0 : irand (rng, 1, 2)));
+            set (p, "bassDouble", (float) (chance (rng, 0.6f) ? 0 : irand (rng, 1, 3)));
+            if (inCat (bp.category, { "Battle Drums", "Percussion" }))
+                sound = randomSound (p, BassSection, { "Percussion & Battle Drums" }, rng);
+            else
+                sound = randomSound (p, BassSection, { "Orchestral Bass" }, rng);
+            break;
+        }
+        default: return {};
+    }
+    randomKnobs (p, section, rng);
+    return sectionName (section) + ": " + pat + (sound.isNotEmpty() ? " / " + sound : juce::String());
+}
+
+juce::String randomizeAll (ChordpeggioProcessor& p, std::mt19937& rng)
+{
+    set (p, "key", (float) irand (rng, 0, 11));
+    // chords first: the progression decides the scale everything else follows
+    juce::String chordText;
+    for (int s : { (int) ChordSection, (int) MelodySection, (int) ArpSection, (int) BassSection })
+    {
+        auto t = randomizeSection (p, s, rng);
+        if (s == ChordSection) chordText = t;
+    }
+    const int bpm = irand (rng, 66, 156);
+    set (p, "bpm", (float) bpm);
+    set (p, "follow", 1);
+    auto st = p.buildSettings();
+    return "Rolled: " + juce::String (keyNames()[(size_t) st.key]) + " " + scaleNames()[(size_t) st.scale] + ", "
+           + juce::String (bpm) + " BPM - " + chordText.fromFirstOccurrenceOf (": ", false, false);
 }

@@ -1,5 +1,88 @@
 #include "InstrumentHost.h"
 
+namespace
+{
+/** Runs the ChordpeggioScanner helper for each plug-in file, so a plug-in that crashes or
+    hangs while being scanned can't take Chordpeggio (or the DAW) down with it. Chordpeggio's
+    own files are skipped: loading the plug-in inside itself is a common cause of scan crashes. */
+class HelperScanner : public juce::KnownPluginList::CustomScanner
+{
+public:
+    bool findPluginTypesFor (juce::AudioPluginFormat& format, juce::OwnedArray<juce::PluginDescription>& result,
+                             const juce::String& fileOrIdentifier) override
+    {
+        if (InstrumentHost::isOwnPlugin (fileOrIdentifier))
+            return true;   // "scanned fine, nothing in it"
+
+        auto helper = InstrumentHost::findScannerHelper();
+        if (! helper.existsAsFile())
+        {
+            format.findAllTypesForFile (result, fileOrIdentifier);   // fall back to scanning in-process
+            return true;
+        }
+
+        auto out = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                       .getNonexistentChildFile ("chordpeggio_scan", ".xml", false);
+        juce::ChildProcess child;
+        if (! child.start (juce::StringArray { helper.getFullPathName(), "--scan", fileOrIdentifier, out.getFullPathName() }, 0))
+        {
+            format.findAllTypesForFile (result, fileOrIdentifier);
+            return true;
+        }
+
+        const auto started = juce::Time::getMillisecondCounter();
+        while (child.isRunning())
+        {
+            if (shouldExit() || juce::Time::getMillisecondCounter() - started > timeoutMs)
+            {
+                child.kill();
+                out.deleteFile();
+                return false;   // hung: goes on the failed list instead of freezing the scan
+            }
+            juce::Thread::sleep (20);
+        }
+
+        const bool ok = child.getExitCode() == 0;
+        if (ok)
+            if (auto xml = juce::XmlDocument::parse (out))
+                for (auto* e : xml->getChildIterator())
+                {
+                    auto d = std::make_unique<juce::PluginDescription>();
+                    if (d->loadFromXml (*e) && ! InstrumentHost::isOwnPlugin (d->name))
+                        result.add (d.release());
+                }
+        out.deleteFile();
+        return ok;   // false = crashed: Chordpeggio keeps running and lists the file as failed
+    }
+
+private:
+    static constexpr juce::uint32 timeoutMs = 60000;
+};
+} // namespace
+
+juce::File InstrumentHost::findScannerHelper()
+{
+   #if JUCE_WINDOWS
+    const char* exeName = "ChordpeggioScanner.exe";
+   #else
+    const char* exeName = "ChordpeggioScanner";
+   #endif
+    // next to the plug-in binary (Chordpeggio.vst3/Contents/x86_64-win/) or the standalone exe
+    auto here = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory();
+    for (auto dir : { here, here.getParentDirectory(), here.getParentDirectory().getParentDirectory().getParentDirectory() })
+    {
+        auto f = dir.getChildFile (exeName);
+        if (f.existsAsFile()) return f;
+    }
+    return {};
+}
+
+bool InstrumentHost::isOwnPlugin (const juce::String& fileOrName)
+{
+    return juce::File::createFileWithoutCheckingPath (fileOrName).getFileNameWithoutExtension().containsIgnoreCase ("Chordpeggio")
+        || fileOrName.containsIgnoreCase ("Chordpeggio.vst3");
+}
+
 InstrumentHost::InstrumentHost()
 {
     formatManager.addDefaultFormats();
@@ -13,6 +96,7 @@ InstrumentHost::InstrumentHost()
 
     if (auto xml = props->getXmlValue ("knownPlugins"))
         knownPlugins.recreateFromXml (*xml);
+    knownPlugins.setCustomScanner (std::make_unique<HelperScanner>());
 }
 
 InstrumentHost::~InstrumentHost()

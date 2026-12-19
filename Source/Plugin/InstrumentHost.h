@@ -12,6 +12,10 @@ public:
     juce::KnownPluginList knownPlugins;
 
     juce::File getAppDataFolder() const;
+    /** The out-of-process scanner helper (ChordpeggioScanner.exe), or a non-existent file. */
+    static juce::File findScannerHelper();
+    /** True for Chordpeggio's own plug-in files, which the scanner skips. */
+    static bool isOwnPlugin (const juce::String& fileOrName);
     juce::PropertiesFile& getProperties() { return *props; }
     void saveKnownList();
     juce::Array<juce::PluginDescription> getInstruments() const;

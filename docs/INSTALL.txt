@@ -1,33 +1,53 @@
-CHORDPEGGIO v3 (Fantasy Orchestral + Cutscenes & Magic FX) - Windows install
-==============================
+CHORDPEGGIO v4 (Fantasy Orchestral: Melody & Bass, Dungeon Pack, Dice) - Windows install
+=========================================================================================
 
 VST3 plug-in
-  1. Copy the "Chordpeggio.vst3" folder to:
+  1. Copy the whole "Chordpeggio.vst3" folder to:
          C:\Program Files\Common Files\VST3\
+     (it contains ChordpeggioScanner.exe, which scans your VSTs safely in a
+     separate process)
   2. Open your DAW, rescan plug-ins, and add "Chordpeggio" to an instrument track.
   3. Hold a chord on your MIDI keyboard (or press PLAY in the plug-in) to hear it.
      To send Chordpeggio's MIDI to another instrument track, route the plug-in's
      MIDI output in your DAW. Switch "Sound" off if you only want the MIDI.
 
 Standalone app
-  Double-click Chordpeggio.exe. Use "Options" (top-left) to pick your audio
-  device and MIDI input.
+  Double-click Chordpeggio.exe (keep ChordpeggioScanner.exe next to it).
+  Use "Options" (top-left) to pick your audio device and MIDI input.
 
 Quick tips
-  - Pick a factory preset (Kingdom Overworld, Tavern Jig, Dragon's Lair Battle...).
-  - For cutscenes and ambience, try the "Cutscene" and "Ambient" presets.
-    For spells and game events, try the "Magic FX" presets (Spell Cast,
-    Fairy Sparkle, Portal, Level Up, Thunder...). Hold one key to fire them.
-  - Edit Synth > Pitch Env / Pitch Time shapes the swoops and zaps of FX sounds.
-  - Invert: random inversions based on the first chord / first arp bar.
-  - Vary: a variation of the current sequence.
-  - Click a bar in the strip above a grid to change only that bar
-    (edits, presets, Generate, Invert, Vary, Clear). Click ALL BARS to go back.
+  - Layout: Melody | Arp on top, Chord | Bass below, Record at the bottom.
+  - Roll the dice: the small die on a sequencer randomizes that section
+    (preset, sound and settings); ROLL ALL randomizes the key, the tempo and
+    every section.
+  - Try the factory presets: "Band - ...", "Dungeon - ...", "Undead - ...",
+    "Monster - ...", "Treasure - ...", "Royal - ...", "Battle - ...",
+    "Drums - ...", "Ambient - ..." and the "Dungeon FX" / "Spell FX" /
+    "Magic FX" sound effects (hold one key to fire them).
+  - Every section has its own sound menu and MIDI channel (MIDI Ch knob).
+    For separate Arp and Chord output, turn Follow off.
+  - Length sets every note to one length (or Random lengths). Rests and
+    Accents add random rests / accents. Range climbs or falls an octave on
+    each loop pass. Density above 100% adds notes.
+  - Zoom: put the mouse over a sequencer and use Ctrl + mouse wheel or the
+    + / - keys. The wheel or the arrow keys scroll, and 0 resets.
+  - Chord "Notes" button: see every note of each chord.
+  - Invert: random inversions based on the first chord / first bar.
+    Vary: a variation of the current sequence.
+  - Click a bar in the strip above a grid to change only that bar.
+    Click ALL BARS to go back.
   - Shift + mouse wheel on a chord sets that chord's inversion.
+
+FL Studio: different MIDI channels per section
+  Set a MIDI Ch on each section. In the Chordpeggio wrapper settings
+  (gear icon), set a MIDI output port. Set the same number as the MIDI input
+  port on the instruments that should play, and have each instrument listen
+  to its own channel (or use a multi-timbral instrument).
 
 Your files
   Presets, instrument templates, MIDI and audio exports are saved in
       Documents\Chordpeggio\
+  File names default to "Style - Key Scale - BPM BPM". Set Style in the top bar.
 
 Notes
   - Windows may show a SmartScreen warning because the files are not code-signed.
