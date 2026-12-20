@@ -1,5 +1,5 @@
-CHORDPEGGIO v4 (Fantasy Orchestral: Melody & Bass, Dungeon Pack, Dice) - Windows install
-=========================================================================================
+CHORDPEGGIO v5 (Fantasy Orchestral: Mixer, VST per Section, Undo) - Windows install
+===================================================================================
 
 VST3 plug-in
   1. Copy the whole "Chordpeggio.vst3" folder to:
@@ -15,8 +15,25 @@ Standalone app
   Double-click Chordpeggio.exe (keep ChordpeggioScanner.exe next to it).
   Use "Options" (top-left) to pick your audio device and MIDI input.
 
+New in v5
+  - Stuck notes fixed: releasing the key always stops its notes.
+  - M / S buttons on every section (mute / solo).
+  - MIXER tab (next to RECORD): volume, pan and meters per section, and a
+    master section (Rumble, Low, Mud, Presence, Air, Hiss, Width, Compressor,
+    Limiter) to clean up rumble, hiss, mud and uneven levels.
+  - Bars - / + in the top bar change every section at once (up to 16 bars).
+  - Record timer shows "current / total". Record playback sends every note
+    back to the instrument of the section that played it.
+  - Each section's sound menu can load its own VST ("VST for this section
+    only"); "Edit VST" opens it. ROLL ALL keeps loaded VSTs.
+  - "Song MIDI" exports one multi-track MIDI file; "Stems" exports a MIDI and
+    a WAV file per section.
+  - Undo / Redo buttons (Ctrl+Z, Ctrl+Y).
+  - The grid shows what the knobs do: dropped or rested notes become dashed
+    ghosts, Density fills show as dashed "+" notes, accents get a ">".
+
 Quick tips
-  - Layout: Melody | Arp on top, Chord | Bass below, Record at the bottom.
+  - Layout: Melody | Arp on top, Chord | Bass below, Record / Mixer at the bottom.
   - Roll the dice: the small die on a sequencer randomizes that section
     (preset, sound and settings); ROLL ALL randomizes the key, the tempo and
     every section.

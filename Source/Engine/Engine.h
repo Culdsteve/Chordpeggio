@@ -61,6 +61,20 @@ struct SectionSettings
     int range = 0;         // -3..+3 octave range: each loop pass climbs (or falls) an octave, then wraps
     int channel = 0;       // MIDI channel for this section, 0 = the main Out channel
     int seed = 1;          // picks which notes rest / accent / get random lengths
+    bool mute = false;     // section keeps its place in time but sends no notes
+    bool solo = false;     // when any section is soloed, only soloed sections sound
+};
+
+/** How one pattern note will actually play once the section's knobs are applied
+    (used to draw the knobs' effect in the grids). Times are in steps. */
+struct PreviewNote
+{
+    enum State { Plays, Rest, Dropped, Fill };
+    double start = 0, length = 1;   // effective length after Note Length / Gate
+    int row = 0;
+    float velocity = 0.8f;          // after the Velocity knob and accents (0..1)
+    bool accent = false;
+    State state = Plays;
 };
 
 struct EngineSettings
@@ -143,6 +157,10 @@ public:
     RecState getRecState() const { return (RecState) recStateAtomic.load(); }
     void requestPanic()        { panicRequest.store (true); }
 
+    /** Record timer: playhead and clip length in quarter notes (playhead -1 = stopped). */
+    double getRecordPositionQ() const { return recordPosQ.load(); }
+    double getRecordLengthQ() const { return recordLenQ.load(); }
+
     /** Step currently playing in each section, or -1. */
     int getPlayStep (int section) const { return playStep[(size_t) section].load(); }
 
@@ -168,6 +186,11 @@ public:
     /** Absolute degree of the chord currently playing (for Bass labels). */
     int getLabelChordDegree() const { return labelChordDegree.load(); }
     int channelFor (int source) const;
+    /** True when the section is not muted and not silenced by another section's Solo. */
+    static bool audible (const EngineSettings& s, int section);
+    /** Every note of `pattern` with the section's knobs applied (rests, density drops and fills,
+        accents, lengths), for drawing. Matches what fireStep plays. */
+    static std::vector<PreviewNote> previewSection (const EngineSettings& s, const Pattern& pattern, int section);
 
     double getSampleRate() const { return sampleRate; }
 
@@ -177,14 +200,16 @@ private:
         int note = 0, vel = 0;
         double onClock = 0, offClock = 0;
         bool started = false;
-        int source = 0; // a Section, or kPassThrough
+        int source = 0; // a Section, or kPassThrough (who owns the note)
+        int route = 0;  // section whose channel / instrument plays it (recorded notes keep their section)
+        int channel = 1; // channel the note-on went out on (the note-off must use the same one)
         bool alive = false;
     };
 
     void advance (int segStart, int segLen, double bpm, std::vector<MidiEvent>& out);
     void handleInput (const MidiEvent& e, std::vector<MidiEvent>& out);
     void fireStep (int section, long long k, double clockAt);
-    void schedule (int note, int vel, double on, double off, int source);
+    void schedule (int note, int vel, double on, double off, int source, int route = -1);
     void emitOn (Voice& v, int offset, std::vector<MidiEvent>& out);
     void emitOff (Voice& v, int offset, std::vector<MidiEvent>& out);
     void killSource (int source, int offset, std::vector<MidiEvent>& out);
@@ -199,8 +224,8 @@ private:
     void resetSection (int section, double pos);
     bool sectionRunning (int section) const;
 
-    void recordNoteOn (int note, int vel, double clock);
-    void recordNoteOff (int note, double clock);
+    void recordNoteOn (int note, int vel, double clock, int source);
+    void recordNoteOff (int note, double clock, int source);
     void finishRecording (double clock);
 
     double sampleRate = 44100.0;
@@ -221,10 +246,13 @@ private:
 
     RecState recState = RecState::Idle;
     double recStart = 0;
-    std::array<double, 128> recOnClock {};
-    std::array<int, 128> recOnVel {};
+    static constexpr int kRecSlots = NumSections + 1;   // one per section + keyboard
+    std::array<std::array<double, 128>, kRecSlots> recOnClock {};
+    std::array<std::array<int, 128>, kRecSlots> recOnVel {};
+    std::array<bool, NumSections> wasAudible {};
     std::atomic<int> recRequest { 0 }, recStateAtomic { 0 };
     std::atomic<bool> panicRequest { false };
+    std::atomic<double> recordPosQ { -1.0 }, recordLenQ { 16.0 };
     std::array<std::atomic<int>, NumSections> playStep;
     std::array<std::atomic<int>, 16> labelPool;
     std::atomic<int> labelPoolSize { 0 }, labelTonic { 60 }, labelDegreeOffset { 0 }, labelChordDegree { 0 };

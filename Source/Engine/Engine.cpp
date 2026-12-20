@@ -26,12 +26,145 @@ static float stableRand (int seed, int section, const SeqNote& n, int salt)
     return (float) (h & 0xFFFFFF) / (float) 0x1000000;
 }
 
+/** Same idea for an empty step (density fills). */
+static float stepRand (int seed, int section, int step, int salt)
+{
+    uint32_t h = mix32 ((uint32_t) seed * 2246822519U ^ (uint32_t) (section * 6007 + salt * 92821));
+    h = mix32 (h ^ (uint32_t) (step + 17) * 2654435761U);
+    return (float) (h & 0xFFFFFF) / (float) 0x1000000;
+}
+
+static int recSlot (int source) { return source >= 0 && source < NumSections ? source + 1 : 0; }
+
+// ---- knob decisions shared by playback (fireStep) and the grid preview ----
+static double effectiveLengthQ (const SectionSettings& ss, int s, const SeqNote& n, int total, double sq, double qpb)
+{
+    static const double fixedQ[] = { 0, 0.125, 0.25, 0.5, 1.0, 2.0, -1 };
+    int nl = (int) ss.noteLength;
+    double gate = ss.gate;
+    if (nl == (int) NoteLength::Random)
+    {
+        static const double choices[] = { 0.25, 0.5, 1.0, 2.0 };
+        return std::max (0.02, choices[(int) (stableRand (ss.seed, s, n, 3) * 3.999f)] * gate);
+    }
+    if (nl > 0 && nl < (int) NoteLength::Random)
+        return std::max (0.02, (nl == (int) NoteLength::Bar ? qpb : fixedQ[nl]) * gate);
+    return std::max (0.02, std::min (n.length, total - n.start) * sq * gate);
+}
+
+static bool isAccent (const SectionSettings& ss, int s, const SeqNote& n)
+{
+    return ss.accents > 0 && stableRand (ss.seed, s, n, 2) < ss.accents;
+}
+
+static float effectiveVelocity (const SectionSettings& ss, int s, const SeqNote& n)
+{
+    float v = n.velocity * ss.velocity;
+    if (isAccent (ss, s, n)) v = std::min (1.0f, v * 1.25f + 0.18f);
+    return std::clamp (v, 0.0f, 1.0f);
+}
+
+static bool isRest (const SectionSettings& ss, int s, const SeqNote& n)
+{
+    return ss.rests > 0 && stableRand (ss.seed, s, n, 1) < ss.rests;
+}
+
+/** Density below 100%: a fixed set of notes (chosen by the seed) drops out, more as it goes down. */
+static bool isDropped (const SectionSettings& ss, int s, const SeqNote& n)
+{
+    return ss.density < 1.0f && stableRand (ss.seed, s, n, 4) >= ss.density;
+}
+
+/** Density above 100%: an empty step gets a fill note near the previous note. */
+static bool fillFor (const SectionSettings& ss, int s, const Pattern& pat, int idx, int total, SeqNote& out)
+{
+    if (ss.density <= 1.0f || s == RecordSection || pat.empty()) return false;
+    const SeqNote* prev = nullptr;
+    for (auto& n : pat.notes)
+    {
+        if (n.start >= total) continue;
+        if (n.start >= idx - 1e-9 && n.start < idx + 1 - 1e-9) return false;   // step is not empty
+        if (n.start < idx - 1e-9) prev = &n;
+    }
+    if (prev == nullptr)
+        for (auto& n : pat.notes) if (n.start < total) prev = &n;   // wrap to the last note
+    if (prev == nullptr || stepRand (ss.seed, s, idx, 5) >= ss.density - 1.0f) return false;
+    out = *prev;
+    out.start = idx;
+    out.length = 1;
+    out.velocity = prev->velocity * 0.75f;
+    if (s != ChordSection)
+    {
+        int maxRow = s == MelodySection ? kMelodyRows - 1 : s == BassSection ? kBassRows - 1 : 11;
+        int step = (int) (stepRand (ss.seed, s, idx, 6) * 5.0f) - 2;   // -2..+2 rows from the previous note
+        out.row = std::clamp (prev->row + step, 0, maxRow);
+    }
+    return true;
+}
+
+bool Engine::audible (const EngineSettings& st, int section)
+{
+    if (section < 0 || section >= NumSections) return true;
+    if (st.section[(size_t) section].mute) return false;
+    bool anySolo = false;
+    for (auto& ss : st.section) anySolo = anySolo || ss.solo;
+    return ! anySolo || st.section[(size_t) section].solo;
+}
+
+std::vector<PreviewNote> Engine::previewSection (const EngineSettings& st, const Pattern& pat, int s)
+{
+    std::vector<PreviewNote> res;
+    const auto& ss = st.section[(size_t) s];
+    const int total = stepsPerBar (st.timeSig, ss.rate) * std::clamp (ss.bars, 1, kMaxBars);
+    const double sq = rateToQuarters (ss.rate);
+    const double qpb = st.timeSig.quartersPerBar();
+    for (auto& n : pat.notes)
+    {
+        if (n.start >= total) continue;
+        PreviewNote p;
+        p.start = n.start; p.row = n.row;
+        p.length = effectiveLengthQ (ss, s, n, total, sq, qpb) / sq;
+        p.accent = isAccent (ss, s, n);
+        p.velocity = effectiveVelocity (ss, s, n);
+        p.state = isRest (ss, s, n) ? PreviewNote::Rest : isDropped (ss, s, n) ? PreviewNote::Dropped : PreviewNote::Plays;
+        res.push_back (p);
+    }
+    if (ss.density > 1.0f && s != RecordSection)
+    {
+        // a chord step holds several rows: fill every row of the previous chord
+        for (int idx = 0; idx < total; ++idx)
+        {
+            SeqNote f;
+            if (! fillFor (ss, s, pat, idx, total, f)) continue;
+            auto add = [&] (const SeqNote& x)
+            {
+                PreviewNote p;
+                p.start = idx; p.row = x.row; p.length = std::max (0.02, sq * ss.gate) / sq;
+                p.velocity = std::clamp (x.velocity * ss.velocity, 0.0f, 1.0f);
+                p.state = PreviewNote::Fill;
+                res.push_back (p);
+            };
+            if (s == ChordSection)
+            {
+                double prevStart = -1;
+                for (auto& n : pat.notes) if (n.start < total && n.start < idx) prevStart = n.start;
+                if (prevStart < 0) for (auto& n : pat.notes) if (n.start < total) prevStart = n.start;
+                for (auto& n : pat.notes) if (n.start == prevStart) { SeqNote x = n; x.velocity *= 0.75f; add (x); }
+            }
+            else add (f);
+        }
+    }
+    return res;
+}
+
 Engine::Engine()
 {
     for (auto& p : playStep) p.store (-1);
     for (auto& p : labelPool) p.store (0);
     voices.reserve (512);
     inputMap.fill (-1);
+    for (auto& a : recOnClock) a.fill (-1);
+    wasAudible.fill (true);
 }
 
 void Engine::prepare (double sr) { sampleRate = sr > 0 ? sr : 44100.0; reset(); }
@@ -50,7 +183,7 @@ void Engine::reset()
 int Engine::totalSteps (int s) const
 {
     auto& ss = settings.section[(size_t) s];
-    return stepsPerBar (settings.timeSig, ss.rate) * std::clamp (ss.bars, 1, 8);
+    return stepsPerBar (settings.timeSig, ss.rate) * std::clamp (ss.bars, 1, kMaxBars);
 }
 
 double Engine::stepTime (int s, long long k) const
@@ -234,38 +367,39 @@ void Engine::primeChordPool()
 }
 
 // ---------------------------------------------------------------------------
-void Engine::schedule (int note, int vel, double on, double off, int source)
+void Engine::schedule (int note, int vel, double on, double off, int source, int route)
 {
     if (note < 0 || note > 127) return;
     Voice v;
     v.note = note; v.vel = std::clamp (vel, 1, 127);
     v.onClock = on; v.offClock = std::max (off, on + 0.01);
-    v.source = source; v.alive = true;
+    v.source = source; v.route = route >= 0 ? route : source; v.alive = true;
     voices.push_back (v);
 }
 
 void Engine::emitOn (Voice& v, int offset, std::vector<MidiEvent>& out)
 {
     // retrigger: one sounding instance per pitch
-    const int ch = channelFor (v.source);
+    const int ch = channelFor (v.route);
     for (auto& o : voices)
-        if (&o != &v && o.alive && o.started && o.note == v.note && channelFor (o.source) == ch)
+        if (&o != &v && o.alive && o.started && o.note == v.note && o.channel == ch)
             emitOff (o, offset, out);
+    v.channel = ch;
     auto e = MidiEvent::noteOn (ch, v.note, v.vel, offset);
-    e.source = (int8_t) (v.source < NumSections ? v.source : -1);
+    e.source = (int8_t) (v.route < NumSections ? v.route : -1);
     out.push_back (e);
     v.started = true;
-    if (v.source != RecordSection) recordNoteOn (v.note, v.vel, clock);
+    if (v.source != RecordSection) recordNoteOn (v.note, v.vel, clock, v.route < NumSections ? v.route : -1);
 }
 
 void Engine::emitOff (Voice& v, int offset, std::vector<MidiEvent>& out)
 {
     if (v.alive && v.started)
     {
-        auto e = MidiEvent::noteOff (channelFor (v.source), v.note, offset);
-        e.source = (int8_t) (v.source < NumSections ? v.source : -1);
+        auto e = MidiEvent::noteOff (v.channel, v.note, offset);
+        e.source = (int8_t) (v.route < NumSections ? v.route : -1);
         out.push_back (e);
-        if (v.source != RecordSection) recordNoteOff (v.note, clock);
+        if (v.source != RecordSection) recordNoteOff (v.note, clock, v.route < NumSections ? v.route : -1);
     }
     v.alive = false;
 }
@@ -290,7 +424,6 @@ void Engine::fireStep (int s, long long k, double clockAt)
     playStep[(size_t) s].store (idx);
     const double sq = stepQuarters (s);
     const double qpb = settings.timeSig.quartersPerBar();
-    std::uniform_real_distribution<float> u (0.f, 1.f);
 
     const bool followMode = settings.follow && settings.section[ArpSection].enabled && s == ChordSection;
 
@@ -303,20 +436,8 @@ void Engine::fireStep (int s, long long k, double clockAt)
     }
     const int transpose = 12 * ss.octave + rangeShift;
 
-    auto lengthFor = [&] (const SeqNote& n) -> double
-    {
-        static const double fixedQ[] = { 0, 0.125, 0.25, 0.5, 1.0, 2.0, -1 };
-        int nl = (int) ss.noteLength;
-        double gate = ss.gate;
-        if (nl == (int) NoteLength::Random)
-        {
-            static const double choices[] = { 0.25, 0.5, 1.0, 2.0 };
-            return std::max (0.02, choices[(int) (stableRand (ss.seed, s, n, 3) * 3.999f)] * gate);
-        }
-        if (nl > 0 && nl < (int) NoteLength::Random)
-            return std::max (0.02, (nl == (int) NoteLength::Bar ? qpb : fixedQ[nl]) * gate);
-        return std::max (0.02, std::min (n.length, total - n.start) * sq * gate);
-    };
+    auto lengthFor = [&] (const SeqNote& n) { return effectiveLengthQ (ss, s, n, total, sq, qpb); };
+    const bool canSound = audible (settings, s);
 
     // chord context for Melody / Bass
     int tonic = 60, degOff = 0;
@@ -373,33 +494,28 @@ void Engine::fireStep (int s, long long k, double clockAt)
         }
         else
         {
-            schedule (n.row + transpose, vel, on, on + len, RecordSection);
+            // a recorded note plays on the channel / instrument of the section that made it
+            schedule (n.row + transpose, vel, on, on + len, RecordSection, n.source >= 0 ? n.source : RecordSection);
         }
     };
 
     std::vector<std::pair<int, int>> newRows;
-    const SeqNote* prev = nullptr;   // most recent note before this step (for density fills)
-    bool anyHere = false;
     for (auto& n : patterns[(size_t) s].notes)
     {
-        if (n.start < idx - 1e-9 && n.start < total) prev = &n;
         if (n.start < idx - 1e-9 || n.start >= idx + 1 - 1e-9 || n.start >= total) continue;
-        anyHere = true;
 
         double on = clockAt + (n.start - idx) * sq;
         double len = lengthFor (n);
-        float v = n.velocity * ss.velocity;
-        if (ss.accents > 0 && stableRand (ss.seed, s, n, 2) < ss.accents)
-            v = std::min (1.0f, v * 1.25f + 0.18f);
-        int vel = (int) std::lround (v * 127.0f);
+        int vel = (int) std::lround (effectiveVelocity (ss, s, n) * 127.0f);
 
         if (s == ChordSection)
         {
             newRows.push_back ({ n.row, n.inversion });
             if (followMode) continue;   // chord feeds the arp pool instead of sounding
         }
-        if (ss.rests > 0 && stableRand (ss.seed, s, n, 1) < ss.rests) continue;
-        if (ss.density < 1.0f && u (rng) > ss.density) continue;
+        if (! canSound) continue;       // muted: keep time (and the chord for Follow), play nothing
+        if (isRest (ss, s, n) || isDropped (ss, s, n)) continue;
+        if (s == RecordSection) vel = (int) std::lround (std::min (1.0f, n.velocity * ss.velocity) * 127.0f);
         soundNote (n, on, len, vel);
     }
 
@@ -409,27 +525,22 @@ void Engine::fireStep (int s, long long k, double clockAt)
         rebuildChordPool();
     }
 
-    // Density above 100%: add fill notes on empty steps
-    if (! anyHere && ss.density > 1.0f && s != RecordSection && ! patterns[(size_t) s].empty()
-        && ! (s == ChordSection && followMode))
+    // Density above 100%: add fill notes on empty steps (the same ones the grid shows)
+    SeqNote f;
+    if (canSound && ! (s == ChordSection && followMode) && fillFor (ss, s, patterns[(size_t) s], idx, total, f))
     {
-        if (prev == nullptr)
-            for (auto& n : patterns[(size_t) s].notes) if (n.start < total) prev = &n;   // wrap to the last note
-        if (prev != nullptr && u (rng) < (ss.density - 1.0f))
+        double len = std::max (0.02, sq * ss.gate);
+        int vel = (int) std::lround (std::min (1.0f, f.velocity * ss.velocity) * 127.0f);
+        if (s == ChordSection)
         {
-            SeqNote f = *prev;
-            f.start = idx;
-            f.length = 1;
-            if (s != ChordSection)
-            {
-                int maxRow = s == MelodySection ? kMelodyRows - 1 : s == BassSection ? kBassRows - 1 : 11;
-                int step = (int) (u (rng) * 5.0f) - 2;          // -2..+2 rows from the previous note
-                f.row = std::clamp (prev->row + step, 0, maxRow);
-            }
-            double len = std::max (0.02, sq * ss.gate);
-            int vel = (int) std::lround (prev->velocity * ss.velocity * 0.75f * 127.0f);
-            soundNote (f, clockAt, len, vel);
+            // repeat the whole previous chord
+            double prevStart = -1;
+            for (auto& n : patterns[(size_t) s].notes) if (n.start < total && n.start < idx) prevStart = n.start;
+            if (prevStart < 0) for (auto& n : patterns[(size_t) s].notes) if (n.start < total) prevStart = n.start;
+            for (auto& n : patterns[(size_t) s].notes)
+                if (n.start == prevStart) { SeqNote x = n; x.start = idx; soundNote (x, clockAt, len, vel); }
         }
+        else soundNote (f, clockAt, len, vel);
     }
 }
 
@@ -529,6 +640,16 @@ void Engine::advance (int segStart, int segLen, double bpm, std::vector<MidiEven
         if (! r && running[(size_t) s]) playStep[(size_t) s].store (-1);
         running[(size_t) s] = r;
 
+        // muting (or another section's solo) silences the section straight away
+        bool a = audible (settings, s);
+        if (! a && wasAudible[(size_t) s])
+        {
+            for (auto& v : voices)
+                if (v.alive && v.source == s)
+                    emitOff (v, segStart, out);
+        }
+        wasAudible[(size_t) s] = a;
+
         // A new rate changes every step's time. Re-aim the next step at the current position,
         // otherwise a slower rate would wait (k * new step length) before playing again.
         const double sq = stepQuarters (s);
@@ -620,7 +741,7 @@ void Engine::process (const std::vector<MidiEvent>& in, int numSamples, const Ho
         {
             if (! settings.overdub) patterns[RecordSection].clear();
             recState = RecState::Armed;
-            recOnClock.fill (-1);
+            for (auto& a : recOnClock) a.fill (-1);
         }
         else if (recState == RecState::Recording) finishRecording (clock);
         else recState = RecState::Idle;
@@ -660,10 +781,12 @@ void Engine::process (const std::vector<MidiEvent>& in, int numSamples, const Ho
     }
     advance (cur, numSamples - cur, bpm, out);
 
+    // Keep the order events were made in at the same sample offset: a retrigger is
+    // "on A, off A, on B", and moving every note-off first would turn it into "off, on, on",
+    // which leaves the note hanging in most instruments.
     std::stable_sort (out.begin(), out.end(), [] (const MidiEvent& a, const MidiEvent& b)
     {
-        if (a.sampleOffset != b.sampleOffset) return a.sampleOffset < b.sampleOffset;
-        return ! a.isNoteOn() && b.isNoteOn();
+        return a.sampleOffset < b.sampleOffset;
     });
 
     // label context for the UI
@@ -680,6 +803,12 @@ void Engine::process (const std::vector<MidiEvent>& in, int numSamples, const Ho
     labelDegreeOffset.store (offs);
     labelChordDegree.store (currentChordDegree());
     recStateAtomic.store ((int) recState);
+
+    const double recLen = std::clamp (settings.section[RecordSection].bars, 1, kMaxBars) * settings.timeSig.quartersPerBar();
+    recordLenQ.store (recLen);
+    if (recState == RecState::Recording) recordPosQ.store (std::clamp (clock - recStart, 0.0, recLen));
+    else if (running[RecordSection]) recordPosQ.store (std::fmod (std::max (0.0, pos[RecordSection]), recLen));
+    else recordPosQ.store (-1.0);
 }
 
 std::vector<int> Engine::getLabelPool() const
@@ -691,27 +820,30 @@ std::vector<int> Engine::getLabelPool() const
 }
 
 // ---------------------------------------------------------------------------
-void Engine::recordNoteOn (int note, int vel, double c)
+void Engine::recordNoteOn (int note, int vel, double c, int source)
 {
     if (recState == RecState::Armed)
     {
         recState = RecState::Recording;
         recStart = c;
-        recOnClock.fill (-1);
+        for (auto& a : recOnClock) a.fill (-1);
     }
     if (recState != RecState::Recording) return;
     const double len = settings.section[RecordSection].bars * settings.timeSig.quartersPerBar();
     if (c - recStart >= len - 1e-9) { finishRecording (recStart + len); return; }
-    recOnClock[(size_t) note] = c;
-    recOnVel[(size_t) note] = vel;
+    const int slot = recSlot (source);
+    if (recOnClock[(size_t) slot][(size_t) note] >= 0) recordNoteOff (note, c, source);   // retriggered
+    recOnClock[(size_t) slot][(size_t) note] = c;
+    recOnVel[(size_t) slot][(size_t) note] = vel;
 }
 
-void Engine::recordNoteOff (int note, double c)
+void Engine::recordNoteOff (int note, double c, int source)
 {
     if (recState != RecState::Recording) return;
-    double on = recOnClock[(size_t) note];
+    const int slot = recSlot (source);
+    double on = recOnClock[(size_t) slot][(size_t) note];
     if (on < 0) return;
-    recOnClock[(size_t) note] = -1;
+    recOnClock[(size_t) slot][(size_t) note] = -1;
 
     auto& rs = settings.section[RecordSection];
     const double sq = rateToQuarters (rs.rate);
@@ -739,15 +871,17 @@ void Engine::recordNoteOff (int note, double c)
     n.start = start;
     n.length = std::max (0.05, std::min (end - start, total - start));
     n.row = pitch;
-    n.velocity = recOnVel[(size_t) note] / 127.0f;
+    n.velocity = recOnVel[(size_t) slot][(size_t) note] / 127.0f;
+    n.source = source;
     patterns[RecordSection].notes.push_back (n);
     patterns[RecordSection].sortByTime();
 }
 
 void Engine::finishRecording (double c)
 {
-    for (int i = 0; i < 128; ++i)
-        if (recOnClock[(size_t) i] >= 0) recordNoteOff (i, c);
+    for (int slot = 0; slot < kRecSlots; ++slot)
+        for (int i = 0; i < 128; ++i)
+            if (recOnClock[(size_t) slot][(size_t) i] >= 0) recordNoteOff (i, c, slot - 1);
     recState = RecState::Idle;
 }
 } // namespace cp

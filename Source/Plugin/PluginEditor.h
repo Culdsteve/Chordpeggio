@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "Theme.h"
 #include "SectionPanel.h"
+#include "MixerPanel.h"
 
 class ChordpeggioEditor : public juce::AudioProcessorEditor,
                           public juce::DragAndDropContainer,
@@ -15,6 +16,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool keyPressed (const juce::KeyPress&) override;
 
 private:
     void timerCallback() override;
@@ -28,6 +30,12 @@ private:
     void instrumentChosen();
     void openScanner();
     void openInstrumentEditor();
+    void openSectionSoundEditor (int section);
+    void closeSectionWindow (int section);
+    void doUndo (bool redo);
+    void showBottomTab (int tab);   // 0 = Record, 1 = Mixer
+    void exportSongMidi();
+    void exportStems();
     void closeInstrumentWindows();
     void toggleMaximize();
 
@@ -47,7 +55,15 @@ private:
     // instrument / file bar
     juce::ComboBox instrumentBox, synthPresetBox, templateBox, presetBox;
     juce::TextButton scanButton { "Scan VSTs" }, editInstrumentButton { "Edit Sound" }, saveTemplateButton { "Save Tpl" },
-                     savePresetButton { "Save" }, loadPresetButton { "Load" }, exportAudioButton { "Export MP3" };
+                     savePresetButton { "Save" }, loadPresetButton { "Load" }, exportAudioButton { "Export MP3" },
+                     exportSongButton { "Song MIDI" }, exportStemsButton { "Stems" };
+    juce::TextButton undoButton { "Undo" }, redoButton { "Redo" }, barsMinusButton { "-" }, barsPlusButton { "+" };
+    juce::Label barsLabel;
+    juce::TextButton recordTab { "RECORD" }, mixerTab { "MIXER" };
+    std::unique_ptr<MixerPanel> mixer;
+    int bottomTab = 0;
+    int undoTicks = 0;
+    std::array<std::unique_ptr<juce::DocumentWindow>, cp::NumSections> sectionWindows;
     juce::Label instrumentLabel, presetLabel;
 
     std::unique_ptr<SectionPanel> sections[cp::NumSections];

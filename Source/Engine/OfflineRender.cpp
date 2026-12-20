@@ -108,7 +108,8 @@ void renderAudio (const EngineSettings& settings, const std::array<Pattern, NumS
 
 void renderSections (std::array<HybridSynth, NumSections>& synths, const std::vector<MidiEvent>& events,
                      float* left, float* right, int n, std::vector<MidiEvent>& scratch,
-                     std::vector<float>& tmpL, std::vector<float>& tmpR, int passThroughSection)
+                     std::vector<float>& tmpL, std::vector<float>& tmpR, int passThroughSection,
+                     const MixerSettings* mixer, MixerMeters* meters)
 {
     if ((int) tmpL.size() < n) { tmpL.resize ((size_t) n); tmpR.resize ((size_t) n); }
     std::fill (left, left + n, 0.0f);
@@ -123,15 +124,28 @@ void renderSections (std::array<HybridSynth, NumSections>& synths, const std::ve
             if (! isNote || src == sec) scratch.push_back (e);
         }
         synths[(size_t) sec].render (scratch, tmpL.data(), tmpR.data(), n);
-        for (int i = 0; i < n; ++i) { left[i] += tmpL[(size_t) i]; right[i] += tmpR[(size_t) i]; }
+        float gl = 1, gr = 1;
+        if (mixer != nullptr) sectionGains (*mixer, sec, gl, gr);
+        float pk = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            float a = tmpL[(size_t) i] * gl, b = tmpR[(size_t) i] * gr;
+            left[i] += a; right[i] += b;
+            pk = std::max (pk, std::max (std::abs (a), std::abs (b)));
+        }
+        if (meters != nullptr)
+            meters->section[(size_t) sec].store (std::max (pk, meters->section[(size_t) sec].load() * 0.85f));
     }
 }
 
 void renderAudioMulti (const EngineSettings& settings, const std::array<Pattern, NumSections>& patterns,
                        const std::array<SynthParams, NumSections>& params, const std::vector<int>& held,
                        double quarters, double sr, double tailSeconds,
-                       std::vector<float>& left, std::vector<float>& right, bool recordOnly)
+                       std::vector<float>& left, std::vector<float>& right, bool recordOnly,
+                       const MixerSettings* mixer)
 {
+    MasterBus master;
+    master.prepare (sr);
     auto synths = std::make_unique<std::array<HybridSynth, NumSections>>();
     for (int i = 0; i < NumSections; ++i)
     {
@@ -143,7 +157,8 @@ void renderAudioMulti (const EngineSettings& settings, const std::array<Pattern,
     std::vector<MidiEvent> scratch;
     runEngine (settings, patterns, held, quarters, sr, tailSeconds, recordOnly, [&] (long long, int n, const std::vector<MidiEvent>& out)
     {
-        renderSections (*synths, out, l.data(), r.data(), n, scratch, tl, tr);
+        renderSections (*synths, out, l.data(), r.data(), n, scratch, tl, tr, ArpSection, mixer);
+        if (mixer != nullptr) master.process (*mixer, l.data(), r.data(), n);
         left.insert (left.end(), l.begin(), l.begin() + n);
         right.insert (right.end(), r.begin(), r.begin() + n);
     });
@@ -197,6 +212,63 @@ std::vector<uint8_t> writeMidiFile (const std::vector<TimedNote>& notes, double 
     return f;
 }
 
+std::vector<uint8_t> writeMidiTracks (const std::vector<MidiTrack>& tracks, double bpm, TimeSig ts, const std::string& songName)
+{
+    const int ppq = 480;
+    auto meta = [] (std::vector<uint8_t>& trk, uint8_t type, const std::string& text)
+    {
+        putVar (trk, 0); trk.push_back (0xFF); trk.push_back (type);
+        putVar (trk, (uint32_t) text.size());
+        trk.insert (trk.end(), text.begin(), text.end());
+    };
+    std::vector<std::vector<uint8_t>> chunks;
+    {
+        // conductor track: tempo, time signature, song name
+        std::vector<uint8_t> trk;
+        meta (trk, 0x03, songName);
+        uint32_t uspq = (uint32_t) std::lround (60000000.0 / bpm);
+        putVar (trk, 0); trk.insert (trk.end(), { 0xFF, 0x51, 0x03, (uint8_t) (uspq >> 16), (uint8_t) (uspq >> 8), (uint8_t) uspq });
+        int denPow = 0; while ((1 << denPow) < ts.den) ++denPow;
+        putVar (trk, 0); trk.insert (trk.end(), { 0xFF, 0x58, 0x04, (uint8_t) ts.num, (uint8_t) denPow, 24, 8 });
+        putVar (trk, 0); trk.insert (trk.end(), { 0xFF, 0x2F, 0x00 });
+        chunks.push_back (trk);
+    }
+    for (auto& t : tracks)
+    {
+        struct Ev { long tick; int order; uint8_t a, b, c; };
+        std::vector<Ev> evs;
+        for (auto& n : t.notes)
+        {
+            uint8_t ch = (uint8_t) ((n.channel - 1) & 15);
+            long on = std::lround (n.startQ * ppq);
+            long off = std::max (on + 1, std::lround ((n.startQ + n.lengthQ) * ppq));
+            evs.push_back ({ on, 1, (uint8_t) (0x90 | ch), (uint8_t) n.note, (uint8_t) std::clamp (n.velocity, 1, 127) });
+            evs.push_back ({ off, 0, (uint8_t) (0x80 | ch), (uint8_t) n.note, 0 });
+        }
+        std::stable_sort (evs.begin(), evs.end(), [] (const Ev& x, const Ev& y) { return x.tick < y.tick || (x.tick == y.tick && x.order < y.order); });
+        std::vector<uint8_t> trk;
+        meta (trk, 0x03, t.name);          // track name (DAWs show it on the imported track)
+        meta (trk, 0x04, t.name);          // instrument name
+        long last = 0;
+        for (auto& e : evs)
+        {
+            putVar (trk, (uint32_t) (e.tick - last)); last = e.tick;
+            trk.push_back (e.a); trk.push_back (e.b); trk.push_back (e.c);
+        }
+        putVar (trk, 0); trk.insert (trk.end(), { 0xFF, 0x2F, 0x00 });
+        chunks.push_back (trk);
+    }
+    std::vector<uint8_t> f { 'M', 'T', 'h', 'd' };
+    put32 (f, 6); put16 (f, 1); put16 (f, (uint16_t) chunks.size()); put16 (f, ppq);
+    for (auto& c : chunks)
+    {
+        f.insert (f.end(), { 'M', 'T', 'r', 'k' });
+        put32 (f, (uint32_t) c.size());
+        f.insert (f.end(), c.begin(), c.end());
+    }
+    return f;
+}
+
 std::vector<uint8_t> writeWav (const std::vector<float>& l, const std::vector<float>& r, int sampleRate)
 {
     std::vector<uint8_t> w;
@@ -222,7 +294,7 @@ Pattern notesToRecordPattern (const std::vector<TimedNote>& notes, double sq)
     {
         SeqNote s;
         s.start = n.startQ / sq; s.length = std::max (0.05, n.lengthQ / sq);
-        s.row = n.note; s.velocity = n.velocity / 127.0f;
+        s.row = n.note; s.velocity = n.velocity / 127.0f; s.source = n.source;
         p.notes.push_back (s);
     }
     p.sortByTime();

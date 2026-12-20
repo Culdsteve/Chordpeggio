@@ -31,6 +31,33 @@ juce::AudioProcessorValueTreeState::ParameterLayout ChordpeggioProcessor::create
         else ps.push_back (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, NormalisableRange<float> (lo, hi, 0.1f), def,
                                AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return String (v, 1); })));
     };
+    auto dbAttr = AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return v <= -59.9f ? String ("-inf dB") : String (v, 1) + " dB"; })
+                                                 .withValueFromStringFunction ([] (const String& t) { return t.getFloatValue(); });
+    auto db = [&] (const String& id, const String& name, float lo, float hi, float def)
+    { ps.push_back (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, NormalisableRange<float> (lo, hi, 0.1f), def, dbAttr)); };
+    auto hz = [&] (const String& id, const String& name, float lo, float hi, float def, float offAt, bool offAbove = false)
+    {
+        NormalisableRange<float> r (lo, hi, 1.0f);
+        r.setSkewForCentre (std::sqrt (lo * hi));
+        ps.push_back (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, r, def,
+                          AudioParameterFloatAttributes().withStringFromValueFunction ([offAt, offAbove] (float v, int)
+                          {
+                              if (offAbove ? v >= offAt : v <= offAt) return String ("Off");
+                              return v >= 1000.0f ? String (v / 1000.0f, 1) + " kHz" : String (juce::roundToInt (v)) + " Hz";
+                          })));
+    };
+    auto ms = [&] (const String& id, const String& name, float lo, float hi, float def)
+    {
+        NormalisableRange<float> r (lo, hi, 0.1f);
+        r.setSkewForCentre (std::sqrt (lo * hi));
+        ps.push_back (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, r, def,
+                          AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return String (v, v < 10 ? 1 : 0) + " ms"; })));
+    };
+    auto panAttr = AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int)
+    {
+        int pc = juce::roundToInt (std::abs (v) * 100.0f);
+        return pc == 0 ? String ("C") : String (pc) + (v < 0 ? "L" : "R");
+    });
     auto signedInt = AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int) { return v > 0 ? "+" + String (v) : String (v); });
 
     StringArray keys; for (auto k : keyNames()) keys.add (k);
@@ -67,7 +94,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout ChordpeggioProcessor::create
         auto& ss = d.section[(size_t) s];
         String n = sectionName (s);
         boolean (PID::sec (s, "enabled"), n + (s == RecordSection ? " Playback" : " Enabled"), s != RecordSection);
-        integer (PID::sec (s, "bars"), n + " Bars", 1, 8, ss.bars);
+        integer (PID::sec (s, "bars"), n + " Bars", 1, kMaxBars, ss.bars);
         choice (PID::sec (s, "rate"), n + " Rate", toSA (rateNames()), (int) ss.rate);
         ps.push_back (std::make_unique<AudioParameterInt> (ParameterID { PID::sec (s, "octave"), 1 }, n + " Octave", -3, 3, 0, signedInt));
         flt (PID::sec (s, "velocity"), n + " Velocity", 0.0f, 1.5f, s == ChordSection ? 0.8f : 1.0f);
@@ -79,7 +106,33 @@ juce::AudioProcessorValueTreeState::ParameterLayout ChordpeggioProcessor::create
         ps.push_back (std::make_unique<AudioParameterInt> (ParameterID { PID::sec (s, "range"), 1 }, n + " Octave Range", -3, 3, 0, signedInt));
         ps.push_back (std::make_unique<AudioParameterInt> (ParameterID { PID::sec (s, "chan"), 1 }, n + " MIDI Channel", 0, 16, 0, chanAttr));
         integer (PID::sec (s, "seed"), n + " Random Seed", 1, 9999, 1);
+        boolean (PID::sec (s, "mute"), n + " Mute", false);
+        boolean (PID::sec (s, "solo"), n + " Solo", false);
+        static const float defVol[NumSections] = { -3.0f, -4.0f, 0.0f, -1.0f, -2.0f };   // arp, chord, rec, mel, bass
+        static const float defPan[NumSections] = { 0.15f, -0.1f, 0.0f, -0.15f, 0.0f };
+        db (PID::sec (s, "vol"), n + " Volume", -60.0f, 6.0f, defVol[s]);
+        ps.push_back (std::make_unique<AudioParameterFloat> (ParameterID { PID::sec (s, "pan"), 1 }, n + " Pan",
+                          NormalisableRange<float> (-1.0f, 1.0f, 0.01f), defPan[s], panAttr));
     }
+
+    // master bus
+    boolean ("mOn", "Master FX", true);
+    hz ("mRumble", "Rumble Filter", 20.0f, 200.0f, 35.0f, 20.5f);
+    db ("mLow", "Low Shelf", -12.0f, 12.0f, 0.0f);
+    db ("mMud", "Mud Cut", -12.0f, 6.0f, -2.0f);
+    db ("mPres", "Presence", -12.0f, 12.0f, 0.0f);
+    db ("mAir", "Air", -12.0f, 12.0f, 0.0f);
+    hz ("mHiss", "Hiss Filter", 2000.0f, 20000.0f, 16000.0f, 19500.0f, true);
+    db ("mThresh", "Comp Threshold", -48.0f, 0.0f, -18.0f);
+    ps.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "mRatio", 1 }, "Comp Ratio", NormalisableRange<float> (1.0f, 20.0f, 0.1f, 0.4f), 2.5f,
+                      AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return String (v, 1) + ":1"; })));
+    ms ("mAttack", "Comp Attack", 0.1f, 100.0f, 15.0f);
+    ms ("mRelease", "Comp Release", 10.0f, 1000.0f, 180.0f);
+    db ("mMakeup", "Comp Makeup", 0.0f, 18.0f, 2.0f);
+    boolean ("mLimit", "Limiter", true);
+    db ("mCeil", "Limiter Ceiling", -12.0f, 0.0f, -1.0f);
+    db ("mOut", "Master Volume", -24.0f, 12.0f, 0.0f);
+    flt ("mWidth", "Stereo Width", 0.0f, 2.0f, 1.0f);
     return { ps.begin(), ps.end() };
 }
 
@@ -105,6 +158,7 @@ ChordpeggioProcessor::ChordpeggioProcessor()
         engine.patterns[BassSection] = makeLinePattern (*b, s.timeSig, 4, kBassRowOffset, kBassRows);
     }
     synths = std::make_unique<std::array<HybridSynth, NumSections>>();
+    for (auto& si : sectionInstruments) si = std::make_unique<InstrumentSlot> (instrument.formatManager);
     const char* defaults[NumSections] = { "Concert Harp", "String Ensemble", "Concert Harp", "Elven Flute", "Cello & Bass Section" };
     for (int i = 0; i < NumSections; ++i)
     {
@@ -166,9 +220,52 @@ EngineSettings ChordpeggioProcessor::buildSettings() const
         ss.range = (int) p (PID::sec (i, "range"));
         ss.channel = (int) p (PID::sec (i, "chan"));
         ss.seed = (int) p (PID::sec (i, "seed"));
+        ss.mute = p (PID::sec (i, "mute")) > 0.5f;
+        ss.solo = p (PID::sec (i, "solo")) > 0.5f;
     }
     s.recordPlayback = s.section[RecordSection].enabled;
     return s;
+}
+
+MixerSettings ChordpeggioProcessor::buildMixer() const
+{
+    MixerSettings m;
+    for (int i = 0; i < NumSections; ++i)
+    {
+        m.volumeDb[(size_t) i] = p (PID::sec (i, "vol"));
+        m.pan[(size_t) i] = p (PID::sec (i, "pan"));
+    }
+    m.masterOn = p ("mOn") > 0.5f;
+    m.rumbleHz = p ("mRumble");
+    m.lowDb = p ("mLow");
+    m.mudDb = p ("mMud");
+    m.presenceDb = p ("mPres");
+    m.airDb = p ("mAir");
+    m.hissHz = p ("mHiss");
+    m.compThreshDb = p ("mThresh");
+    m.compRatio = p ("mRatio");
+    m.compAttackMs = p ("mAttack");
+    m.compReleaseMs = p ("mRelease");
+    m.compMakeupDb = p ("mMakeup");
+    m.limiterOn = p ("mLimit") > 0.5f;
+    m.limiterCeilingDb = p ("mCeil");
+    m.outputDb = p ("mOut");
+    m.width = p ("mWidth");
+    return m;
+}
+
+bool ChordpeggioProcessor::sectionUsesVst (int section) const
+{
+    return sectionInstruments[(size_t) juce::jlimit (0, NumSections - 1, section)]->isLoaded() || instrument.isLoaded();
+}
+
+juce::String ChordpeggioProcessor::sectionSoundLabel (int section) const
+{
+    section = juce::jlimit (0, NumSections - 1, section);
+    auto& own = *sectionInstruments[(size_t) section];
+    if (own.isLoaded()) return "VST: " + own.getName();
+    if (instrument.isLoaded()) return "Shared VST: " + instrument.getName();
+    return sectionSynthNames[(size_t) section];
 }
 
 // ---------------------------------------------------------------------------
@@ -185,13 +282,22 @@ void ChordpeggioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
     synthTmpR.assign ((size_t) juce::jmax (samplesPerBlock, 4096), 0.0f);
     monoTmp.assign ((size_t) juce::jmax (samplesPerBlock, 4096), 0.0f);
     instrument.prepare (sampleRate, samplesPerBlock);
+    for (auto& si : sectionInstruments) si->prepare (sampleRate, samplesPerBlock);
+    master.prepare (sampleRate);
+    vstBuf.setSize (2, juce::jmax (samplesPerBlock, 512));
+    mixBuf.setSize (2, juce::jmax (samplesPerBlock, 512));
+    vstMidi.ensureSize (4096);
     inEvents.reserve (1024);
     outEvents.reserve (2048);
     instrumentMidi.ensureSize (4096);
     keyboardState.reset();
 }
 
-void ChordpeggioProcessor::releaseResources() { instrument.releaseResources(); }
+void ChordpeggioProcessor::releaseResources()
+{
+    instrument.releaseResources();
+    for (auto& si : sectionInstruments) si->releaseResources();
+}
 
 bool ChordpeggioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
@@ -246,12 +352,14 @@ void ChordpeggioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         midi.addEvent (bytes, len, e.sampleOffset);
     }
 
-    if (p ("sound") < 0.5f) return; // MIDI-out only
-
-    instrumentMidi.clear();
-    instrumentMidi.addEvents (midi, 0, n, 0);
-    if (instrument.isLoaded() && instrument.process (buffer, instrumentMidi))
+    if (p ("sound") < 0.5f)
+    {
+        // MIDI-out only. Let go of anything the built-in sounds were holding.
+        for (int i = 0; i < NumSections; ++i)
+            if (lastRoute[(size_t) i] == Route::Internal) (*synths)[(size_t) i].allNotesOff();
+        lastRoute.fill (Route::Shared);   // forces a clean start when sound comes back
         return;
+    }
 
     {
         const juce::SpinLock::ScopedTryLockType sl (synthLock);
@@ -261,14 +369,115 @@ void ChordpeggioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             synthDirty = false;
         }
     }
-    auto* l = buffer.getWritePointer (0);
-    auto* r = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : nullptr;
-    if (r == nullptr)
+
+    const auto mix = buildMixer();
+    if (vstBuf.getNumSamples() < n) vstBuf.setSize (2, n, false, false, true);
+    if (mixBuf.getNumSamples() < n) mixBuf.setSize (2, n, false, false, true);
+    if ((int) synthTmpL.size() < n) { synthTmpL.resize ((size_t) n); synthTmpR.resize ((size_t) n); }
+    mixBuf.clear (0, n);
+    auto* ml = mixBuf.getWritePointer (0);
+    auto* mr = mixBuf.getWritePointer (1);
+
+    // which instrument plays each section: its own VST, else the shared VST, else the built-in sound
+    std::array<Route, NumSections> route {};
+    bool routeChanged = false, anyShared = false;
+    for (int i = 0; i < NumSections; ++i)
     {
-        if ((int) monoTmp.size() < n) monoTmp.resize ((size_t) n);
-        r = monoTmp.data();
+        route[(size_t) i] = sectionInstruments[(size_t) i]->isLoaded() ? Route::Own
+                          : instrument.isLoaded() ? Route::Shared : Route::Internal;
+        if (route[(size_t) i] != lastRoute[(size_t) i])
+        {
+            routeChanged = true;
+            if (lastRoute[(size_t) i] == Route::Internal) (*synths)[(size_t) i].allNotesOff();
+        }
+        anyShared = anyShared || route[(size_t) i] == Route::Shared;
     }
-    renderSections (*synths, outEvents, l, r, n, synthScratch, synthTmpL, synthTmpR, ArpSection);
+    auto sourceOf = [] (const MidiEvent& e) { return e.source >= 0 ? (int) e.source : (int) ArpSection; };
+    auto addToMidi = [] (juce::MidiBuffer& mb, const MidiEvent& e, int velocity)
+    {
+        uint8_t bytes[3] = { e.status, e.data1, (uint8_t) velocity };
+        int len = ((e.status & 0xF0) == 0xC0 || (e.status & 0xF0) == 0xD0) ? 2 : 3;
+        mb.addEvent (bytes, len, e.sampleOffset);
+    };
+    auto addAllNotesOff = [] (juce::MidiBuffer& mb)
+    {
+        for (int ch = 1; ch <= 16; ++ch) { mb.addEvent (juce::MidiMessage::allNotesOff (ch), 0); mb.addEvent (juce::MidiMessage::allSoundOff (ch), 0); }
+    };
+    auto accumulate = [&] (const float* a, const float* b, int section, float gl, float gr)
+    {
+        float pk = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            float x = a[i] * gl, y = b[i] * gr;
+            ml[i] += x; mr[i] += y;
+            pk = juce::jmax (pk, std::abs (x), std::abs (y));
+        }
+        auto& m = meters.section[(size_t) section];
+        m.store (juce::jmax (pk, m.load() * 0.85f));
+    };
+
+    for (int sec = 0; sec < NumSections; ++sec)
+    {
+        float gl, gr;
+        sectionGains (mix, sec, gl, gr);
+        if (route[(size_t) sec] == Route::Internal)
+        {
+            synthScratch.clear();
+            for (auto& e : outEvents)
+                if (! (e.isNoteOn() || e.isNoteOff()) || sourceOf (e) == sec) synthScratch.push_back (e);
+            (*synths)[(size_t) sec].render (synthScratch, synthTmpL.data(), synthTmpR.data(), n);
+            accumulate (synthTmpL.data(), synthTmpR.data(), sec, gl, gr);
+        }
+        else if (route[(size_t) sec] == Route::Own)
+        {
+            vstMidi.clear();
+            if (lastRoute[(size_t) sec] != Route::Own) addAllNotesOff (vstMidi);
+            for (auto& e : outEvents)
+                if (! (e.isNoteOn() || e.isNoteOff()) || sourceOf (e) == sec) addToMidi (vstMidi, e, e.data2);
+            juce::AudioBuffer<float> view (vstBuf.getArrayOfWritePointers(), 2, n);
+            view.clear();
+            if (sectionInstruments[(size_t) sec]->process (view, vstMidi))
+                accumulate (view.getReadPointer (0), view.getReadPointer (1), sec, gl, gr);
+        }
+    }
+
+    if (anyShared)
+    {
+        // one shared instrument can't be split back into sections: a section's volume scales its
+        // note velocities instead
+        vstMidi.clear();
+        if (routeChanged) addAllNotesOff (vstMidi);
+        for (auto& e : outEvents)
+        {
+            const bool note = e.isNoteOn() || e.isNoteOff();
+            const int sec = sourceOf (e);
+            if (note && route[(size_t) sec] != Route::Shared) continue;
+            int vel = e.data2;
+            if (e.isNoteOn())
+            {
+                float g = dbToGain (mix.volumeDb[(size_t) sec]);
+                if (g <= 0.0f) continue;
+                vel = juce::jlimit (1, 127, juce::roundToInt (vel * juce::jmin (g, 1.6f)));
+            }
+            addToMidi (vstMidi, e, vel);
+        }
+        juce::AudioBuffer<float> view (vstBuf.getArrayOfWritePointers(), 2, n);
+        view.clear();
+        if (instrument.process (view, vstMidi))
+        {
+            float pk = view.getMagnitude (0, n);
+            for (int i = 0; i < n; ++i) { ml[i] += view.getSample (0, i); mr[i] += view.getSample (1, i); }
+            for (int sec = 0; sec < NumSections; ++sec)
+                if (route[(size_t) sec] == Route::Shared)
+                    meters.section[(size_t) sec].store (juce::jmax (pk, meters.section[(size_t) sec].load() * 0.85f));
+        }
+    }
+    lastRoute = route;
+
+    master.process (mix, ml, mr, n, &meters);
+    buffer.copyFrom (0, 0, mixBuf, 0, 0, n);
+    if (buffer.getNumChannels() > 1) buffer.copyFrom (1, 0, mixBuf, 1, 0, n);
+    else buffer.addFrom (0, 0, mixBuf, 1, 0, n), buffer.applyGain (0, 0, n, 0.5f);
 }
 
 // ---------------------------------------------------------------------------
@@ -357,7 +566,18 @@ std::unique_ptr<juce::XmlElement> ChordpeggioProcessor::createStateXml (bool inc
         pe->setAttribute ("index", s);
         pe->setAttribute ("data", juce::String (getPattern (s).toString()));
     }
-    if (includeInstrument) xml->addChildElement (instrument.toXml().release());
+    if (includeInstrument)
+    {
+        xml->addChildElement (instrument.toXml().release());
+        for (int i = 0; i < NumSections; ++i)
+            if (sectionInstruments[(size_t) i]->isLoaded())
+            {
+                auto si = sectionInstruments[(size_t) i]->toXml();
+                si->setTagName ("SectionInstrument");
+                si->setAttribute ("index", i);
+                xml->addChildElement (si.release());
+            }
+    }
     return xml;
 }
 
@@ -386,7 +606,22 @@ void ChordpeggioProcessor::restoreStateXml (const juce::XmlElement& xml)
     if (auto* inst = xml.getChildByName ("Instrument"))
     {
         auto copy = std::make_shared<juce::XmlElement> (*inst);
-        auto apply = [this, copy] { instrument.fromXml (*copy); stateChanged = true; };
+        std::array<std::shared_ptr<juce::XmlElement>, NumSections> own;
+        for (auto* si : xml.getChildWithTagNameIterator ("SectionInstrument"))
+        {
+            int i = si->getIntAttribute ("index", -1);
+            if (i >= 0 && i < NumSections) own[(size_t) i] = std::make_shared<juce::XmlElement> (*si);
+        }
+        auto apply = [this, copy, own]
+        {
+            instrument.fromXml (*copy);
+            for (int i = 0; i < NumSections; ++i)
+            {
+                if (own[(size_t) i] != nullptr) sectionInstruments[(size_t) i]->fromXml (*own[(size_t) i]);
+                else sectionInstruments[(size_t) i]->unload();
+            }
+            stateChanged = true;
+        };
         if (juce::MessageManager::getInstance()->isThisTheMessageThread()) apply();
         else juce::MessageManager::callAsync (apply);
     }
@@ -500,7 +735,9 @@ std::vector<TimedNote> ChordpeggioProcessor::renderSectionNotes (int section)
             TimedNote t { n.start * sq, n.length * sq * s.section[RecordSection].gate,
                           juce::jlimit (0, 127, n.row + 12 * s.section[RecordSection].octave),
                           juce::jlimit (1, 127, (int) std::lround (n.velocity * s.section[RecordSection].velocity * 127.0f)) };
-            t.source = RecordSection;
+            t.source = n.source >= 0 ? n.source : RecordSection;   // recorded notes keep their section
+            if (t.source != RecordSection) { auto c = s.section[(size_t) t.source].channel; t.channel = c >= 1 ? c : s.outChannel; }
+            else { auto c = s.section[RecordSection].channel; t.channel = c >= 1 ? c : s.outChannel; }
             notes.push_back (t);
         }
         return notes;
@@ -515,7 +752,6 @@ std::vector<TimedNote> ChordpeggioProcessor::renderSectionNotes (int section)
     s.section[(size_t) section].enabled = true;
     s.section[RecordSection].enabled = false;
     s.recordPlayback = false;
-    for (auto& ss : s.section) ss.density = juce::jmax (1.0f, ss.density);   // no random drop-outs in exports
     s.bpm = getCurrentBpm();
     auto all = renderNotes (s, pats, Engine::defaultTriad (s), bars * qpb);
     std::vector<TimedNote> notes;
@@ -561,7 +797,7 @@ bool ChordpeggioProcessor::importMidi (int section, const juce::File& file, juce
     const double qpb = s.timeSig.quartersPerBar();
     double endQ = 0;
     for (auto& n : notes) endQ = std::max (endQ, n.startQ + n.lengthQ);
-    const int bars = juce::jlimit (1, 8, (int) std::ceil (endQ / qpb - 1e-6));
+    const int bars = juce::jlimit (1, kMaxBars, (int) std::ceil (endQ / qpb - 1e-6));
     const double sq = rateToQuarters (s.section[(size_t) section].rate);
     const double total = bars * stepsPerBar (s.timeSig, s.section[(size_t) section].rate);
 
@@ -646,57 +882,138 @@ bool ChordpeggioProcessor::importMidi (int section, const juce::File& file, juce
 }
 
 // ---------------------------------------------------------------------------
-juce::File ChordpeggioProcessor::exportAudio (const juce::File& target, juce::String& error)
+static bool recordHasSong (const EngineSettings& s, const Pattern& rec)
+{
+    return ! rec.empty() && s.section[RecordSection].enabled;
+}
+
+double ChordpeggioProcessor::songQuarters() const
 {
     auto s = buildSettings();
     const double qpb = s.timeSig.quartersPerBar();
-    std::vector<TimedNote> notes;
-    double quarters;
-    if (! getPattern (RecordSection).empty())
+    if (recordHasSong (s, const_cast<ChordpeggioProcessor*> (this)->getPattern (RecordSection)))
+        return s.section[RecordSection].bars * qpb;
+    int bars = 1;
+    for (int i : { (int) ArpSection, (int) ChordSection, (int) MelodySection, (int) BassSection })
+        if (s.section[(size_t) i].enabled) bars = std::max (bars, s.section[(size_t) i].bars);
+    return bars * qpb;
+}
+
+std::array<std::vector<TimedNote>, NumSections> ChordpeggioProcessor::renderAllSections()
+{
+    std::array<std::vector<TimedNote>, NumSections> res;
+    auto s = buildSettings();
+    s.bpm = getCurrentBpm();
+    std::array<Pattern, NumSections> pats;
+    for (int i = 0; i < NumSections; ++i) pats[(size_t) i] = getPattern (i);
+    const double quarters = songQuarters();
+
+    if (recordHasSong (s, pats[RecordSection]))
     {
-        notes = renderSectionNotes (RecordSection);
-        quarters = s.section[RecordSection].bars * qpb;
+        // the recording is the song: each recorded note goes back to the section that played it
+        for (auto& n : renderSectionNotes (RecordSection))
+            res[(size_t) juce::jlimit (0, NumSections - 1, n.source)].push_back (n);
+        return res;
     }
-    else
+    s.section[RecordSection].enabled = false;
+    s.recordPlayback = false;
+    for (auto& n : renderNotes (s, pats, Engine::defaultTriad (s), quarters))
+        if (n.source >= 0 && n.source < NumSections) res[(size_t) n.source].push_back (n);
+    return res;
+}
+
+juce::File ChordpeggioProcessor::writeSongMidi (const juce::File& target)
+{
+    auto all = renderAllSections();
+    auto s = buildSettings();
+    std::vector<MidiTrack> tracks;
+    for (int sec : { (int) MelodySection, (int) ArpSection, (int) ChordSection, (int) BassSection, (int) RecordSection })
     {
-        int bars = 0;
-        for (int i : { (int) ArpSection, (int) ChordSection, (int) MelodySection, (int) BassSection })
-            if (s.section[(size_t) i].enabled) bars = std::max (bars, s.section[(size_t) i].bars);
-        bars = std::max (bars, 4);
-        quarters = bars * qpb;
-        std::array<Pattern, NumSections> pats;
-        for (int i = 0; i < NumSections; ++i) pats[(size_t) i] = getPattern (i);
-        s.recordPlayback = false;
-        s.bpm = getCurrentBpm();
-        notes = renderNotes (s, pats, Engine::defaultTriad (s), quarters);
+        if (all[(size_t) sec].empty()) continue;
+        juce::String name = sectionName (sec);
+        if (sectionUsesVst (sec)) name << " (" << sectionSoundLabel (sec).fromFirstOccurrenceOf (": ", false, false) << ")";
+        else name << " (" << sectionSynthNames[(size_t) sec] << ")";
+        tracks.push_back ({ name.toStdString(), all[(size_t) sec] });
     }
-    if (notes.empty()) { error = "Nothing to export: record something or enable the Arp/Chord sections."; return {}; }
+    if (tracks.empty()) return {};
+    auto bytes = writeMidiTracks (tracks, getCurrentBpm(), s.timeSig, suggestedFileName().toStdString());
+    target.deleteFile();
+    if (target.replaceWithData (bytes.data(), bytes.size())) return target;
+    return {};
+}
+
+int ChordpeggioProcessor::exportStems (const juce::File& folder, bool withAudio, juce::String& error)
+{
+    folder.createDirectory();
+    auto all = renderAllSections();
+    auto s = buildSettings();
+    const auto base = suggestedFileName();
+    int written = 0;
+    for (int sec = 0; sec < NumSections; ++sec)
+    {
+        if (all[(size_t) sec].empty()) continue;
+        auto bytes = writeMidiFile (all[(size_t) sec], getCurrentBpm(), s.timeSig, 1, true);
+        auto mid = folder.getChildFile (base + " - " + sectionName (sec) + ".mid");
+        mid.deleteFile();
+        if (mid.replaceWithData (bytes.data(), bytes.size())) ++written;
+        if (withAudio)
+        {
+            juce::String err;
+            if (exportAudio (folder.getChildFile (base + " - " + sectionName (sec) + ".wav"), err, sec).existsAsFile()) ++written;
+            else if (error.isEmpty()) error = err;
+        }
+    }
+    if (written == 0 && error.isEmpty()) error = "Nothing to export: no section plays any notes.";
+    return written;
+}
+
+juce::File ChordpeggioProcessor::exportAudio (const juce::File& target, juce::String& error, int onlySection)
+{
+    auto all = renderAllSections();
+    const double quarters = songQuarters();
+    bool any = false;
+    for (int i = 0; i < NumSections; ++i)
+        if ((onlySection < 0 || onlySection == i) && ! all[(size_t) i].empty()) any = true;
+    if (! any) { error = "Nothing to export: record something or enable a section."; return {}; }
 
     const double sr = 44100.0, bpm = getCurrentBpm();
     const double samplesPerQ = sr * 60.0 / bpm;
     const int total = (int) (quarters * samplesPerQ + sr * 2.5);
     const int block = 512;
+    auto mix = buildMixer();
+    if (onlySection >= 0) { mix.volumeDb[(size_t) onlySection] = juce::jmax (mix.volumeDb[(size_t) onlySection], -40.0f); }
 
     struct Ev { int pos; MidiEvent e; };
-    std::vector<Ev> evs;
-    for (auto& n : notes)
+    std::array<std::vector<Ev>, NumSections> evs;
+    for (int sec = 0; sec < NumSections; ++sec)
     {
-        int on = (int) (n.startQ * samplesPerQ);
-        int off = (int) ((n.startQ + n.lengthQ) * samplesPerQ);
-        auto eOn = MidiEvent::noteOn (n.channel, n.note, n.velocity, 0);
-        auto eOff = MidiEvent::noteOff (n.channel, n.note, 0);
-        eOn.source = eOff.source = (int8_t) n.source;
-        evs.push_back ({ on, eOn });
-        evs.push_back ({ std::max (on + 1, off), eOff });
+        if (onlySection >= 0 && sec != onlySection) continue;
+        for (auto& nt : all[(size_t) sec])
+        {
+            int on = (int) (nt.startQ * samplesPerQ);
+            int off = (int) ((nt.startQ + nt.lengthQ) * samplesPerQ);
+            auto eOn = MidiEvent::noteOn (nt.channel, nt.note, nt.velocity, 0);
+            auto eOff = MidiEvent::noteOff (nt.channel, nt.note, 0);
+            eOn.source = eOff.source = (int8_t) sec;
+            evs[(size_t) sec].push_back ({ on, eOn });
+            evs[(size_t) sec].push_back ({ std::max (on + 1, off), eOff });
+        }
+        std::stable_sort (evs[(size_t) sec].begin(), evs[(size_t) sec].end(), [] (const Ev& a, const Ev& b)
+        { return a.pos < b.pos || (a.pos == b.pos && ! a.e.isNoteOn() && b.e.isNoteOn()); });
     }
-    std::stable_sort (evs.begin(), evs.end(), [] (const Ev& a, const Ev& b)
-    { return a.pos < b.pos || (a.pos == b.pos && ! a.e.isNoteOn() && b.e.isNoteOn()); });
 
-    juce::AudioBuffer<float> out (2, total);
-    out.clear();
+    // the same instruments as live: a section's own VST, else the shared VST, else its built-in sound
     juce::String err;
-    std::unique_ptr<juce::AudioPluginInstance> vst;
-    if (instrument.isLoaded()) vst = instrument.createOfflineCopy (sr, block, err);
+    std::unique_ptr<juce::AudioPluginInstance> shared;
+    std::array<std::unique_ptr<juce::AudioPluginInstance>, NumSections> own;
+    bool needShared = false;
+    for (int i = 0; i < NumSections; ++i)
+    {
+        if (onlySection >= 0 && i != onlySection) continue;
+        if (sectionInstruments[(size_t) i]->isLoaded()) own[(size_t) i] = sectionInstruments[(size_t) i]->createOfflineCopy (sr, block, err);
+        else if (instrument.isLoaded()) needShared = true;
+    }
+    if (needShared) shared = instrument.createOfflineCopy (sr, block, err);
 
     auto offline = std::make_unique<std::array<HybridSynth, NumSections>>();
     for (int i = 0; i < NumSections; ++i)
@@ -704,43 +1021,197 @@ juce::File ChordpeggioProcessor::exportAudio (const juce::File& target, juce::St
         (*offline)[(size_t) i].prepare (sr, block);
         (*offline)[(size_t) i].params = getSynthParams (i);
     }
-    std::vector<MidiEvent> scratch;
-    std::vector<float> tl, tr;
-    juce::AudioBuffer<float> blockBuf (vst != nullptr ? juce::jmax (2, vst->getTotalNumOutputChannels(), vst->getTotalNumInputChannels()) : 2, block);
-    size_t ei = 0;
+    MasterBus bus;
+    bus.prepare (sr);
+
+    juce::AudioBuffer<float> out (2, total), tmp (16, block);
+    out.clear();
+    std::array<size_t, NumSections> ei {};
     std::vector<MidiEvent> blockEvents;
-    juce::MidiBuffer mb;
+    std::vector<float> tl ((size_t) block), tr ((size_t) block);
+    juce::MidiBuffer mb, sharedMb;
+    auto toMidi = [] (juce::MidiBuffer& m, const MidiEvent& e, int vel)
+    {
+        uint8_t bytes[3] = { e.status, e.data1, (uint8_t) vel };
+        m.addEvent (bytes, 3, e.sampleOffset);
+    };
     for (int pos = 0; pos < total; pos += block)
     {
-        int n = std::min (block, total - pos);
-        blockEvents.clear(); mb.clear();
-        while (ei < evs.size() && evs[ei].pos < pos + n)
+        const int n = std::min (block, total - pos);
+        float* L = out.getWritePointer (0, pos);
+        float* R = out.getWritePointer (1, pos);
+        sharedMb.clear();
+        for (int sec = 0; sec < NumSections; ++sec)
         {
-            auto e = evs[ei].e; e.sampleOffset = std::max (0, evs[ei].pos - pos);
-            blockEvents.push_back (e);
-            uint8_t bytes[3] = { e.status, e.data1, e.data2 };
-            mb.addEvent (bytes, 3, e.sampleOffset);
-            ++ei;
+            if (onlySection >= 0 && sec != onlySection) continue;
+            blockEvents.clear();
+            auto& list = evs[(size_t) sec];
+            while (ei[(size_t) sec] < list.size() && list[ei[(size_t) sec]].pos < pos + n)
+            {
+                auto e = list[ei[(size_t) sec]].e;
+                e.sampleOffset = std::max (0, list[ei[(size_t) sec]].pos - pos);
+                blockEvents.push_back (e);
+                ++ei[(size_t) sec];
+            }
+            float gl, gr;
+            sectionGains (mix, sec, gl, gr);
+            if (own[(size_t) sec] != nullptr)
+            {
+                mb.clear();
+                for (auto& e : blockEvents) toMidi (mb, e, e.data2);
+                auto& vst = *own[(size_t) sec];
+                juce::AudioBuffer<float> view (tmp.getArrayOfWritePointers(), juce::jlimit (2, 16, juce::jmax (vst.getTotalNumOutputChannels(), vst.getTotalNumInputChannels())), n);
+                view.clear();
+                vst.processBlock (view, mb);
+                for (int i = 0; i < n; ++i) { L[i] += view.getSample (0, i) * gl; R[i] += view.getSample (1, i) * gr; }
+            }
+            else if (shared != nullptr)
+            {
+                float g = dbToGain (mix.volumeDb[(size_t) sec]);
+                for (auto& e : blockEvents)
+                {
+                    if (e.isNoteOn() && g <= 0) continue;
+                    toMidi (sharedMb, e, e.isNoteOn() ? juce::jlimit (1, 127, juce::roundToInt (e.data2 * juce::jmin (g, 1.6f))) : e.data2);
+                }
+            }
+            else
+            {
+                (*offline)[(size_t) sec].render (blockEvents, tl.data(), tr.data(), n);
+                for (int i = 0; i < n; ++i) { L[i] += tl[(size_t) i] * gl; R[i] += tr[(size_t) i] * gr; }
+            }
         }
-        if (vst != nullptr)
+        if (shared != nullptr)
         {
-            juce::AudioBuffer<float> view (blockBuf.getArrayOfWritePointers(), blockBuf.getNumChannels(), n);
+            juce::AudioBuffer<float> view (tmp.getArrayOfWritePointers(), juce::jlimit (2, 16, juce::jmax (shared->getTotalNumOutputChannels(), shared->getTotalNumInputChannels())), n);
             view.clear();
-            vst->processBlock (view, mb);
-            for (int ch = 0; ch < 2; ++ch) out.copyFrom (ch, pos, view, juce::jmin (ch, view.getNumChannels() - 1), 0, n);
+            shared->processBlock (view, sharedMb);
+            for (int i = 0; i < n; ++i) { L[i] += view.getSample (0, i); R[i] += view.getSample (1, i); }
         }
-        else
-        {
-            renderSections (*offline, blockEvents, out.getWritePointer (0, pos), out.getWritePointer (1, pos), n, scratch, tl, tr, ArpSection);
-        }
+        bus.process (mix, L, R, n);
     }
-    if (vst != nullptr) vst->releaseResources();
+    if (shared != nullptr) shared->releaseResources();
+    for (auto& o : own) if (o != nullptr) o->releaseResources();
 
-    auto mag = out.getMagnitude (0, total);
-    if (mag > 0.98f) out.applyGain (0.98f / mag);
+    auto mag = out.getMagnitude (0, total);   // master FX off: never write a clipped file
+    if (mag > 0.99f) out.applyGain (0.99f / mag);
     auto written = AudioExport::write (target, out, sr, error);
     if (error.isEmpty() && err.isNotEmpty()) error = err;
     return written;
+}
+
+// ---------------------------------------------------------------------------
+void ChordpeggioProcessor::changeAllBars (int delta)
+{
+    auto s = buildSettings();
+    for (int sec = 0; sec < NumSections; ++sec)
+    {
+        const int b = juce::jlimit (1, kMaxBars, s.section[(size_t) sec].bars);
+        const int nb = juce::jlimit (1, kMaxBars, b + delta);
+        if (nb == b) continue;
+        const int perBar = stepsPerBar (s.timeSig, s.section[(size_t) sec].rate);
+        editPattern (sec, [&] (Pattern& pat)
+        {
+            if (nb > b)
+            {
+                // keep the music going: the new bars repeat the loop
+                std::vector<SeqNote> add;
+                for (int k = b; k < nb; ++k)
+                {
+                    const int src = k % b;
+                    for (auto& n : pat.notes)
+                        if (n.start >= src * perBar - 1e-9 && n.start < (src + 1) * perBar - 1e-9)
+                        {
+                            SeqNote c = n;
+                            c.start += (k - src) * perBar;
+                            add.push_back (c);
+                        }
+                }
+                pat.notes.insert (pat.notes.end(), add.begin(), add.end());
+            }
+            else pat.trimTo ((double) nb * perBar);
+        });
+        if (auto* bp = apvts.getParameter (PID::sec (sec, "bars")))
+            bp->setValueNotifyingHost (bp->convertTo0to1 ((float) nb));
+    }
+}
+
+// ---------------------------------------------------------------------------
+juce::String ChordpeggioProcessor::undoStateString()
+{
+    juce::XmlElement x ("Undo");
+    auto* params = x.createNewChildElement ("Params");
+    for (auto* prm : getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm))
+        {
+            auto id = rp->getParameterID();
+            if (id == "play" || id == "latch" || id == "sound") continue;   // transport-ish: not undone
+            params->setAttribute (id, rp->getValue());
+        }
+    for (int i = 0; i < NumSections; ++i)
+    {
+        x.setAttribute ("p" + juce::String (i), juce::String (getPattern (i).toString()));
+        x.setAttribute ("s" + juce::String (i), juce::String (getSynthParams (i).toString()));
+        x.setAttribute ("n" + juce::String (i), sectionSynthNames[(size_t) i]);
+    }
+    x.setAttribute ("style", styleName);
+    return x.toString (juce::XmlElement::TextFormat().singleLine().withoutHeader());
+}
+
+void ChordpeggioProcessor::applyUndoState (const juce::String& state)
+{
+    auto x = juce::XmlDocument::parse (state);
+    if (x == nullptr) return;
+    applyingUndo = true;
+    if (auto* params = x->getChildByName ("Params"))
+        for (auto* prm : getParameters())
+            if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm))
+                if (params->hasAttribute (rp->getParameterID()))
+                {
+                    float v = (float) params->getDoubleAttribute (rp->getParameterID());
+                    if (std::abs (rp->getValue() - v) > 1e-6f) rp->setValueNotifyingHost (v);
+                }
+    for (int i = 0; i < NumSections; ++i)
+    {
+        setPattern (i, Pattern::fromString (x->getStringAttribute ("p" + juce::String (i)).toStdString()));
+        setSectionSynth (i, SynthParams::fromString (x->getStringAttribute ("s" + juce::String (i)).toStdString()),
+                         x->getStringAttribute ("n" + juce::String (i)));
+    }
+    styleName = x->getStringAttribute ("style", styleName);
+    applyingUndo = false;
+    stateChanged = true;
+}
+
+void ChordpeggioProcessor::pushUndoSnapshot()
+{
+    auto st = undoStateString();
+    if (undoIndex >= 0 && undoIndex < (int) undoHistory.size() && undoHistory[(size_t) undoIndex] == st) return;
+    undoHistory.resize ((size_t) (undoIndex + 1));
+    undoHistory.push_back (st);
+    if (undoHistory.size() > 100) undoHistory.erase (undoHistory.begin());
+    undoIndex = (int) undoHistory.size() - 1;
+}
+
+void ChordpeggioProcessor::captureUndoIfChanged()
+{
+    if (! applyingUndo) pushUndoSnapshot();
+}
+
+bool ChordpeggioProcessor::undo()
+{
+    if (! canUndo()) return false;
+    --undoIndex;
+    applyUndoState (undoHistory[(size_t) undoIndex]);
+    undoHistory[(size_t) undoIndex] = undoStateString();   // as it reads back, so it isn't seen as a new change
+    return true;
+}
+
+bool ChordpeggioProcessor::redo()
+{
+    if (! canRedo()) return false;
+    ++undoIndex;
+    applyUndoState (undoHistory[(size_t) undoIndex]);
+    undoHistory[(size_t) undoIndex] = undoStateString();
+    return true;
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new ChordpeggioProcessor(); }

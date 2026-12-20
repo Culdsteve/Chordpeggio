@@ -212,31 +212,74 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
         addAndMakeVisible (fitButton);
     }
 
-    // ---- this section's own sound (built-in synth)
+    // ---- this section's own sound: a built-in synth sound or its own VST
+    soundBox.setTextWhenNothingSelected ("Sound...");
+    soundBox.setTooltip ("What this section plays: a built-in sound, or a VST loaded just for this section "
+                         "(sections without their own VST use the shared Instrument VST, if one is loaded)");
+    soundBox.onChange = [this]
     {
-        int sid = 1;
-        juce::String cat;
-        for (auto& sp : synthPresets())
+        const int id = soundBox.getSelectedId();
+        if (id >= 5000 && id - 5000 < vstChoices.size())
         {
-            if (cat != sp.category) { cat = sp.category; soundBox.addSectionHeading (cat); }
-            soundBox.addItem (sp.name, sid++);
-        }
-        soundBox.setTextWhenNothingSelected ("Sound...");
-        soundBox.setTooltip ("The built-in synth sound this section plays (each section has its own)");
-        soundBox.onChange = [this]
-        {
-            int i = soundBox.getSelectedId() - 1;
-            if (i < 0 || i >= (int) synthPresets().size()) return;
-            const bool hadVst = proc.instrument.isLoaded();
-            if (hadVst) proc.instrument.unload();
-            proc.setSectionSynth (section, synthPresets()[(size_t) i].params, synthPresets()[(size_t) i].name);
-            shownSound = synthPresets()[(size_t) i].name;
+            auto desc = vstChoices[id - 5000];
+            if (onBeforeVstChange) onBeforeVstChange (section);
+            juce::String err;
+            const bool ok = proc.sectionInstrument (section).load (desc, err);
+            shownSound = {};
+            syncSoundBox();
             if (onSoundChanged) onSoundChanged();
-            if (onMessage) onMessage (sectionName (section) + " sound: " + synthPresets()[(size_t) i].name
-                                      + (hadVst ? "  (switched back to the built-in synth)" : juce::String()));
-        };
-        addAndMakeVisible (soundBox);
+            if (onMessage) onMessage (ok ? sectionName (section) + " plays " + desc.name + " (its own VST)"
+                                         : "Could not load " + desc.name + ": " + err);
+            return;
+        }
+        if (id == 4999)
+        {
+            if (onBeforeVstChange) onBeforeVstChange (section);
+            proc.sectionInstrument (section).unload();
+            shownSound = {};
+            syncSoundBox();
+            if (onSoundChanged) onSoundChanged();
+            if (onMessage) onMessage (sectionName (section) + ": removed its VST");
+            return;
+        }
+        int i = id - 1;
+        if (i < 0 || i >= (int) synthPresets().size()) return;
+        const bool hadOwn = proc.sectionInstrument (section).isLoaded();
+        if (hadOwn) { if (onBeforeVstChange) onBeforeVstChange (section); proc.sectionInstrument (section).unload(); }
+        const bool hadShared = proc.instrument.isLoaded();
+        if (hadShared) proc.instrument.unload();
+        proc.setSectionSynth (section, synthPresets()[(size_t) i].params, synthPresets()[(size_t) i].name);
+        shownSound = {};
+        syncSoundBox();
+        if (onSoundChanged) onSoundChanged();
+        if (onMessage) onMessage (sectionName (section) + " sound: " + synthPresets()[(size_t) i].name
+                                  + (hadShared ? "  (the shared VST was removed: every section without its own VST is back on built-in sounds)"
+                                     : hadOwn ? "  (its VST was removed)" : juce::String()));
+    };
+    rebuildSoundBox();
+    addAndMakeVisible (soundBox);
+    editSoundButton.setTooltip ("Open this section's sound: its VST's window, or the built-in synth editor");
+    editSoundButton.onClick = [this] { if (onEditSound) onEditSound (section); };
+    addAndMakeVisible (editSoundButton);
+
+    // ---- mute / solo
+    muteButton.setClickingTogglesState (true);
+    soloButton.setClickingTogglesState (true);
+    muteButton.setTooltip ("Mute this section (it keeps its place in time)");
+    soloButton.setTooltip ("Solo: only soloed sections play");
+    muteAtt = std::make_unique<ButtonAtt> (st, PID::sec (section, "mute"), muteButton);
+    soloAtt = std::make_unique<ButtonAtt> (st, PID::sec (section, "solo"), soloButton);
+    addAndMakeVisible (muteButton);
+    addAndMakeVisible (soloButton);
+
+    if (section == RecordSection)
+    {
+        timerLabel.setTooltip ("Record playhead / total length of the Record clip");
+        timerLabel.setJustificationType (juce::Justification::centred);
+        timerLabel.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 14.0f, juce::Font::bold)));
+        addAndMakeVisible (timerLabel);
     }
+
 
     paintButton.setTooltip ("Off: draw notes and drag to set length. On: paint notes by dragging across the grid");
     paintButton.onClick = [this] { grid.paintMode = paintButton.getToggleState(); };
@@ -379,23 +422,60 @@ void SectionPanel::themeChanged()
     for (juce::Button* b : std::initializer_list<juce::Button*> { &enableButton, &paintButton, &notesButton, &quantizeButton, &overdubButton })
         b->setColour (juce::ToggleButton::tickColourId, c);
     recButton.setColour (juce::TextButton::buttonOnColourId, c);
+    muteButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffd04040));
+    soloButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffe0b030));
+    soloButton.setColour (juce::TextButton::textColourOnId, juce::Colours::black);
+    timerLabel.setColour (juce::Label::textColourId, c);
     diceButton.setAccent (c);
     repaint();
 }
 
-void SectionPanel::syncSoundBox()
+void SectionPanel::rebuildSoundBox()
 {
-    auto name = proc.getSectionSynthName (section);
-    if (name == shownSound && (soundBox.getSelectedId() > 0 || soundBox.getText() == name)) return;
-    shownSound = name;
-    int idx = 0, sel = 0;
+    soundBox.clear (juce::dontSendNotification);
+    vstChoices = proc.instrument.getInstruments();
+    if (! vstChoices.isEmpty())
+    {
+        soundBox.addSectionHeading ("VST for this section only");
+        for (int i = 0; i < vstChoices.size(); ++i)
+            soundBox.addItem (vstChoices[i].name + "  (" + vstChoices[i].manufacturerName + ")", 5000 + i);
+        soundBox.addItem ("Remove this section's VST", 4999);
+    }
+    else
+    {
+        soundBox.addSectionHeading ("VST for this section only");
+        soundBox.addItem ("(click Scan VSTs in the top bar first)", 4998);
+        soundBox.setItemEnabled (4998, false);
+    }
+    int sid = 1;
+    juce::String cat;
     for (auto& sp : synthPresets())
     {
-        ++idx;
-        if (name.trimCharactersAtEnd ("*") == sp.name) sel = idx;
+        if (cat != sp.category) { cat = sp.category; soundBox.addSectionHeading (juce::String ("Built-in: ") + cat); }
+        soundBox.addItem (sp.name, sid++);
+    }
+    shownSound = {};
+    syncSoundBox();
+}
+
+void SectionPanel::syncSoundBox()
+{
+    auto name = proc.sectionSoundLabel (section);
+    if (name == shownSound && (soundBox.getSelectedId() > 0 || soundBox.getText() == name)) return;
+    shownSound = name;
+    int sel = 0;
+    if (! proc.sectionUsesVst (section))
+    {
+        int idx = 0;
+        for (auto& sp : synthPresets())
+        {
+            ++idx;
+            if (name.trimCharactersAtEnd ("*") == sp.name) sel = idx;
+        }
     }
     soundBox.setSelectedId (sel, juce::dontSendNotification);
     if (sel == 0) soundBox.setText (name, juce::dontSendNotification);
+    editSoundButton.setButtonText (proc.sectionUsesVst (section) ? "VST" : "Edit");
 }
 
 void SectionPanel::setParam (const juce::String& id, float value)
@@ -412,7 +492,7 @@ int SectionPanel::perBar() const
 
 int SectionPanel::bars() const
 {
-    return juce::jlimit (1, 8, proc.buildSettings().section[(size_t) section].bars);
+    return juce::jlimit (1, kMaxBars, proc.buildSettings().section[(size_t) section].bars);
 }
 
 void SectionPanel::applyToSelection (const Pattern& full)
@@ -459,7 +539,7 @@ void SectionPanel::applyPreset()
         {
             auto lp = linePresets()[(size_t) i];
             presetRate = lp.rate;
-            if (sel < 0) presetBars = juce::jlimit (1, 8, linePresetBars (lp, s.timeSig));
+            if (sel < 0) presetBars = juce::jlimit (1, kMaxBars, linePresetBars (lp, s.timeSig));
             else lp.rate = s.section[(size_t) section].rate;
             full = makeLinePattern (lp, s.timeSig, presetBars, lineOffset(), lineRows());
             name = lp.name;
@@ -559,12 +639,24 @@ void SectionPanel::vary()
     if (onMessage) onMessage ("Variation" + barText (grid.selectedBar));
 }
 
+static juce::String clockText (double seconds)
+{
+    seconds = juce::jmax (0.0, seconds);
+    int m = (int) (seconds / 60.0);
+    double s = seconds - m * 60.0;
+    return juce::String (m) + ":" + juce::String (s, 1).paddedLeft ('0', 4);
+}
+
 void SectionPanel::refresh()
 {
     grid.refresh();
     syncSoundBox();
     if (section == RecordSection)
     {
+        const double bpm = juce::jmax (1.0, proc.getCurrentBpm());
+        const double pos = proc.engine.getRecordPositionQ(), len = proc.engine.getRecordLengthQ();
+        auto txt = clockText (juce::jmax (0.0, pos) * 60.0 / bpm) + " / " + clockText (len * 60.0 / bpm);
+        if (timerLabel.getText() != txt) timerLabel.setText (txt, juce::dontSendNotification);
         auto st = proc.engine.getRecState();
         recButton.setButtonText (st == Engine::RecState::Idle ? "REC" : st == Engine::RecState::Armed ? "ARMED" : "STOP");
         recButton.setToggleState (st != Engine::RecState::Idle, juce::dontSendNotification);
@@ -618,9 +710,13 @@ void SectionPanel::resized()
         else
             place (header, presetBox, (int) (avail * 0.56f));
         soundBox.setBounds (header);
-        // row 2: paint, (notes) ... clear, import, export, drag
+        // row 2: M, S, paint, (notes), edit sound ... clear, import, export, drag
+        place (header2, muteButton, 24);
+        place (header2, soloButton, 24);
+        header2.removeFromLeft (4);
         place (header2, paintButton, 60);
         if (section == ChordSection) place (header2, notesButton, 64);
+        place (header2, editSoundButton, 42);
         placeR (header2, dragButton, 46);
         placeR (header2, exportButton, 56);
         placeR (header2, importButton, 56);
@@ -629,7 +725,11 @@ void SectionPanel::resized()
     else
     {
         place (header, enableButton, 90);
+        place (header, muteButton, 24);
+        place (header, soloButton, 24);
+        header.removeFromLeft (4);
         place (header, recButton, 70);
+        place (header, timerLabel, 124);
         place (header, quantizeButton, 82);
         place (header, overdubButton, 78);
         place (header, fitButton, 40);
@@ -639,6 +739,7 @@ void SectionPanel::resized()
         placeR (header, importButton, 56);
         placeR (header, clearButton, 48);
         header.removeFromRight (6);
+        placeR (header, editSoundButton, 42);
         soundBox.setBounds (header.removeFromRight (juce::jmin (220, header.getWidth())));
     }
 

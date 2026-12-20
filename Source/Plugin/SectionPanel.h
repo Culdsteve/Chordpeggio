@@ -66,6 +66,12 @@ public:
     std::function<void (const juce::String&)> onMessage;
     /** Called after this panel changed the section's sound (the editor updates its instrument box). */
     std::function<void()> onSoundChanged;
+    /** Opens the editor of this section's sound (its VST or the built-in synth). */
+    std::function<void (int section)> onEditSound;
+    /** Asks the editor to close this section's plug-in window before its VST changes. */
+    std::function<void (int section)> onBeforeVstChange;
+    /** Refills the sound box (after a VST scan). */
+    void rebuildSoundBox();
     SequencerGrid grid;
 
 private:
@@ -81,6 +87,9 @@ private:
     juce::TextButton generateButton { "Gen" }, clearButton { "Clear" }, importButton { "Import" },
                      exportButton { "Export" }, recButton { "REC" }, fitButton { "Fit" };
     juce::ToggleButton paintButton { "Paint" }, notesButton { "Notes" }, quantizeButton { "Quantize" }, overdubButton { "Overdub" };
+    juce::TextButton muteButton { "M" }, soloButton { "S" }, editSoundButton { "Edit" };
+    juce::Label timerLabel;
+    juce::Array<juce::PluginDescription> vstChoices;
     DragMidiButton dragButton;
     juce::Label rateLabel, lenLabel, extraLabel1, extraLabel2;
     juce::OwnedArray<Knob> knobs;
@@ -88,7 +97,7 @@ private:
 
     using ButtonAtt = juce::AudioProcessorValueTreeState::ButtonAttachment;
     using ComboAtt = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
-    std::unique_ptr<ButtonAtt> enableAtt, quantizeAtt, overdubAtt;
+    std::unique_ptr<ButtonAtt> enableAtt, quantizeAtt, overdubAtt, muteAtt, soloAtt;
     std::unique_ptr<ComboAtt> rateAtt, lenAtt, extraAtt1, extraAtt2;
     std::unique_ptr<juce::FileChooser> chooser;
 

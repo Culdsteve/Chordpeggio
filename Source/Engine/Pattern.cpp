@@ -78,7 +78,9 @@ std::string Pattern::toString() const
     char buf[96];
     for (auto& n : notes)
     {
-        if (n.inversion >= 0)
+        if (n.source >= 0)
+            std::snprintf (buf, sizeof (buf), "%.5f,%.5f,%d,%.3f,%d,%d;", n.start, n.length, n.row, n.velocity, n.inversion, n.source);
+        else if (n.inversion >= 0)
             std::snprintf (buf, sizeof (buf), "%.5f,%.5f,%d,%.3f,%d;", n.start, n.length, n.row, n.velocity, n.inversion);
         else
             std::snprintf (buf, sizeof (buf), "%.5f,%.5f,%d,%.3f;", n.start, n.length, n.row, n.velocity);
@@ -95,7 +97,7 @@ Pattern Pattern::fromString (const std::string& s)
     while (std::getline (ss, item, ';'))
     {
         SeqNote n;
-        if (std::sscanf (item.c_str(), "%lf,%lf,%d,%f,%d", &n.start, &n.length, &n.row, &n.velocity, &n.inversion) >= 4)
+        if (std::sscanf (item.c_str(), "%lf,%lf,%d,%f,%d,%d", &n.start, &n.length, &n.row, &n.velocity, &n.inversion, &n.source) >= 4)
             p.notes.push_back (n);
     }
     p.sortByTime();

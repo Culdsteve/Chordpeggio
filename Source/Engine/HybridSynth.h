@@ -58,7 +58,8 @@ struct SynthParams
 };
 
 struct SynthPreset { const char* name; SynthParams params; const char* category = ""; };
-const std::vector<SynthPreset>& synthPresets();
+/** Factory sounds. `normalized` applies the loudness trims (only the measuring tool turns it off). */
+const std::vector<SynthPreset>& synthPresets (bool normalized = true);
 
 class HybridSynth
 {

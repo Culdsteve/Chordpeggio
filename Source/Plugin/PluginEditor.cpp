@@ -116,7 +116,8 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     // ---- instrument bar
     instrumentLabel.setText ("Instrument", juce::dontSendNotification);
     addAndMakeVisible (instrumentLabel);
-    instrumentBox.setTooltip ("Built-in hybrid synth or a scanned VST3 instrument");
+    instrumentBox.setTooltip ("Shared instrument: the built-in synth sounds, or one VST3 that plays every section "
+                              "without a VST of its own (give a section its own VST from its sound box)");
     instrumentBox.onChange = [this] { instrumentChosen(); };
     addAndMakeVisible (instrumentBox);
 
@@ -143,7 +144,10 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     {
         int i = synthPresetBox.getSelectedId() - 1;
         if (i < 0 || i >= (int) synthPresets().size()) return;
-        if (proc.instrument.isLoaded()) { closeInstrumentWindows(); proc.instrument.unload(); rebuildInstrumentBox(); }
+        closeInstrumentWindows();
+        proc.instrument.unload();
+        for (int sec = 0; sec < NumSections; ++sec) proc.sectionInstrument (sec).unload();
+        rebuildInstrumentBox();
         proc.setSynthParams (synthPresets()[(size_t) i].params, synthPresets()[(size_t) i].name);
         showMessage (juce::String ("Synth: ") + synthPresets()[(size_t) i].name);
     };
@@ -261,6 +265,31 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     };
     addAndMakeVisible (exportAudioButton);
 
+    exportSongButton.setTooltip ("Export ONE MIDI file with a named track per section (Melody, Arp, Chord, Bass), "
+                                 "each on its section's MIDI channel - like a song. Uses the Record take if Record playback is on");
+    exportSongButton.onClick = [this] { exportSongMidi(); };
+    addAndMakeVisible (exportSongButton);
+    exportStemsButton.setTooltip ("Export each section as its own MIDI file (and WAV audio) into a folder: stems");
+    exportStemsButton.onClick = [this] { exportStems(); };
+    addAndMakeVisible (exportStemsButton);
+
+    // ---- undo / redo, bars for every section
+    undoButton.setTooltip ("Undo (Ctrl+Z)");
+    redoButton.setTooltip ("Redo (Ctrl+Y or Ctrl+Shift+Z)");
+    undoButton.onClick = [this] { doUndo (false); };
+    redoButton.onClick = [this] { doUndo (true); };
+    addAndMakeVisible (undoButton);
+    addAndMakeVisible (redoButton);
+    barsLabel.setText ("Bars", juce::dontSendNotification);
+    barsLabel.setJustificationType (juce::Justification::centredRight);
+    addAndMakeVisible (barsLabel);
+    barsMinusButton.setTooltip ("Remove the last bar from every section");
+    barsPlusButton.setTooltip ("Add a bar to every section (the new bar repeats the loop, so nothing changes until you edit it). Up to 16 bars");
+    barsMinusButton.onClick = [this] { proc.changeAllBars (-1); for (auto& sp : sections) sp->refresh(); showMessage ("Removed a bar from every section"); };
+    barsPlusButton.onClick = [this] { proc.changeAllBars (1); for (auto& sp : sections) sp->refresh(); showMessage ("Added a bar to every section"); };
+    addAndMakeVisible (barsMinusButton);
+    addAndMakeVisible (barsPlusButton);
+
     // ---- file-name style + the big die
     styleLabel.setText ("Style", juce::dontSendNotification);
     styleLabel.setJustificationType (juce::Justification::centredRight);
@@ -288,8 +317,22 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
         sections[s] = std::make_unique<SectionPanel> (proc, s);
         sections[s]->onMessage = [this] (const juce::String& m) { showMessage (m); };
         sections[s]->onSoundChanged = [this] { rebuildInstrumentBox(); };
+        sections[s]->onEditSound = [this] (int sec) { openSectionSoundEditor (sec); };
+        sections[s]->onBeforeVstChange = [this] (int sec) { closeSectionWindow (sec); };
         addAndMakeVisible (*sections[s]);
     }
+    mixer = std::make_unique<MixerPanel> (proc);
+    mixer->onMessage = [this] (const juce::String& m) { showMessage (m); };
+    addChildComponent (*mixer);
+    for (auto* b : { &recordTab, &mixerTab })
+    {
+        b->setClickingTogglesState (false);
+        addAndMakeVisible (b);
+    }
+    recordTab.setTooltip ("Record: capture and play back what you play");
+    mixerTab.setTooltip ("Mixer: section volumes, pan, mute / solo and the master bus (EQ, compressor, limiter)");
+    recordTab.onClick = [this] { showBottomTab (0); };
+    mixerTab.onClick = [this] { showBottomTab (1); };
     keyboard.setAvailableRange (36, 96);
     keyboard.setLowestVisibleKey (36);
     addAndMakeVisible (keyboard);
@@ -305,6 +348,9 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     setResizable (true, true);
     setResizeLimits (1300, 860, 4096, 2400);
     setSize (proc.editorWidth, proc.editorHeight);
+    showBottomTab (0);
+    proc.pushUndoSnapshot();
+    setWantsKeyboardFocus (true);
     startTimerHz (30);
 }
 
@@ -312,6 +358,7 @@ ChordpeggioEditor::~ChordpeggioEditor()
 {
     proc.instrument.knownPlugins.removeChangeListener (this);
     closeInstrumentWindows();
+    for (int i = 0; i < NumSections; ++i) closeSectionWindow (i);
     scannerWindow.reset();
     setLookAndFeel (nullptr);
 }
@@ -338,6 +385,8 @@ void ChordpeggioEditor::applyTheme (int index)
     keyboard.setColour (juce::MidiKeyboardComponent::keySeparatorLineColourId, t.line);
     for (auto& s : sections) if (s) s->themeChanged();
     sendLookAndFeelChange();
+    if (mixer) mixer->themeChanged();
+    for (auto* b : { &recordTab, &mixerTab }) b->setColour (juce::TextButton::buttonOnColourId, t.record);
     repaint();
 }
 
@@ -389,9 +438,9 @@ void ChordpeggioEditor::rebuildTemplateBox()
 void ChordpeggioEditor::rebuildPresetBox()
 {
     presetBox.clear (juce::dontSendNotification);
-    int id = 1;
-    juce::String group;
-    for (auto& fp : getFactoryPresets())
+    auto& all = getFactoryPresets();
+    juce::StringArray groups, groupOf;
+    for (auto& fp : all)
     {
         auto prefix = fp.name.upToFirstOccurrenceOf (" - ", false, false);
         juce::String g = ! fp.name.contains (" - ") ? "Factory - Scenes"
@@ -407,10 +456,17 @@ void ChordpeggioEditor::rebuildPresetBox()
                        : prefix == "Magic FX" ? "Magic Sound Effects"
                        : (prefix == "Dungeon FX" || prefix == "Spell FX") ? "Dungeon & Spell Sound Effects"
                        : "Factory - Scenes";
-        if (g != group) { group = g; presetBox.addSectionHeading (group); }
-        presetBox.addItem (fp.name, id++);
-        jassert (id < 1000);
+        groups.addIfNotAlreadyThere (g);
+        groupOf.add (g);
     }
+    // Headings in order of first appearance; each preset keeps id = factory index + 1.
+    for (auto& g : groups)
+    {
+        presetBox.addSectionHeading (g);
+        for (int i = 0; i < groupOf.size(); ++i)
+            if (groupOf[i] == g) presetBox.addItem (all[(size_t) i].name, i + 1);
+    }
+    jassert ((int) all.size() < 1000);
     auto files = proc.getUserFolder ("Presets").findChildFiles (juce::File::findFiles, false, "*.cpgpreset");
     if (! files.isEmpty())
     {
@@ -477,11 +533,96 @@ void ChordpeggioEditor::closeInstrumentWindows()
 {
     // must happen before the hosted plugin instance is destroyed
     instrumentWindow.reset();
+    for (int i = 0; i < NumSections; ++i) closeSectionWindow (i);
+}
+
+void ChordpeggioEditor::closeSectionWindow (int section)
+{
+    if (section >= 0 && section < NumSections) sectionWindows[(size_t) section].reset();
+}
+
+void ChordpeggioEditor::openSectionSoundEditor (int section)
+{
+    auto& slot = proc.sectionInstrument (section);
+    if (! slot.isLoaded()) { openInstrumentEditor(); return; }   // built-in synth (or the shared VST) editor
+    if (auto& w = sectionWindows[(size_t) section]; w != nullptr) { w->toFront (true); return; }
+    auto* inst = slot.getInstance();
+    juce::Component* content = inst->createEditorIfNeeded();
+    if (content == nullptr) content = new juce::GenericAudioProcessorEditor (*inst);
+    sectionWindows[(size_t) section] = std::make_unique<ToolWindow> ("Chordpeggio - " + sectionName (section) + " - " + slot.getName(),
+                                                                    lnf.getTheme().panel, content,
+                                                                    [this, section] { closeSectionWindow (section); });
 }
 
 void ChordpeggioEditor::changeListenerCallback (juce::ChangeBroadcaster*)
 {
     rebuildInstrumentBox();
+    for (auto& sp : sections) if (sp) sp->rebuildSoundBox();
+}
+
+void ChordpeggioEditor::doUndo (bool redo)
+{
+    proc.captureUndoIfChanged();   // don't lose an edit made just now
+    closeInstrumentWindows();
+    const bool ok = redo ? proc.redo() : proc.undo();
+    for (auto& sp : sections) sp->refresh();
+    showMessage (ok ? (redo ? "Redo" : "Undo") : (redo ? "Nothing to redo" : "Nothing to undo"));
+}
+
+bool ChordpeggioEditor::keyPressed (const juce::KeyPress& k)
+{
+    const bool cmd = k.getModifiers().isCommandDown() || k.getModifiers().isCtrlDown();
+    if (cmd && (k.getKeyCode() == 'Z' || k.getKeyCode() == 'z'))
+    {
+        doUndo (k.getModifiers().isShiftDown());
+        return true;
+    }
+    if (cmd && (k.getKeyCode() == 'Y' || k.getKeyCode() == 'y'))
+    {
+        doUndo (true);
+        return true;
+    }
+    return false;
+}
+
+void ChordpeggioEditor::showBottomTab (int tab)
+{
+    bottomTab = tab;
+    sections[RecordSection]->setVisible (tab == 0);
+    mixer->setVisible (tab == 1);
+    recordTab.setToggleState (tab == 0, juce::dontSendNotification);
+    mixerTab.setToggleState (tab == 1, juce::dontSendNotification);
+    resized();
+}
+
+void ChordpeggioEditor::exportSongMidi()
+{
+    chooser = std::make_unique<juce::FileChooser> ("Export Song MIDI (all tracks)",
+                                                   proc.getUserFolder ("Exports").getChildFile (proc.suggestedFileName ("Song") + ".mid"), "*.mid");
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this] (const juce::FileChooser& fc)
+    {
+        auto f = fc.getResult();
+        if (f == juce::File()) return;
+        auto out = proc.writeSongMidi (f.withFileExtension ("mid"));
+        showMessage (out.existsAsFile() ? "Exported song MIDI (one track per section): " + out.getFullPathName()
+                                        : juce::String ("Nothing to export: enable a section or record something"));
+    });
+}
+
+void ChordpeggioEditor::exportStems()
+{
+    chooser = std::make_unique<juce::FileChooser> ("Choose a folder for the stems", proc.getUserFolder ("Exports"));
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this] (const juce::FileChooser& fc)
+    {
+        auto dir = fc.getResult();
+        if (dir == juce::File()) return;
+        auto folder = dir.getChildFile (proc.suggestedFileName ("Stems"));
+        showMessage ("Rendering stems...");
+        juce::String err;
+        int n = proc.exportStems (folder, true, err);
+        showMessage (n > 0 ? "Exported " + juce::String (n) + " stem files (MIDI + WAV) to " + folder.getFullPathName()
+                           : "Stems failed: " + err);
+    });
 }
 
 void ChordpeggioEditor::toggleMaximize()
@@ -517,6 +658,16 @@ void ChordpeggioEditor::timerCallback()
         styleEditor.setText (proc.styleName, juce::dontSendNotification);
     }
     for (auto& s : sections) s->refresh();
+    if (mixer->isVisible()) mixer->refresh();
+
+    // undo: record a snapshot once an edit is finished (not in the middle of a knob drag)
+    if (++undoTicks >= 12)
+    {
+        undoTicks = 0;
+        if (! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) proc.captureUndoIfChanged();
+        undoButton.setEnabled (proc.canUndo());
+        redoButton.setEnabled (proc.canRedo());
+    }
 
     static const char* modes[] = { "Restart", "Continue", "Host" };
     auto mode = modes[juce::jlimit (0, 2, (int) proc.apvts.getRawParameterValue ("retrig")->load())];
@@ -560,12 +711,14 @@ void ChordpeggioEditor::resized()
     // row 2: instrument
     row = r.removeFromTop (38).reduced (8, 5);
     place (instrumentLabel, 70, 2);
-    place (instrumentBox, 230);
+    place (instrumentBox, 200);
     place (scanButton, 84);
     place (editInstrumentButton, 84);
     place (synthPresetBox, 160);
     place (templateBox, 150);
-    place (saveTemplateButton, 76);
+    place (saveTemplateButton, 76, 14);
+    place (undoButton, 52); place (redoButton, 52, 14);
+    place (barsLabel, 34, 3); place (barsMinusButton, 26, 2); place (barsPlusButton, 26);
     placeR (soundButton, 64);
     placeR (outChSlider, 72, 3); placeR (outLabel, 48);
 
@@ -575,7 +728,9 @@ void ChordpeggioEditor::resized()
     place (presetBox, 210);
     place (savePresetButton, 56);
     place (loadPresetButton, 56);
-    place (exportAudioButton, 100);
+    place (exportAudioButton, 92);
+    place (exportSongButton, 80);
+    place (exportStemsButton, 56);
     place (styleLabel, 40, 3); place (styleEditor, 130, 14);
     place (rollAllButton, 128);
     placeR (maximizeButton, 84);
@@ -590,13 +745,21 @@ void ChordpeggioEditor::resized()
     r.reduce (6, 4);
     // two rows of two sequencers (Melody | Arp, Chord | Bass), Record below
     const int h = r.getHeight();
-    auto rowA = r.removeFromTop ((int) (h * 0.39f));
-    auto rowB = r.removeFromTop ((int) (h * 0.39f));
+    // the Mixer needs more height than the Record roll: the sequencer rows give a little up
+    const float rowShare = bottomTab == 1 ? 0.335f : 0.39f;
+    auto rowA = r.removeFromTop ((int) (h * rowShare));
+    auto rowB = r.removeFromTop ((int) (h * rowShare));
     sections[MelodySection]->setBounds (rowA.removeFromLeft (rowA.getWidth() / 2));
     sections[ArpSection]->setBounds (rowA);
     sections[ChordSection]->setBounds (rowB.removeFromLeft (rowB.getWidth() / 2));
     sections[BassSection]->setBounds (rowB);
+    auto tabs = r.removeFromTop (22);
+    recordTab.setBounds (tabs.removeFromLeft (90));
+    tabs.removeFromLeft (4);
+    mixerTab.setBounds (tabs.removeFromLeft (90));
+    r.removeFromTop (2);
     sections[RecordSection]->setBounds (r);
+    mixer->setBounds (r);
 }
 
 juce::AudioProcessorEditor* ChordpeggioProcessor::createEditor() { return new ChordpeggioEditor (*this); }

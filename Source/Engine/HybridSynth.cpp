@@ -47,7 +47,7 @@ SynthParams SynthParams::fromString (const std::string& s)
 }
 
 // ---------------------------------------------------------------------------
-const std::vector<SynthPreset>& synthPresets()
+static const std::vector<SynthPreset>& rawSynthPresets()
 {
     static const std::vector<SynthPreset> presets = []
     {
@@ -356,6 +356,35 @@ const std::vector<SynthPreset>& synthPresets()
             p.pitchEnv = -12; p.pitchTime = 0.05f; p.cutoff = 0.9f; p.aA = 0.001f; p.aD = 0.25f; p.aS = 0.0f; p.aR = 0.2f;
             p.delay = 0.2f; p.delayTime = 0.1f; p.reverb = 0.35f; p.gain = 0.55f; });
 #include "SynthPresetsExtra.inc"
+#include "SynthPresetsV5.inc"
+        regroupByCategory (v);
+        return v;
+    }();
+    return presets;
+}
+
+// Loudness trims measured by Tools/measure_loudness.cpp: each preset's gain is scaled so all
+// of them play at about the same level (the loud brass, drums and FX came out much louder).
+struct LoudnessTrim { const char* name; float trim; };
+static const LoudnessTrim kLoudness[] = {
+#include "SynthLoudness.inc"
+    { nullptr, 1.0f }
+};
+
+const std::vector<SynthPreset>& synthPresets (bool normalized)
+{
+    if (! normalized) return rawSynthPresets();
+    static const std::vector<SynthPreset> presets = []
+    {
+        auto v = rawSynthPresets();
+        for (auto& sp : v)
+        {
+            for (auto* t = kLoudness; t->name != nullptr; ++t)
+                if (std::string (t->name) == sp.name) { sp.params.gain *= t->trim; break; }
+            // long releases sounded like stuck notes once the key was let go
+            sp.params.aR = std::min (sp.params.aR, 2.5f);
+            sp.params.delayFeedback = std::min (sp.params.delayFeedback, 0.55f);
+        }
         return v;
     }();
     return presets;

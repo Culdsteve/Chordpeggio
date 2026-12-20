@@ -1,4 +1,4 @@
-# Chordpeggio v4: Build Prompt (Fantasy Orchestral Edition: Melody & Bass, Dungeon Pack, Dice)
+# Chordpeggio v5: Build Prompt (Fantasy Orchestral Edition: Mixer, Per-Section VSTs, Undo)
 
 > Give this prompt to an AI coding assistant, or to a developer, to build Chordpeggio
 > from scratch. The code in this repository is one implementation of it.
@@ -13,6 +13,12 @@
 > **zoom**, a chord **Notes** view and several workflow fixes. See
 > [v4 additions](#v4-additions) at the end: where it differs from the sections
 > above, v4 wins.
+> v5 fixes **stuck notes**, adds **Mute / Solo**, a **Mixer** with a mastering-style
+> **master section**, **one VST per section**, **song MIDI and stem export**,
+> **per-section record playback**, **Undo / Redo**, **Bars + / −**, **16 bars**, a
+> **record timer**, knobs that **show their effect in the grid**, level-matched sounds
+> and more presets everywhere. See [v5 additions](#v5-additions): where it differs from
+> anything above, v5 wins.
 
 ---
 
@@ -493,3 +499,167 @@ Use a stable hash of (seed, section, note) for these choices, so loops repeat ex
 - Demos: full-band renders (each section through its own synth), dungeon, undead,
   monster, treasure, royal, battle, battle drums, dungeon ambience and dungeon FX.
 
+
+---
+
+## v5 additions
+
+The user's v5 request, as given:
+
+> The notes are getting stuck, when I release the key it keeps playing the note even with
+> latch disabled. Add solo and mute buttons to each section. Some of the instruments are
+> too loud. Make the loud instruments quieter. Add a mixer section with volume on each
+> section and a master section with stuff like compression, eq, limiter, etc. normal stuff
+> to tame the mix, getting rid of the hiss, rumble, muddiness, uneven volumes, etc. Add +
+> and - buttons that add or remove bars to all sections. Increase the maximum number of
+> bars to double whatever it is now. Add timer to recording it shows the current playhead
+> time and the total time (Current time/total time). When I use the playback in the
+> recording section it plays out all through one instrument; record the tracks separately
+> so they all play the instruments from their sections. Make it where you can load
+> different VSTs into each section. Export 1 MIDI file that contains all tracks like a
+> song and an option to export them like individual stems. Roll all shouldn't change the
+> instruments when you have VSTs loaded. Add more presets to each category. All the knobs
+> should give a visual representation of how they affect the notes. Add undo and redo
+> buttons. Delete old audio examples, add new audio examples and a download link.
+
+### 1. Stuck notes (bug fix, highest priority)
+
+- Every sounding voice remembers the **MIDI channel** it started on. Its note-off goes
+  out on that same channel, even if the section's channel knob changed while it played.
+  Retrigger checks for an existing voice by pitch **and** channel.
+- Output events in a block are sorted **stably by sample offset only**. Never move all
+  note-offs in front of all note-ons at the same offset: "on A, off A, on A" must stay in
+  that order. Reordering it to "off, on, on" leaves a hanging note in hosted instruments.
+- Releasing the last key with Latch off ends every voice the key started, in every
+  section.
+- When a section is muted, soloed away or switched off, its sounding notes stop at once.
+- Test: a fuzz test with thousands of random note-on/off blocks at random offsets, rates
+  and settings. Every note-on must have exactly one matching note-off and nothing may be
+  left hanging after release.
+
+### 2. Mute and Solo
+
+- **M** and **S** buttons on every section header (Melody, Arp, Chord, Bass, Record),
+  saved as host-automatable parameters (`<sec>Mute`, `<sec>Solo`).
+- Audible = not muted, and (no section soloed, or this section soloed).
+- A muted section still feeds the chord pool: muting the Chord section while Follow is
+  on keeps the Arp following the chords.
+- The grid shows **MUTED** or **SILENCED BY SOLO** over a silent section.
+- The mixer strips have the same M / S buttons (the same parameters).
+
+### 3. Loudness: quieter loud instruments
+
+- Measure every built-in sound: the louder of a held triad and a staccato triad, through
+  an 80 Hz high-pass, as RMS. Store a gain trim per preset in a generated table
+  (`SynthLoudness.inc`, made by `Tools/measure_loudness`), aiming at -21 dB RMS.
+  Trims are clamped to 0.15 to 1.6.
+- Also cap release at 2.5 s and delay feedback at 0.55, so pads and FX can't build up.
+- Test: the loudness spread across all factory sounds must stay under 12 dB.
+
+### 4. Mixer and master section
+
+A **MIXER** tab next to **RECORD** at the bottom of the window.
+
+- **Strips** for Melody, Arp, Chord, Bass and Record: name, current sound / VST, a
+  vertical **volume fader** (-60 dB = off .. +6 dB), a **pan** knob (constant power), M,
+  S and a level meter. Defaults leave headroom: Arp -3, Chord -4, Melody -1, Bass -2,
+  Record 0 dB.
+- **Master section** (on by default; one toggle bypasses it), in this order:
+  1. **Rumble**: a 4th-order high-pass (20 = off .. 200 Hz, default 35 Hz).
+  2. **Low**: a low shelf at 120 Hz (±12 dB).
+  3. **Mud**: a bell at 300 Hz (-12 .. +6 dB, default -2).
+  4. **Presence**: a bell at 3 kHz (±12 dB).
+  5. **Air**: a high shelf at 9 kHz (±12 dB).
+  6. **Hiss**: a 4th-order low-pass (2 kHz .. 20 kHz = off, default 16 kHz).
+  7. **Width**: mid/side, 0 .. 200 %.
+  8. **Compressor**: soft knee, Threshold, Ratio, Attack, Release, Makeup, and a
+     gain-reduction meter.
+  9. **Output** gain.
+  10. **Limiter**: 64-sample look-ahead brickwall with a Ceiling (default -1 dBFS) and a
+      final safety clamp.
+- **Master presets**: Default, Glue & Balance, Clean & Clear, Cinematic Wide,
+  Loud & Punchy, Soft Ambience, Bypass. **Reset Mix** restores all faders and pans.
+- The mix applies to the internal synths, to section VSTs and to exported audio.
+  A shared VST gets the section volume as velocity scaling.
+- Tests: the limiter holds a hot mix under the ceiling, and the rumble filter removes a
+  25 Hz tone by at least 14 dB.
+
+### 5. Bars: + / − and 16 bars
+
+- The maximum loop length doubles from 8 to **16 bars** in every section (`kMaxBars`).
+- **Bars −** and **Bars +** in the top bar change every section's length by one bar.
+  "+" repeats the existing loop into the new bar(s) so the music continues; "−" trims
+  the last bar. Each change is one undo step.
+
+### 6. Record section
+
+- **Timer** in the Record header: `current / total`, as `m:ss.s / m:ss.s`. The current
+  time counts while recording or playing back; the total is the clip length.
+- **Per-section recording**: each recorded note keeps the **section it came from**
+  (Melody, Arp, Chord, Bass, or live input) and its channel. Playback sends each note to
+  that section's instrument (its own VST, the shared VST or its built-in sound) and
+  channel. Saved with the session (a 6th field in the note text).
+
+### 7. A VST per section
+
+- Every section's **sound menu** lists "VST for this section only": every scanned
+  instrument, plus **Remove VST**. A section with its own VST plays through it; otherwise
+  through the shared VST (the top **Instrument** box); otherwise through its built-in
+  sound.
+- **Edit VST** on the section opens that plug-in's editor in its own window.
+- Section VSTs and their state are saved in the session and restored when it loads.
+- When a section's route changes, all-notes-off goes to the old route.
+- **ROLL ALL** and the section dice **keep** any loaded VST ("keeps <name>"). They only
+  pick new built-in sounds for sections without a VST.
+
+### 8. Export
+
+- **Song MIDI**: one format-1 `.mid` with a tempo / time-signature track and one named
+  track per audible section (Melody, Arp, Chord, Bass, Record), each on its own channel,
+  with the instrument name as a meta event.
+- **Stems**: one `.mid` **and** one `.wav` per audible section, rendered with that
+  section's own instrument (VST or built-in) through the mixer.
+- If Record playback is on and the clip has notes, the recording is the song.
+- Mute / Solo apply to exports.
+
+### 9. Knobs show their effect in the grid
+
+Use one shared function for both playback and the grid preview, so what you see is what
+plays:
+
+- **Density** below 100 % removes notes in a stable, repeatable order. Removed notes show
+  as dashed ghosts with an ×. Above 100 % added fill notes show as dashed "+" notes.
+- **Rests**: rested notes show as dashed ghosts.
+- **Length**: the filled part of a note shows the length that plays, with an outline at
+  the drawn length.
+- **Velocity / Accents**: brightness follows the velocity that plays; accented notes get
+  a bright cap and ">".
+- **Octave / Range**: a badge in the corner ("Octave +1", "Range +1").
+- Test: the preview equals the notes the engine plays for several knob settings.
+
+### 10. Undo / Redo
+
+- **Undo** and **Redo** buttons, plus Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z.
+- A snapshot holds all parameters (except Play, Latch and Sound), every pattern, the
+  section sounds, names and style. Up to 100 steps.
+- A snapshot is taken after each change once the mouse is released, so a whole knob
+  drag is one step.
+
+### 11. More presets in every category
+
+v5 adds about 55 arps, 48 progressions, 39 melodies, 33 bass lines, 21 sounds
+(including Heroic Lead, Tuba Section, Kantele, Elven Lute, Victory Brass, Frame Drum
+Deep, FX Lightning Crack, FX Secret Passage) and 28 factory scenes. Every list stays
+grouped by category, and every name is unique.
+
+### 12. Tests and demos
+
+- Engine checks: the stuck-note fuzz, same-pitch ordering, mute / solo, preview equals
+  playback, 16 bars, record sources surviving save/load, multi-track MIDI, the limiter,
+  the rumble filter and the loudness spread.
+- Plugin self-test: release stops sound, mute / solo, mixer fader, master volume and
+  limiter, Bars ±, undo / redo, the song MIDI tracks, stem files, record sources and
+  channels, and the record timer.
+- Demos: replace the old audio. Add new full-band demos through the default mix, one
+  record-playback demo (each section on its own instrument) and a mixer before/after
+  pair.

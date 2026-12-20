@@ -50,6 +50,7 @@ private:
 
     cp::Pattern pattern;
     cp::EngineSettings settings;
+    std::vector<cp::PreviewNote> preview;   // how each note will actually play (knob effects)
     std::vector<int> pool;
     int tonic = 60, degreeOffset = 0, playStep = -1;
     int recordViewLow = 48;

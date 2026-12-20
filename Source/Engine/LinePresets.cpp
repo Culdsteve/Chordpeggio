@@ -12,7 +12,7 @@ namespace cp
 const std::vector<LinePreset>& melodyPresets()
 {
     using R = Rate;
-    static const std::vector<LinePreset> m = {
+    static const std::vector<LinePreset> m = [] { std::vector<LinePreset> v = {
         // ---- Heroic Themes
         { "Heroic Themes", "Hero's Call",          R::Eighth, "0 _ _ 4 7 _ 6 5 | 4 _ _ 2 4 _ _ _ | 5 _ _ 4 3 _ 2 1 | 2 _ _ _ _ _ . ." },
         { "Heroic Themes", "Rise of the Champion", R::Eighth, "0 _ 2 4 _ 4 5 4 | 7 _ _ _ 6 _ 4 _ | 5 _ 4 3 _ 2 3 4 | 0 _ _ _ _ _ _ ." },
@@ -114,7 +114,10 @@ const std::vector<LinePreset>& melodyPresets()
         { "Sea & Travel", "Sailing Away",   R::Eighth, "4 _ _ 5 4 _ 2 _ | 0 _ _ _ 2 _ 4 _ | 5 _ _ 6 5 _ 4 _ | 2 _ _ _ _ _ _ _" },
         { "Sea & Travel", "Desert Caravan", R::Eighth, "0 1 2 _ 1 0 -1 _ | 0 _ _ _ . . . . | 3 2 1 _ 2 1 0 _ | 1 _ _ _ _ _ _ _" },
         { "Sea & Travel", "Frozen Path",    R::Eighth, "7 _ _ _ 4 _ _ _ | 5 _ _ 4 2 _ _ _ | 7 _ _ _ 9 _ _ _ | 8 _ _ _ _ _ _ _" },
-    };
+#define CP_MELODY_V5
+#include "LinePresetsV5.inc"
+#undef CP_MELODY_V5
+    }; regroupByCategory (v); return v; }();
     return m;
 }
 
@@ -123,7 +126,7 @@ const std::vector<LinePreset>& melodyPresets()
 const std::vector<LinePreset>& bassPresets()
 {
     using R = Rate;
-    static const std::vector<LinePreset> b = {
+    static const std::vector<LinePreset> b = [] { std::vector<LinePreset> v = {
         // ---- Sustained & Pedal
         { "Sustained & Pedal", "Whole-Note Roots",     R::Eighth, "0 _ _ _ _ _ _ _" },
         { "Sustained & Pedal", "Half-Note Roots",      R::Eighth, "0 _ _ _ 0 _ _ _" },
@@ -209,7 +212,10 @@ const std::vector<LinePreset>& bassPresets()
         { "Percussion", "Timpani Fifths",     R::Eighth, "0 . -3 . 0 . -3 ." },
         { "Percussion", "Cymbal Swells",      R::Eighth, "0 _ _ _ _ _ _ _" },
         { "Percussion", "Processional Drums", R::Sixteenth, "0 . . 0 0 . . . 0 . . 0 4 . 4 ." },
-    };
+#define CP_BASS_V5
+#include "LinePresetsV5.inc"
+#undef CP_BASS_V5
+    }; regroupByCategory (v); return v; }();
     return b;
 }
 
@@ -227,7 +233,7 @@ int linePresetBars (const LinePreset& p, TimeSig ts)
 {
     const int perBar = stepsPerBar (ts, p.rate);
     const int n = (int) lineTokens (p.steps).size();
-    return std::clamp ((n + perBar - 1) / perBar, 1, 8);
+    return std::clamp ((n + perBar - 1) / perBar, 1, kMaxBars);
 }
 
 Pattern makeLinePattern (const LinePreset& p, TimeSig ts, int bars, int rowOffset, int numRows)
@@ -236,7 +242,7 @@ Pattern makeLinePattern (const LinePreset& p, TimeSig ts, int bars, int rowOffse
     Pattern pat;
     if (tokens.empty()) return pat;
     const int perBar = stepsPerBar (ts, p.rate);
-    const int total = perBar * std::clamp (bars, 1, 8);
+    const int total = perBar * std::clamp (bars, 1, kMaxBars);
     std::vector<size_t> last;
     for (int s = 0; s < total; ++s)
     {
@@ -270,7 +276,7 @@ Pattern generateMelody (std::mt19937& rng, TimeSig ts, Rate rate, int bars)
 {
     std::uniform_real_distribution<float> u (0.f, 1.f);
     const int perBar = stepsPerBar (ts, rate);
-    const int total = perBar * std::clamp (bars, 1, 8);
+    const int total = perBar * std::clamp (bars, 1, kMaxBars);
     const int beat = std::max (1, perBar / std::max (1, ts.num));
     static const int chordTones[] = { 0, 2, 4, 7 };
     int deg = chordTones[(int) (u (rng) * 3.99f)];
@@ -338,7 +344,7 @@ Pattern generateBass (std::mt19937& rng, TimeSig ts, Rate rate, int bars)
                  break;
     }
     Pattern out;
-    for (int b = 0; b < std::clamp (bars, 1, 8); ++b)
+    for (int b = 0; b < std::clamp (bars, 1, kMaxBars); ++b)
         for (auto n : bar.notes) { n.start += b * perBar; out.notes.push_back (n); }
     out.sortByTime();
     return out;

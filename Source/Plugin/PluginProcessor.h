@@ -3,6 +3,7 @@
 #include "../Engine/Engine.h"
 #include "../Engine/HybridSynth.h"
 #include "../Engine/OfflineRender.h"
+#include "../Engine/Mixer.h"
 #include "InstrumentHost.h"
 
 /** Parameter id helpers: section params are "<prefix>_<name>", prefixes arp/chd/rec/mel/bas. */
@@ -54,7 +55,18 @@ public:
     // ------------------------------------------------------------------
     juce::AudioProcessorValueTreeState apvts;
     cp::Engine engine;
-    InstrumentHost instrument;
+    InstrumentHost instrument;   // shared VST: plays every section that has no VST of its own
+    /** Each section's own VST (empty = use the shared VST, else the built-in sound). */
+    std::array<std::unique_ptr<InstrumentSlot>, cp::NumSections> sectionInstruments;
+    InstrumentSlot& sectionInstrument (int section) { return *sectionInstruments[(size_t) juce::jlimit (0, cp::NumSections - 1, section)]; }
+    /** True when a VST (the section's own or the shared one) plays this section. */
+    bool sectionUsesVst (int section) const;
+    /** What plays a section: "VST: name", "Shared VST: name" or the built-in sound's name. */
+    juce::String sectionSoundLabel (int section) const;
+
+    // Mixer
+    cp::MixerSettings buildMixer() const;
+    cp::MixerMeters meters;
     juce::MidiKeyboardState keyboardState;
 
     cp::Pattern getPattern (int section);
@@ -99,10 +111,31 @@ public:
     // MIDI export / import
     std::vector<cp::TimedNote> renderSectionNotes (int section);
     juce::File writeSectionMidi (int section, const juce::File& target);
+    /** One MIDI file with a named track (and channel) per section, as long as the longest loop. */
+    juce::File writeSongMidi (const juce::File& target);
+    /** Song length used by the song / stem exports, in quarter notes. */
+    double songQuarters() const;
+    /** Writes "<name> - Melody.mid/.wav", ... into `folder`. Returns how many files were written. */
+    int exportStems (const juce::File& folder, bool withAudio, juce::String& error);
+    /** Notes of every section that plays (Record notes keep their section), for the song exports. */
+    std::array<std::vector<cp::TimedNote>, cp::NumSections> renderAllSections();
     bool importMidi (int section, const juce::File& file, juce::String& error);
 
-    /** Renders the Record clip (or current sequence) to MP3/WAV. */
-    juce::File exportAudio (const juce::File& target, juce::String& error);
+    /** Renders the Record clip (or current sequence) to MP3/WAV, through the mixer.
+        `onlySection` >= 0 renders just that section (a stem). */
+    juce::File exportAudio (const juce::File& target, juce::String& error, int onlySection = -1);
+
+    // Bars: + / - on every section at once. + repeats the loop into the new bar.
+    void changeAllBars (int delta);
+
+    // Undo / redo: snapshots of the parameters, patterns and sounds
+    void pushUndoSnapshot();                 // call after a change (the editor's timer does this)
+    bool undo();
+    bool redo();
+    bool canUndo() const { return undoIndex > 0; }
+    bool canRedo() const { return undoIndex + 1 < (int) undoHistory.size(); }
+    /** Compares the current state with the last snapshot and records it when it changed. */
+    void captureUndoIfChanged();
 
     // UI state
     int themeIndex = 1;   // Obsidian Rune
@@ -113,6 +146,18 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    juce::String undoStateString();
+    void applyUndoState (const juce::String& state);
+    std::vector<juce::String> undoHistory;
+    int undoIndex = -1;
+    bool applyingUndo = false;
+
+    // audio routing
+    enum class Route { Internal, Shared, Own };
+    std::array<Route, cp::NumSections> lastRoute {};
+    cp::MasterBus master;
+    juce::AudioBuffer<float> vstBuf, mixBuf;
+    juce::MidiBuffer vstMidi;
     float p (const juce::String& id) const;
 
     juce::SpinLock engineLock, synthLock;

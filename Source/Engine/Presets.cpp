@@ -12,7 +12,7 @@ namespace cp
 const std::vector<ArpPreset>& arpPresets()
 {
     using R = Rate;
-    static const std::vector<ArpPreset> p = {
+    static const std::vector<ArpPreset> p = [] { std::vector<ArpPreset> v = {
         // ---- Harp & Lyre
         { "Harp & Lyre", "Harp Glissando Up",    R::SixteenthT, "0 1 2 3 4 5 6 7 8 9 10 11 0 1 2 3 4 5 6 7 8 9 10 11" },
         { "Harp & Lyre", "Harp Glissando Down",  R::SixteenthT, "11 10 9 8 7 6 5 4 3 2 1 0 11 10 9 8 7 6 5 4 3 2 1 0" },
@@ -278,7 +278,8 @@ const std::vector<ArpPreset>& arpPresets()
         { "Dungeon Ambience", "Glowing Crystals",    R::Sixteenth,  "7 . . 9 . . 8 . . 10 . . 11 . . ." },
         { "Dungeon Ambience", "Underground River",   R::EighthT,    "0 1 2 1 0 1 2 1 0 1 3 1" },
         { "Dungeon Ambience", "Sealed Chamber",      R::Quarter,    "0+1 - - -" },
-    };
+#include "ArpPresetsV5.inc"
+    }; regroupByCategory (v); return v; }();
     return p;
 }
 
@@ -324,7 +325,7 @@ const std::vector<ChordProgression>& chordProgressions()
 {
     using namespace sc;
     using namespace rh;
-    static const std::vector<ChordProgression> p = {
+    static const std::vector<ChordProgression> p = [] { std::vector<ChordProgression> v = {
         // ---- Heroic
         { "Heroic", "Hero's Dawn",            Maj, Half,   { 0, 3, 4, 0 } },
         { "Heroic", "Rise of the Champion",   Min, March,  { 0, 5, 2, 6 } },
@@ -537,7 +538,7 @@ const std::vector<ChordProgression>& chordProgressions()
         { "War & Battle", "Battle Hymn",                  Min,  March, { 0, 5, 6, 0 } },
         { "War & Battle", "Siege of the Fortress",        HMin, Drums, { 0, 5, 3, 4 } },
         { "War & Battle", "Clash of Titans",              Min,  Drums, { 0, 6, 5, 4 } },
-        { "War & Battle", "Cavalry Charge",               Min,  Gallop,{ 0, 6, 5, 6 } },
+        { "War & Battle", "Lancers Advance",              Min,  Gallop,{ 0, 6, 5, 6 } },
         { "War & Battle", "Orc Invasion",                 Phr,  Drums, { 0, 1, 0, 6 } },
         { "War & Battle", "Last Line of Defense",         Min,  Ost,   { 0, 3, 6, 5 } },
         { "War & Battle", "Duel at Dawn",                 Dor,  Antic, { 0, 6, 3, 4 } },
@@ -547,7 +548,8 @@ const std::vector<ChordProgression>& chordProgressions()
         // ---- Single chords / drones
         { "Drones", "Tonic Drone",                     Min,  Sus,   { 0 } },
         { "Drones", "Two-Chord Pendulum",              Min,  Half,  { 0, 5 } },
-    };
+#include "ProgressionsV5.inc"
+    }; regroupByCategory (v); return v; }();
     return p;
 }
 
@@ -669,7 +671,7 @@ Pattern generateChords (std::mt19937& rng, TimeSig ts, Rate rate, int bars)
         /*iv*/  { 0, 4, 5, 6 },       /*v*/  { 0, 5, 3 },   /*VI*/  { 6, 2, 3, 4 }, /*VII*/ { 0, 2, 5 } };
     std::uniform_int_distribution<int> any (0, 1000);
     ChordProgression prog { "Generated", "Generated", 1, 0, {} };
-    int n = std::clamp (bars, 1, 8);
+    int n = std::clamp (bars, 1, kMaxBars);
     int d = any (rng) % 4 == 0 ? 5 : 0;
     for (int i = 0; i < n; ++i)
     {

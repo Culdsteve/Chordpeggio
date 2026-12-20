@@ -7,3 +7,4 @@ cmake-build-*/
 dist/
 *.zip
 !release/*.zip
+selftest*

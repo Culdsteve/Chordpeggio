@@ -1,6 +1,8 @@
 // Command-line renderer: produces audio + MIDI demos from the Chordpeggio engine
 // and runs a few sanity checks. Usage: chordpeggio_render <output-folder>
 #include <set>
+#include <map>
+#include <algorithm>
 #include "../Source/Engine/OfflineRender.h"
 #include "../Source/Engine/Presets.h"
 #include "../Source/Engine/HybridSynth.h"
@@ -157,6 +159,198 @@ static double rms (const std::vector<float>& x, size_t from, size_t to)
     double s = 0; to = std::min (to, x.size());
     for (size_t i = from; i < to; ++i) s += (double) x[i] * x[i];
     return to > from ? std::sqrt (s / (double) (to - from)) : 0.0;
+}
+
+// ---- v5 checks -------------------------------------------------------------
+/** Runs an engine with every section on and random key presses / setting changes, counting
+    note-ons that arrive while the same note is already sounding and notes never switched off. */
+static void stuckNoteFuzz (int& doubleOn, int& leftover)
+{
+    doubleOn = leftover = 0;
+    for (int trial = 0; trial < 60; ++trial)
+    {
+        std::mt19937 r ((unsigned) trial);
+        Engine e;
+        e.prepare (44100);
+        auto& st = e.settings;
+        st.syncToHost = false;
+        st.bpm = 80 + (double) (r() % 100);
+        for (int sec = 0; sec < NumSections; ++sec)
+        {
+            st.section[(size_t) sec].enabled = sec != RecordSection;
+            st.section[(size_t) sec].rate = (Rate) (r() % 6);
+            st.section[(size_t) sec].noteLength = (NoteLength) (r() % 8);
+            st.section[(size_t) sec].density = (float) (r() % 3) * 0.7f;
+        }
+        st.follow = r() % 2;
+        int bo = 4;
+        e.patterns[ArpSection] = makeArpPattern (arpPresets()[r() % arpPresets().size()], st.timeSig, 1);
+        auto& pr = chordProgressions()[r() % chordProgressions().size()];
+        e.patterns[ChordSection] = makeChordPattern (pr, chordRhythms()[r() % chordRhythms().size()], st.timeSig, st.section[ChordSection].rate, bo);
+        st.section[ChordSection].bars = bo;
+        e.patterns[MelodySection] = makeLinePattern (melodyPresets()[r() % melodyPresets().size()], st.timeSig, 4, kMelodyRowOffset, kMelodyRows);
+        e.patterns[BassSection] = makeLinePattern (bassPresets()[r() % bassPresets().size()], st.timeSig, 4, kBassRowOffset, kBassRows);
+        std::map<int, int> depth;
+        std::vector<MidiEvent> in, out;
+        std::vector<int> keys;
+        HostInfo h;
+        for (int b = 0; b < 2400; ++b)
+        {
+            in.clear();
+            if (b < 2000 && r() % 60 == 0) { int k = 48 + (int) (r() % 24); in.push_back (MidiEvent::noteOn (1, k, 100, (int) (r() % 200))); keys.push_back (k); }
+            if (! keys.empty() && (r() % 50 == 0 || b == 2000)) { for (int k : keys) in.push_back (MidiEvent::noteOff (1, k, 255)); keys.clear(); }
+            if (r() % 300 == 0) st.section[r() % 5].channel = (int) (r() % 4);
+            if (r() % 400 == 0) st.section[r() % 5].enabled = ! st.section[r() % 5].enabled;
+            if (r() % 250 == 0) st.section[r() % 5].mute = ! st.section[r() % 5].mute;
+            if (r() % 250 == 0) st.section[r() % 5].solo = ! st.section[r() % 5].solo;
+            std::stable_sort (in.begin(), in.end(), [] (auto& a, auto& b2) { return a.sampleOffset < b2.sampleOffset; });
+            e.process (in, 256, h, out);
+            for (auto& ev : out)
+            {
+                int key = ev.channel() * 128 + ev.data1;
+                if (ev.isNoteOn()) { if (depth[key] > 0) ++doubleOn; ++depth[key]; }
+                else if (ev.isNoteOff() && depth[key] > 0) --depth[key];
+            }
+        }
+        for (auto& [k, d] : depth) leftover += d;
+    }
+}
+
+static void runV5Checks()
+{
+    std::printf ("v5 checks\n");
+    {
+        int dbl, left;
+        stuckNoteFuzz (dbl, left);
+        check (dbl == 0 && left == 0, ("no stuck notes: every note-on gets its note-off (double ons " + std::to_string (dbl)
+                                       + ", left sounding " + std::to_string (left) + ")").c_str());
+    }
+    // the same pitch from two sections at the same instant: the output must read on, off, on
+    {
+        EngineSettings s;
+        s.bpm = 120;
+        for (auto& ss : s.section) ss.enabled = false;
+        s.section[ArpSection].enabled = s.section[MelodySection].enabled = true;
+        s.follow = false;
+        std::array<Pattern, NumSections> pats;
+        SeqNote a; a.start = 0; a.length = 4; a.row = 0; pats[ArpSection].notes = { a };
+        SeqNote m; m.start = 0; m.length = 2; m.row = kMelodyRowOffset; pats[MelodySection].notes = { m };  // the tonic
+        s.section[MelodySection].rate = Rate::Sixteenth;
+        Engine e; e.settings = s; e.patterns = pats; e.prepare (48000);
+        std::vector<MidiEvent> in { MidiEvent::noteOn (1, 60, 100, 0) }, out;
+        HostInfo h;
+        std::vector<MidiEvent> all;
+        for (int b = 0; b < 40; ++b) { e.process (in, 512, h, out); in.clear(); all.insert (all.end(), out.begin(), out.end()); }
+        int depth = 0, maxDepth = 0;
+        for (auto& ev : all) if (ev.data1 == 60) { if (ev.isNoteOn()) maxDepth = std::max (maxDepth, ++depth); else if (ev.isNoteOff()) --depth; }
+        check (maxDepth == 1, "two sections on the same pitch: never two note-ons without a note-off");
+    }
+    // mute / solo
+    {
+        EngineSettings s; s.bpm = 120; s.follow = false;
+        std::array<Pattern, NumSections> pats;
+        pats[ArpSection] = makeArpPattern (arpPresets()[(size_t) findArp ("Mountain Pass")], s.timeSig, 1);
+        pats[ChordSection].notes = { SeqNote { 0, 8, 0 } };
+        s.section[MelodySection].enabled = s.section[BassSection].enabled = false;
+        auto count = [&] (const EngineSettings& st, int sec)
+        {
+            int c = 0;
+            for (auto& n : renderNotes (st, pats, { 60, 64, 67 }, 4.0)) if (n.source == sec) ++c;
+            return c;
+        };
+        auto m = s; m.section[ArpSection].mute = true;
+        check (count (s, ArpSection) > 0 && count (m, ArpSection) == 0 && count (m, ChordSection) > 0, "Mute silences only its section");
+        auto so = s; so.section[ChordSection].solo = true;
+        check (count (so, ArpSection) == 0 && count (so, ChordSection) > 0, "Solo leaves only the soloed section playing");
+    }
+    // knob preview = what plays
+    {
+        EngineSettings s; s.bpm = 120;
+        for (auto& ss : s.section) ss.enabled = false;
+        s.section[MelodySection].enabled = true;
+        std::array<Pattern, NumSections> pats;
+        pats[MelodySection] = makeLinePattern (melodyPresets()[0], s.timeSig, 4, kMelodyRowOffset, kMelodyRows);
+        bool same = true;
+        for (float d : { 0.3f, 0.7f, 1.0f, 1.5f, 2.0f })
+            for (float rest : { 0.0f, 0.4f })
+            {
+                s.section[MelodySection].density = d;
+                s.section[MelodySection].rests = rest;
+                int played = 0;
+                for (auto& n : renderNotes (s, pats, { 60, 64, 67 }, s.section[MelodySection].bars * 4.0)) if (n.source == MelodySection) ++played;
+                int shown = 0;
+                for (auto& p : Engine::previewSection (s, pats[MelodySection], MelodySection))
+                    if (p.state == PreviewNote::Plays || p.state == PreviewNote::Fill) ++shown;
+                if (played != shown) { same = false; std::printf ("    density %.1f rests %.1f: played %d shown %d\n", d, rest, played, shown); }
+            }
+        check (same, "the grid's knob preview shows exactly the notes that play (density, rests, fills)");
+        s.section[MelodySection].density = 0.5f; s.section[MelodySection].rests = 0;
+        int dropped = 0;
+        for (auto& p : Engine::previewSection (s, pats[MelodySection], MelodySection)) if (p.state == PreviewNote::Dropped) ++dropped;
+        check (dropped > 0, "lower Density marks notes as dropped in the preview");
+    }
+    // 16 bars
+    {
+        EngineSettings s; s.section[ArpSection].bars = 16;
+        Engine e; e.settings = s;
+        check (e.totalSteps (ArpSection) == 16 * 16, "sections go up to 16 bars");
+    }
+    // recorded notes keep their section through the pattern text format
+    {
+        Pattern p; SeqNote n; n.start = 1; n.row = 64; n.source = BassSection; p.notes = { n };
+        auto q = Pattern::fromString (p.toString());
+        check (q.notes.size() == 1 && q.notes[0].source == BassSection, "a recorded note's section survives save / load");
+    }
+    // multi-track MIDI
+    {
+        std::vector<MidiTrack> tracks { { "Melody", { TimedNote { 0, 1, 72, 100, MelodySection, 3 } } },
+                                        { "Bass", { TimedNote { 0, 2, 36, 100, BassSection, 4 } } } };
+        auto f = writeMidiTracks (tracks, 120, TimeSig {});
+        bool ok = f.size() > 14 && f[9] == 1 && f[11] == 3;   // format 1, 3 tracks (tempo + 2)
+        check (ok, "song MIDI: format 1 with a tempo track plus one track per section");
+    }
+    // master bus
+    {
+        MixerSettings m;
+        MasterBus bus; bus.prepare (48000);
+        std::vector<float> l (48000), r (48000);
+        for (int i = 0; i < 48000; ++i) l[i] = r[i] = 1.6f * (float) std::sin (2 * 3.14159 * 220 * i / 48000.0);
+        bus.process (m, l.data(), r.data(), 48000);
+        float pk = 0; for (int i = 4800; i < 48000; ++i) pk = std::max (pk, std::abs (l[i]));
+        check (pk <= dbToGain (m.limiterCeilingDb) + 1e-4f, ("limiter keeps a hot mix under the ceiling (peak " + std::to_string (pk) + ")").c_str());
+        MasterBus b2; b2.prepare (48000);
+        MixerSettings m2; m2.rumbleHz = 80; m2.limiterOn = false; m2.compRatio = 1; m2.compMakeupDb = 0; m2.mudDb = 0;
+        for (int i = 0; i < 48000; ++i) l[i] = r[i] = 0.5f * (float) std::sin (2 * 3.14159 * 25 * i / 48000.0);
+        b2.process (m2, l.data(), r.data(), 48000);
+        double e2 = 0; for (int i = 24000; i < 48000; ++i) e2 += l[i] * l[i];
+        double rmsOut = std::sqrt (e2 / 24000);
+        check (rmsOut < 0.5 / std::sqrt (2.0) * 0.2, "rumble filter removes 25 Hz rumble (-14 dB or more)");
+    }
+    // loudness: a sample of factory sounds land within a few dB of each other
+    {
+        const char* names[] = { "Elven Flute", "Low Brass", "War Horns", "Concert Harp", "String Ensemble", "Taiko War Drums", "Sub Drone Bass" };
+        double lo = 1e9, hi = -1e9;
+        for (auto* nm : names)
+        {
+            const SynthPreset* sp = nullptr;
+            for (auto& x : synthPresets()) if (std::string (x.name) == nm) sp = &x;
+            if (sp == nullptr) continue;
+            HybridSynth sy; sy.prepare (44100, 256); sy.params = sp->params;
+            std::vector<float> L (256), R (256);
+            double sum = 0; long cnt = 0;
+            for (int b = 0; b < 44100 * 2 / 256; ++b)
+            {
+                std::vector<MidiEvent> ev;
+                if (b % 86 == 0) for (int n : { 48, 60, 64, 67 }) ev.push_back (MidiEvent::noteOn (1, n, 100, 0));
+                if (b % 86 == 70) for (int n : { 48, 60, 64, 67 }) ev.push_back (MidiEvent::noteOff (1, n, 0));
+                sy.render (ev, L.data(), R.data(), 256);
+                for (int i = 0; i < 256; ++i) { sum += 0.5 * (L[i] * L[i] + R[i] * R[i]); ++cnt; }
+            }
+            double db = 10 * std::log10 (sum / cnt + 1e-12);
+            lo = std::min (lo, db); hi = std::max (hi, db);
+        }
+        check (hi - lo < 12.0, ("factory sounds are level-matched (spread " + std::to_string (hi - lo) + " dB)").c_str());
+    }
 }
 
 static void runChecks()
@@ -462,216 +656,154 @@ static void runChecks()
     }
     check (e.getRecState() == Engine::RecState::Idle, "recording stops after its bar count");
     check (e.patterns[RecordSection].notes.size() == 16, "record captured the 16 arp notes");
+    bool allTagged = true;
+    for (auto& n : e.patterns[RecordSection].notes) allTagged = allTagged && n.source == ArpSection;
+    check (allTagged, "recorded notes remember they came from the Arp (played back on its instrument)");
+
+    runV5Checks();
 }
 
 int main (int argc, char** argv)
 {
     runChecks();
+    if (argc > 1 && std::string (argv[1]) == "--checks-only") return failures == 0 ? 0 : 1;
     std::string dir = argc > 1 ? argv[1] : ".";
-    std::vector<Demo> demos;
-    // keys as MIDI roots: D=50/62, G=55, E=52, Bb=58, C#=49, A=57, F#=54, F=53
+    std::printf ("\nRendering v5 demos to %s\n", dir.c_str());
+    // The plugin's default mix: section faders and pans, master EQ / compressor / limiter on.
+    MixerSettings mix;
+    mix.volumeDb = { -3.0f, -4.0f, 0.0f, -1.0f, -2.0f };
+    mix.pan = { 0.15f, -0.1f, 0.0f, -0.15f, 0.0f };
 
-    { Demo d; d.file = "01_kingdom_overworld_pizzicato"; d.s.bpm = 112; d.s.scale = 0;
-      setArp (d, "Overworld", 1); setChords (d, "World Map", nullptr); d.held = { 62 };
-      d.synthName = "Pizzicato"; demos.push_back (d); }
-
-    { Demo d; d.file = "02_tavern_jig_mandolin"; d.s.bpm = 132; d.s.scale = 7;
-      setArp (d, "Jig", 1); setChords (d, "Tavern Round", "Ostinato Pulse"); d.held = { 55 };
-      d.synthName = "Bard's Mandolin"; demos.push_back (d); }
-
-    { Demo d; d.file = "03_elven_forest_harp"; d.s.bpm = 84; d.s.scale = 6; d.s.chordType = ChordType::Add9;
-      setArp (d, "Elven Shimmer", 1); setChords (d, "Elven City", nullptr); d.held = { 52 };
-      d.synthName = "Concert Harp"; demos.push_back (d); }
-
-    { Demo d; d.file = "04_dragon_battle_low_brass"; d.s.bpm = 152; d.s.scale = 1;
-      setArp (d, "Battle Charge", 1); setChords (d, "Clash of Armies", nullptr); d.held = { 50 };
-      d.s.section[ArpSection].octave = -1; d.synthName = "Low Brass"; demos.push_back (d); }
-
-    { Demo d; d.file = "05_royal_coronation_brass"; d.s.bpm = 100; d.s.scale = 0;
-      setArp (d, "Royal Fanfare", 1); setChords (d, "Coronation Hymn", nullptr); d.held = { 58 };
-      d.synthName = "Brass Fanfare"; demos.push_back (d); }
-
-    { Demo d; d.file = "06_haunted_crypt_glass"; d.s.bpm = 72; d.s.scale = 2;
-      setArp (d, "Haunted Crypt", 1); setChords (d, "Haunted Crypt", nullptr); d.held = { 61 };
-      d.synthName = "Glass Harmonica"; demos.push_back (d); }
-
-    { Demo d; d.file = "07_requiem_cathedral_choir"; d.s.bpm = 66; d.s.scale = 1; d.s.voicing = Voicing::Orchestral;
-      d.s.section[ArpSection].enabled = false; setChords (d, "Requiem", nullptr); d.held = { 62 };
-      d.synthName = "Cathedral Choir"; demos.push_back (d); }
-
-    { Demo d; d.file = "08_desert_kingdom_oboe"; d.s.bpm = 104; d.s.scale = 11; d.s.arpMode = ArpMode::ScaleSteps;
-      setArp (d, "Snake Charmer", 1); setChords (d, "Desert Kingdom", nullptr); d.held = { 64 };
-      d.synthName = "Oboe"; demos.push_back (d); }
-
-    { Demo d; d.file = "09_frozen_peaks_crystal"; d.s.bpm = 76; d.s.scale = 1; d.s.chordType = ChordType::Sus2;
-      setArp (d, "Frozen Lake", 1); setChords (d, "Frozen Peaks", nullptr); d.held = { 54 };
-      d.synthName = "Crystal Cave"; demos.push_back (d); }
-
-    { Demo d; d.file = "10_final_boss_spiccato"; d.s.bpm = 164; d.s.scale = 2; d.s.chordType = ChordType::EpicFifths;
-      setArp (d, "Boss Ostinato", 1); setChords (d, "Final Battle", nullptr); d.held = { 52 };
-      d.s.section[ArpSection].octave = -1; d.synthName = "Spiccato Strings"; demos.push_back (d); }
-
-    { Demo d; d.file = "11_invert_and_vary_lute"; d.s.bpm = 96; d.s.scale = 4; std::mt19937 rng (5);
-      setArp (d, "Lute Fingerpicking", 4);
-      d.pats[ArpSection] = invertArp (d.pats[ArpSection], rng, 16, 4, -1, 11);
-      d.pats[ArpSection] = varyArp (d.pats[ArpSection], rng, 16, 4, 3, 11);
-      setChords (d, "Minstrel's Lay", nullptr);
-      d.pats[ChordSection] = varyChords (d.pats[ChordSection], rng, 16, 4, 2, 13);
-      d.held = { 57 }; d.synthName = "Lute"; demos.push_back (d); }
-
-    { Demo d; d.file = "13_cutscene_prologue"; d.s.bpm = 70; d.s.scale = 1; d.s.chordType = ChordType::Add9;
-      setArp (d, "Slow Bloom", 2); setChords (d, "Prologue", nullptr); d.held = { 50 };
-      d.synthName = "Cutscene Strings Swell"; demos.push_back (d); }
-
-    { Demo d; d.file = "14_ambient_misty_ruins"; d.s.bpm = 60; d.s.scale = 5; d.s.chordType = ChordType::Sus2;
-      d.s.section[ArpSection].enabled = false; setChords (d, "Misty Ruins", nullptr); d.held = { 52 };
-      d.synthName = "Misty Vale"; demos.push_back (d); }
-
-    { Demo d; d.file = "15_cutscene_starlit_camp"; d.s.bpm = 72; d.s.scale = 6;
-      setArp (d, "Drifting Motes", 2); setChords (d, "Starlit Camp", nullptr); d.held = { 53 };
-      d.synthName = "Starlit Sky"; demos.push_back (d); }
-
-    { Demo d; d.file = "16_fx_spell_cast"; d.s.bpm = 100; d.s.scale = 6; d.bars = 2;
-      setArp (d, "Spell Glissando Up", 1); setChords (d, "Spell Chord", nullptr); d.held = { 62 };
-      d.synthName = "FX Spell Cast"; demos.push_back (d); }
-
-    { Demo d; d.file = "17_fx_fairy_sparkle"; d.s.bpm = 96; d.s.scale = 9; d.bars = 2;
-      setArp (d, "Sparkle Burst", 1); setChords (d, "Fairy Ring Chords", nullptr); d.held = { 64 };
-      d.s.section[ArpSection].octave = 1; d.synthName = "FX Fairy Sparkle"; demos.push_back (d); }
-
-    { Demo d; d.file = "18_fx_portal_swirl"; d.s.bpm = 90; d.s.scale = 14; d.bars = 2;
-      setArp (d, "Portal Spiral", 1); setChords (d, "Portal Opens", nullptr); d.held = { 60 };
-      d.synthName = "FX Portal Swirl"; demos.push_back (d); }
-
-    { Demo d; d.file = "19_fx_healing_light"; d.s.bpm = 80; d.s.scale = 6; d.bars = 2;
-      setArp (d, "Healing Cascade", 1); setChords (d, "Spell Chord", nullptr); d.held = { 55 };
-      d.synthName = "FX Healing Light"; demos.push_back (d); }
-
-    { Demo d; d.file = "20_fx_thunder_strike"; d.s.bpm = 70; d.s.scale = 12; d.bars = 2;
-      setArp (d, "Thunder Roll", 1); setChords (d, "Curse Chord", nullptr); d.held = { 50 };
-      d.s.section[ArpSection].octave = -2; d.synthName = "FX Thunder Strike"; demos.push_back (d); }
-
-    std::printf ("\nRendering demos to %s\n", dir.c_str());
-    for (auto& d : demos)
-    {
-        double quarters = d.bars * d.s.timeSig.quartersPerBar() * 2; // two passes of a 4-bar loop
-        std::vector<float> l, r;
-        renderAudio (d.s, d.pats, synth (d.synthName), d.held, quarters, 44100, 3.0, l, r);
-        float peak = 0; for (auto x : l) peak = std::max (peak, std::abs (x));
-        normalize (l, r);
-        save (dir + "/" + d.file + ".wav", writeWav (l, r, 44100));
-        auto notes = renderNotes (d.s, d.pats, d.held, quarters);
-        save (dir + "/" + d.file + ".mid", writeMidiFile (notes, d.s.bpm, d.s.timeSig));
-        std::printf ("  %-32s %5zu notes  peak %.2f  synth: %s\n", d.file.c_str(), notes.size(), peak, d.synthName);
-    }
-
-
-    // ---- v4: full band (Melody + Arp + Chord + Bass), dungeon, undead, monsters, treasure, royal, battle
     std::vector<Band> bands;
-    { auto b = newBand ("21_band_heros_call", 100, 62); bandLine (b, MelodySection, "Hero's Call"); bandArp (b, "Lute Fingerpicking");
-      bandChords (b, "Hero's Dawn"); bandLine (b, BassSection, "Root & Fifth Halves");
-      b.sounds = { "Concert Harp", "String Ensemble", "Concert Harp", "Solo Horn Call", "Cello & Bass Section" }; bands.push_back (b); }
-    { auto b = newBand ("22_dungeon_crawl", 92, 57); bandLine (b, MelodySection, "Dungeon Crawl"); bandArp (b, "Crypt Crawl");
-      bandChords (b, "Endless Corridors"); bandLine (b, BassSection, "Creeping Bass");
-      b.sounds = { "Pizzicato", "Dungeon Depths", "Concert Harp", "Oboe", "Contrabass Pizzicato" }; bands.push_back (b); }
-    { auto b = newBand ("23_undead_lich_king", 72, 61); bandLine (b, MelodySection, "Lich King"); bandArp (b, "Lich Chimes");
-      bandChords (b, "Lich's Throne"); bandLine (b, BassSection, "Giant's Footsteps");
-      b.sounds = { "Bone Chimes", "Lich Throne", "Concert Harp", "Undead Choir", "Low Choir Bass" }; bands.push_back (b); }
-    { auto b = newBand ("24_undead_skeleton_waltz", 138, 57); b.s.timeSig.num = 3;
-      bandLine (b, MelodySection, "Skeleton Waltz"); bandArp (b, "Skeleton Xylophone");
-      bandChords (b, "Skeleton Dance", "Waltz 1-2-3"); bandLine (b, BassSection, "Vampire Waltz");
-      b.sounds = { "Marimba", "Pizzicato", "Concert Harp", "Marimba", "Contrabass Pizzicato" }; bands.push_back (b); }
-    { auto b = newBand ("25_undead_vampires_ball", 126, 55); bandLine (b, MelodySection, "Vampire's Ball"); bandArp (b, "Vampire Toccata");
-      bandChords (b, "Blood Moon"); bandLine (b, BassSection, "Vampire Waltz");
-      b.sounds = { "Harpsichord", "Vampire Castle Organ", "Concert Harp", "Solo Violin", "Low Strings" }; bands.push_back (b); }
-    { auto b = newBand ("26_monster_troll_bridge", 92, 52); bandLine (b, MelodySection, "Troll Stomp"); bandArp (b, "Troll Bridge");
-      bandChords (b, "Troll Cave"); bandLine (b, BassSection, "Troll Steps");
-      b.sounds = { "Bassoon", "Low Brass", "Concert Harp", "Tuba", "Big Bass Drum" }; bands.push_back (b); }
-    { auto b = newBand ("27_monster_dragons_lair", 148, 57); bandLine (b, MelodySection, "Dragon Slayer"); bandArp (b, "Dragon's Breath");
-      bandChords (b, "Dragon's Lair"); bandLine (b, BassSection, "Doom Chug");
-      b.sounds = { "Spiccato Strings", "Dragon Hoard Glimmer", "Concert Harp", "War Horns", "Low Brass" }; bands.push_back (b); }
-    { auto b = newBand ("28_treasure_golden_hoard", 96, 55); bandLine (b, MelodySection, "Gold Hoard"); bandArp (b, "Golden Hoard");
-      bandChords (b, "Golden Hoard"); bandLine (b, BassSection, "Root & Fifth Halves");
-      b.sounds = { "FX Gold Coins", "Dragon Hoard Glimmer", "Concert Harp", "Celesta", "Harp Bass" }; bands.push_back (b); }
-    { auto b = newBand ("29_royal_grand_coronation", 96, 58); bandLine (b, MelodySection, "Coronation Theme"); bandArp (b, "Fanfare Triplets");
-      bandChords (b, "Grand Coronation"); bandLine (b, BassSection, "Coronation Steps");
-      b.sounds = { "Herald Brass Section", "Coronation Organ", "Concert Harp", "Royal Trumpets", "Tuba" }; bands.push_back (b); }
-    { auto b = newBand ("30_royal_palace_ballroom", 120, 55); b.s.timeSig.num = 3;
-      bandLine (b, MelodySection, "Noble Court Dance"); bandArp (b, "Ballroom Glide");
-      bandChords (b, "Palace Ballroom", "Waltz 1-2-3"); bandLine (b, BassSection, "Minuet Steps");
-      b.sounds = { "Court Harpsichord Duo", "Court Strings", "Concert Harp", "Solo Violin", "Contrabass Pizzicato" }; bands.push_back (b); }
-    { auto b = newBand ("31_battle_call_to_arms", 150, 50); bandLine (b, MelodySection, "Call to Arms"); bandArp (b, "Spear Line");
-      bandChords (b, "Battle Hymn"); bandLine (b, BassSection, "Battle Ostinato");
-      b.sounds = { "Spiccato Strings", "Battle Choir", "Concert Harp", "War Horns", "Low Strings" }; bands.push_back (b); }
-    { auto b = newBand ("32_battle_drums_taiko", 120, 50); b.s.section[ChordSection].enabled = false;
-      bandArp (b, "Taiko Ensemble"); bandLine (b, BassSection, "Taiko War Drums");
-      b.sounds = { "War Toms", "String Ensemble", "Concert Harp", "Solo Horn Call", "Taiko War Drum" }; bands.push_back (b); }
-    { auto b = newBand ("33_battle_drums_marching_army", 112, 48); b.s.section[ChordSection].enabled = false;
-      bandArp (b, "Marching Snares"); bandLine (b, BassSection, "Battle March Drums");
-      b.sounds = { "Marching Snare", "String Ensemble", "Concert Harp", "Solo Horn Call", "Big Bass Drum" }; bands.push_back (b); }
-    { auto b = newBand ("34_battle_siege_of_the_fortress", 120, 57); bandLine (b, MelodySection, "Siege March"); bandArp (b, "Siege Hits");
-      bandChords (b, "Siege of the Fortress"); bandLine (b, BassSection, "Siege Drums");
-      b.sounds = { "War Toms", "Epic Brass Stabs", "Concert Harp", "War Horns", "Taiko War Drum" }; bands.push_back (b); }
-    { auto b = newBand ("35_ambient_dungeon_depths", 56, 50); b.s.section[ArpSection].enabled = false;
-      bandChords (b, "Endless Corridors"); bandLine (b, BassSection, "Abyss Rumble");
-      b.sounds = { "Dungeon Depths", "Dungeon Depths", "Concert Harp", "Solo Horn Call", "Abyssal Rumble" }; bands.push_back (b); }
-    { auto b = newBand ("36_ambient_haunted_halls", 60, 54); bandArp (b, "Haunted Halls", 2); bandChords (b, "Haunted Halls");
-      b.sounds = { "Bone Chimes", "Haunted Halls", "Concert Harp", "Solo Horn Call", "Low Strings" }; bands.push_back (b); }
-    { auto b = newBand ("37_ambient_underground_lake", 62, 55); bandArp (b, "Underground River", 2); bandChords (b, "Underground Lake");
-      b.sounds = { "FX Water Drip", "Underground Lake", "Concert Harp", "Solo Horn Call", "Low Strings" }; bands.push_back (b); }
-    // dungeon sound effects (one sound on Arp + Chord)
+    auto add = [&] (Band b, std::array<const char*, NumSections> sounds) { b.sounds = sounds; bands.push_back (b); };
+    // sounds order: Arp, Chord, Record, Melody, Bass
+    { auto b = newBand ("01_band_paladins_vow", 96, 62); bandLine (b, MelodySection, "Paladin's Vow"); bandArp (b, "Harp Moonlight");
+      bandChords (b, "Oath of the Paladin"); bandLine (b, BassSection, "Royal Steps");
+      add (b, { "Concert Harp", "Hall Strings Soft", "Concert Harp", "Heroic Lead", "Tuba Section" }); }
+    { auto b = newBand ("02_band_wings_of_valor", 112, 55); bandLine (b, MelodySection, "Wings of Valor"); bandArp (b, "Pulsing Eighths");
+      bandChords (b, "Sunrise Over the Keep"); bandLine (b, BassSection, "Grand Stairs");
+      add (b, { "Spiccato Strings", "String Ensemble", "Concert Harp", "Horn Section Warm", "Cello & Bass Section" }); }
+    { auto b = newBand ("03_band_inn_by_the_river", 104, 55); bandLine (b, MelodySection, "Inn by the River"); bandArp (b, "Troubadour Picking");
+      bandChords (b, "Hearth and Home"); bandLine (b, BassSection, "Folk Two-Step");
+      add (b, { "Elven Lute", "Hurdy-Gurdy Drone", "Concert Harp", "Bard's Fiddle", "Contrabass Pizzicato" }); }
+    { auto b = newBand ("04_band_silverwood_elves", 76, 52); bandLine (b, MelodySection, "Silverwood"); bandArp (b, "Moonwell");
+      bandChords (b, "Silver Leaves"); bandLine (b, BassSection, "Fifth Below Pedal");
+      add (b, { "Kantele", "Aurora Veil", "Concert Harp", "Elven Flute", "Harp Bass" }); }
+    { auto b = newBand ("05_royal_coronation_trumpets", 92, 58); bandLine (b, MelodySection, "Coronation Trumpets"); bandArp (b, "Herald's Call");
+      bandChords (b, "Crown Jewels"); bandLine (b, BassSection, "Royal Steps");
+      add (b, { "Royal Trumpets", "Coronation Organ", "Concert Harp", "Victory Brass", "Tuba Section" }); }
+    { auto b = newBand ("06_royal_throne_room_waltz", 120, 53); b.s.timeSig.num = 3;
+      bandLine (b, MelodySection, "Royal Procession"); bandArp (b, "Throne Room Waltz");
+      bandChords (b, "The Regent's Council", "Waltz 1-2-3"); bandLine (b, BassSection, "Minuet Bass");
+      add (b, { "Court Harpsichord Duo", "Court Strings", "Concert Harp", "Violins Legato", "Cello & Bass Section" }); }
+    { auto b = newBand ("07_battle_rally_the_troops", 140, 50); bandLine (b, MelodySection, "Rally the Troops"); bandArp (b, "Cavalry Charge");
+      bandChords (b, "Charge of the Knights"); bandLine (b, BassSection, "Thundering Hooves");
+      add (b, { "Spiccato Strings", "Battle Choir", "Concert Harp", "Victory Brass", "Low Brass" }); }
+    { auto b = newBand ("08_battle_final_boss", 160, 49); bandLine (b, MelodySection, "War Cry"); bandArp (b, "Final Boss Run");
+      bandChords (b, "The Dark Lord Rises"); bandLine (b, BassSection, "Boss Phase Two");
+      add (b, { "Tremolo Strings", "Battle Choir", "Concert Harp", "Heroic Lead", "Tuba Section" }); }
+    { auto b = newBand ("09_drums_legion_march", 100, 50); b.s.section[ChordSection].enabled = false;
+      bandArp (b, "Legion March"); bandLine (b, BassSection, "Doom Drums");
+      add (b, { "Frame Drum Deep", "String Ensemble", "Concert Harp", "Solo Horn Call", "Taiko War Drum" }); }
+    { auto b = newBand ("10_drums_orc_war_band", 126, 48); b.s.section[ChordSection].enabled = false;
+      bandArp (b, "Orc War Drums"); bandLine (b, BassSection, "Ritual War Drums");
+      add (b, { "War Toms", "String Ensemble", "Concert Harp", "Solo Horn Call", "Big Bass Drum" }); }
+    { auto b = newBand ("11_dungeon_labyrinth", 80, 50); bandLine (b, MelodySection, "Labyrinth Turn"); bandArp (b, "Torch-Lit Stair");
+      bandChords (b, "Forgotten Catacomb"); bandLine (b, BassSection, "Crawling Dread");
+      add (b, { "Pizzicato", "Torchlit Corridors", "Concert Harp", "Bassoon Reedy", "Contrabass Pizzicato" }); }
+    { auto b = newBand ("12_undead_lichs_phylactery", 66, 49); bandLine (b, MelodySection, "Necromancer's Litany"); bandArp (b, "Crypt Lantern");
+      bandChords (b, "Lich's Phylactery"); bandLine (b, BassSection, "Deep Below");
+      add (b, { "Bone Chimes", "Undead Choir", "Concert Harp", "Monks Low Chant", "Sub Drone Bass" }); }
+    { auto b = newBand ("13_undead_graveyard_waltz", 96, 57); b.s.timeSig.num = 3;
+      bandLine (b, MelodySection, "Graveyard Waltz"); bandArp (b, "Rattling Bones");
+      bandChords (b, "Skeleton Legion", "Waltz 1-2-3"); bandLine (b, BassSection, "Zombie Shuffle");
+      add (b, { "Marimba", "Vampire Castle Organ", "Concert Harp", "Glass Harmonica", "Contrabass Pizzicato" }); }
+    { auto b = newBand ("14_monster_spider_queen", 88, 51); bandLine (b, MelodySection, "Spider Queen"); bandArp (b, "Creeping Shadow");
+      bandChords (b, "Wyvern Nest"); bandLine (b, BassSection, "Lurking Horror");
+      add (b, { "Pizzicato", "Spider Den", "Concert Harp", "Solo Violin", "Low Strings" }); }
+    { auto b = newBand ("15_monster_troll_bridge", 84, 48); bandLine (b, MelodySection, "Ogre Stomp"); bandArp (b, "Beast Awakens");
+      bandChords (b, "Troll Bridge"); bandLine (b, BassSection, "Giant's Footfall");
+      add (b, { "War Toms", "Low Brass", "Concert Harp", "Bassoon Reedy", "Tuba Section" }); }
+    { auto b = newBand ("16_treasure_level_up", 120, 60); bandLine (b, MelodySection, "Level Up"); bandArp (b, "Chest Opens");
+      bandChords (b, "Gleaming Hoard"); bandLine (b, BassSection, "Root Swell");
+      add (b, { "Crystal Chimes", "String Ensemble", "Concert Harp", "Victory Brass", "Cello & Bass Section" }); }
+    { auto b = newBand ("17_cutscene_the_prophecy", 64, 50); bandLine (b, MelodySection, "The Prophecy"); bandArp (b, "Slow Revelation", 2);
+      bandChords (b, "Prophecy Revealed"); bandLine (b, BassSection, "Slow Tide");
+      add (b, { "Concert Harp", "Velvet Twilight Pad", "Concert Harp", "Boy Soprano", "Low Choir Bass" }); }
+    { auto b = newBand ("18_cutscene_farewell_at_the_docks", 70, 55); bandLine (b, MelodySection, "Reunion"); bandArp (b, "Memories", 2);
+      bandChords (b, "Farewell at the Docks"); bandLine (b, BassSection, "Heartbeat Bass");
+      add (b, { "Music Box", "Hall Strings Soft", "Concert Harp", "Solo Cello Expressive", "Low Strings" }); }
+    { auto b = newBand ("19_ambient_echoing_abyss", 56, 49); bandArp (b, "Dripping Cave", 2);
+      bandChords (b, "Echoing Abyss"); bandLine (b, BassSection, "Distant Thunder");
+      add (b, { "FX Water Drip", "Aurora Veil", "Concert Harp", "Solo Horn Call", "Sub Drone Bass" }); }
     struct Fx { const char* file; const char* arp; const char* prog; const char* sound; double bpm; int root; int oct; };
-    for (auto fx : { Fx { "38_fx_dragon_roar", "Beast Stalking", "Curse Chord", "FX Dragon Roar", 60, 50, -1 },
-                     Fx { "39_fx_ghost_wail", "Wraith Swirl", "Curse Chord", "FX Ghost Wail", 64, 52, 0 },
-                     Fx { "40_fx_skeleton_rattle", "Bone Rattle", "Curse Chord", "FX Skeleton Rattle", 120, 57, 0 },
-                     Fx { "41_fx_gold_coins", "Coin Shower", "Spell Chord", "FX Gold Coins", 110, 53, 1 },
-                     Fx { "42_fx_chest_open", "Chest Opening", "Spell Chord", "FX Chest Open", 100, 53, 0 },
-                     Fx { "43_fx_lightning_bolt", "Lightning Bolt", "Spell Chord", "FX Lightning Bolt", 100, 50, 0 },
-                     Fx { "44_fx_necrotic_blast", "Dark Portal", "Curse Chord", "FX Necrotic Blast", 96, 49, 0 },
-                     Fx { "45_fx_stone_door", "Siege Hits", "Curse Chord", "FX Stone Door", 60, 48, -1 } })
+    for (auto fx : { Fx { "20_fx_healing_glow", "Mana Fountain", "Floating Islands", "FX Healing Glow", 90, 52, 0 },
+                     Fx { "21_fx_secret_passage", "Far-Off Chains", "Hidden Rune Door", "FX Secret Passage", 70, 50, 0 },
+                     Fx { "22_fx_lightning_crack", "Teleport", "Wizard's Tower", "FX Lightning Crack", 100, 50, 0 },
+                     Fx { "23_fx_skeleton_clatter", "Rattling Bones", "Skeleton Legion", "FX Skeleton Clatter", 110, 57, 0 } })
     {
         auto b = newBand (fx.file, fx.bpm, fx.root); b.bars = 2;
         bandArp (b, fx.arp); bandChords (b, fx.prog);
         b.s.section[ArpSection].octave = fx.oct;
+        b.s.section[ChordSection].enabled = false;
         b.sounds = { fx.sound, fx.sound, fx.sound, fx.sound, fx.sound };
         bands.push_back (b);
     }
 
-    for (auto& b : bands)
+    auto renderBand = [&] (const Band& b, bool recordOnly, const std::string& file, const MixerSettings* m)
     {
         double quarters = b.bars * b.s.timeSig.quartersPerBar() * 2;
         std::array<SynthParams, NumSections> sp;
         for (int i = 0; i < NumSections; ++i) sp[(size_t) i] = synth (b.sounds[(size_t) i]);
         std::vector<float> l, r;
-        renderAudioMulti (b.s, b.pats, sp, b.held, quarters, 44100, 3.0, l, r);
+        renderAudioMulti (b.s, b.pats, sp, recordOnly ? std::vector<int>{} : b.held, quarters, 44100, 3.0, l, r, recordOnly, m);
         float peak = 0; for (auto x : l) peak = std::max (peak, std::abs (x));
         normalize (l, r);
-        save (dir + "/" + b.file + ".wav", writeWav (l, r, 44100));
+        save (dir + "/" + file + ".wav", writeWav (l, r, 44100));
+        return peak;
+    };
+
+    for (auto& b : bands)
+    {
+        float peak = renderBand (b, false, b.file, &mix);
+        double quarters = b.bars * b.s.timeSig.quartersPerBar() * 2;
         auto notes = renderNotes (b.s, b.pats, b.held, quarters);
-        save (dir + "/" + b.file + ".mid", writeMidiFile (notes, b.s.bpm, b.s.timeSig, 1, true));
-        int per[NumSections] = {};
-        for (auto& n : notes) if (n.source >= 0) ++per[n.source];
-        std::printf ("  %-32s %5zu notes (mel %d arp %d chd %d bas %d) peak %.2f\n", b.file.c_str(), notes.size(),
-                     per[MelodySection], per[ArpSection], per[ChordSection], per[BassSection], peak);
+        // One format-1 MIDI file per demo, one track per section (like "Song MIDI" in the plugin).
+        std::vector<MidiTrack> tracks;
+        for (int s : { MelodySection, ArpSection, ChordSection, BassSection })
+        {
+            MidiTrack t; t.name = std::string (s == MelodySection ? "Melody" : s == ArpSection ? "Arp" : s == ChordSection ? "Chord" : "Bass") + " - " + b.sounds[(size_t) s];
+            for (auto& n : notes) if (n.source == s) t.notes.push_back (n);
+            if (! t.notes.empty()) tracks.push_back (t);
+        }
+        save (dir + "/" + b.file + ".mid", writeMidiTracks (tracks, b.s.bpm, b.s.timeSig, b.file));
+        std::printf ("  %-36s %5zu notes in %zu tracks, peak %.2f\n", b.file.c_str(), notes.size(), tracks.size(), peak);
         if (peak < 0.01f) { std::printf ("    SILENT demo\n"); ++failures; }
     }
 
-    // Record demo: capture the tavern jig's output, quantized, then replay it on the music box.
+    // Record playback with every note on its own section's instrument (v5): record the
+    // Paladin band, then play the take back from the Record section alone.
     {
-        auto& src = demos[1];
-        double quarters = 16;
-        auto notes = renderNotes (src.s, src.pats, src.held, quarters);
-        EngineSettings s = src.s;
-        s.section[RecordSection].rate = Rate::Sixteenth;
-        s.section[RecordSection].bars = 4;
-        std::array<Pattern, NumSections> pats;
-        pats[RecordSection] = notesToRecordPattern (notes, rateToQuarters (Rate::Sixteenth));
-        std::vector<float> l, r;
-        renderAudio (s, pats, synth ("Music Box"), {}, quarters * 2, 44100, 2.5, l, r, true);
-        normalize (l, r);
-        save (dir + "/12_recorded_take_music_box.wav", writeWav (l, r, 44100));
-        save (dir + "/12_recorded_take_music_box.mid", writeMidiFile (notes, s.bpm, s.timeSig));
-        std::printf ("  %-32s %5zu notes  synth: Music Box (record playback)\n", "12_recorded_take_music_box", notes.size());
+        Band b = bands[0];
+        double quarters = b.bars * b.s.timeSig.quartersPerBar();
+        auto notes = renderNotes (b.s, b.pats, b.held, quarters);
+        b.pats[RecordSection] = notesToRecordPattern (notes, rateToQuarters (Rate::Sixteenth));
+        b.s.section[RecordSection].rate = Rate::Sixteenth;
+        b.s.section[RecordSection].bars = b.bars;
+        b.s.section[RecordSection].enabled = true;
+        b.file = "24_record_playback_each_section_its_own_instrument";
+        float peak = renderBand (b, true, b.file, &mix);
+        std::printf ("  %-36s %5zu recorded notes, peak %.2f\n", b.file.c_str(), notes.size(), peak);
+        if (peak < 0.01f) ++failures;
+    }
+    // Mixer before / after: the same band with the master section bypassed and on.
+    {
+        Band b = bands[6];
+        MixerSettings raw; raw.masterOn = false;
+        renderBand (b, false, "25_mixer_before_master_bypassed", &raw);
+        MixerSettings tamed = mix; tamed.rumbleHz = 45; tamed.mudDb = -4; tamed.hissHz = 12000; tamed.compThreshDb = -22; tamed.compRatio = 3;
+        renderBand (b, false, "26_mixer_after_master_tamed", &tamed);
+        std::printf ("  25/26 mixer before/after rendered\n");
     }
 
     std::printf ("\n%s (%d failures)\n", failures ? "CHECKS FAILED" : "All checks passed", failures);

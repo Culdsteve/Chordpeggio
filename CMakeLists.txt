@@ -18,13 +18,16 @@ add_library (chordpeggio_engine STATIC
     Source/Engine/LinePresets.cpp
     Source/Engine/Engine.cpp
     Source/Engine/HybridSynth.cpp
-    Source/Engine/OfflineRender.cpp)
+    Source/Engine/OfflineRender.cpp
+    Source/Engine/Mixer.cpp)
 target_include_directories (chordpeggio_engine PUBLIC Source/Engine)
 set_target_properties (chordpeggio_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # Command-line demo renderer + self tests
 add_executable (chordpeggio_render Tools/render_demos.cpp)
 target_link_libraries (chordpeggio_render PRIVATE chordpeggio_engine)
+add_executable (measure_loudness Tools/measure_loudness.cpp)
+target_link_libraries (measure_loudness PRIVATE chordpeggio_engine)
 enable_testing()
 add_test (NAME engine_checks COMMAND chordpeggio_render ${CMAKE_BINARY_DIR}/demo_out)
 
@@ -72,6 +75,7 @@ target_sources (Chordpeggio PRIVATE
     Source/Plugin/PluginEditor.cpp
     Source/Plugin/SequencerGrid.cpp
     Source/Plugin/SectionPanel.cpp
+    Source/Plugin/MixerPanel.cpp
     Source/Plugin/SynthPanel.cpp
     Source/Plugin/Theme.cpp
     Source/Plugin/InstrumentHost.cpp
@@ -129,6 +133,8 @@ if (CHORDPEGGIO_BUILD_SELFTEST)
         Source/Plugin/PluginEditor.cpp
         Source/Plugin/SequencerGrid.cpp
         Source/Plugin/SectionPanel.cpp
+        Source/Plugin/MixerPanel.cpp
+    Source/Plugin/MixerPanel.cpp
         Source/Plugin/SynthPanel.cpp
         Source/Plugin/Theme.cpp
         Source/Plugin/InstrumentHost.cpp

@@ -3,6 +3,7 @@
 // Used by the plugin's MIDI/MP3 export and by the command-line demo renderer.
 #include "Engine.h"
 #include "HybridSynth.h"
+#include "Mixer.h"
 #include <string>
 #include <vector>
 
@@ -27,12 +28,20 @@ void renderAudio (const EngineSettings& settings, const std::array<Pattern, NumS
 void renderAudioMulti (const EngineSettings& settings, const std::array<Pattern, NumSections>& patterns,
                        const std::array<SynthParams, NumSections>& synths, const std::vector<int>& heldNotes,
                        double quarters, double sampleRate, double tailSeconds,
-                       std::vector<float>& left, std::vector<float>& right, bool recordOnly = false);
+                       std::vector<float>& left, std::vector<float>& right, bool recordOnly = false,
+                       const MixerSettings* mixer = nullptr);
 
 /** Renders per-section synths for a block of tagged events (helper shared with the plugin). */
 void renderSections (std::array<HybridSynth, NumSections>& synths, const std::vector<MidiEvent>& events,
                      float* left, float* right, int numSamples, std::vector<MidiEvent>& scratch,
-                     std::vector<float>& tmpL, std::vector<float>& tmpR, int passThroughSection = ArpSection);
+                     std::vector<float>& tmpL, std::vector<float>& tmpR, int passThroughSection = ArpSection,
+                     const MixerSettings* mixer = nullptr, MixerMeters* meters = nullptr);
+
+/** One track of a multi-track MIDI file. Notes keep their own channels. */
+struct MidiTrack { std::string name; std::vector<TimedNote> notes; };
+/** Standard MIDI file, format 1: a tempo track plus one named track per entry. */
+std::vector<uint8_t> writeMidiTracks (const std::vector<MidiTrack>& tracks, double bpm, TimeSig ts,
+                                      const std::string& songName = "Chordpeggio");
 
 /** Standard MIDI file (format 0, 480 PPQ). */
 std::vector<uint8_t> writeMidiFile (const std::vector<TimedNote>& notes, double bpm, TimeSig ts, int channel = 1,

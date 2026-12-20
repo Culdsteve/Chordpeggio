@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chordpeggio v4: Fantasy Orchestral Edition</title>
-<meta name="claude:search" content="Showcase page for Chordpeggio v4, a fantasy orchestral melody, arpeggio, chord and bass sequencer VST3 for RPG game music on Windows. Visitors listen to 45 audio examples (full band, dungeon, undead, monsters, treasure, royal, battle drums, ambience and sound effects) rendered by its built-in orchestral synth, read what is new, and find the Windows download link. Dark arcane plugin-style page with a screenshot and audio players.">
+<title>Chordpeggio v5: Fantasy Orchestral Edition</title>
+<meta name="claude:search" content="Showcase page for Chordpeggio v5, a fantasy orchestral melody, arpeggio, chord and bass sequencer VST3 for RPG game music on Windows, now with a mixer, a VST per section, undo and stuck-note fixes. Visitors listen to 26 new audio examples (full band, royal, battle, drums, dungeon, undead, monsters, treasure, cutscenes, sound effects, record playback and a mixer before/after) rendered by its built-in orchestral synth, read what is new, and find the Windows download link. Dark arcane plugin-style page with a screenshot and audio players.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -49,30 +49,41 @@ footer{border-top:1px solid var(--line)}
   <div class="wrap hero">
     <div>
       <h1>Chordpeggio</h1>
-      <p class="small" style="letter-spacing:.12em;text-transform:uppercase;color:var(--chord)">v4 · Melody &amp; Bass · Dungeon Pack · Dice</p>
-      <p class="lede">A melody, arpeggio, chord and bass sequencer for symphonic, medieval and RPG game music. Hold one key and a whole little orchestra plays: a horn theme, a harp arpeggio, string chords and a cello bass, each on its own sound and MIDI channel. v4 adds the Melody and Bass sequencers, dice that roll new ideas, and a magical dungeon pack full of monsters, treasure and the undead.</p>
-      <p class="small">VST3 + Standalone · Windows x64 · 88 melodies · 241 arps · 200 progressions · 74 bass &amp; drum patterns · 165 sounds · 162 factory presets</p>
+      <p class="small" style="letter-spacing:.12em;text-transform:uppercase;color:var(--chord)">v5 · Mixer · A VST per section · Undo · No stuck notes</p>
+      <p class="lede">A melody, arpeggio, chord and bass sequencer for symphonic, medieval and RPG game music. Hold one key and a whole little orchestra plays: a horn theme, a harp arpeggio, string chords and a cello bass, each on its own sound and MIDI channel. v5 fixes stuck notes and adds mute and solo, a mixer with a master section that tames rumble, mud, hiss and uneven levels, a different VST in each section, song and stem export, undo and redo, and up to 16 bars.</p>
+      <p class="small">VST3 + Standalone · Windows x64 · 127 melodies · 296 arps · 248 progressions · 107 bass &amp; drum patterns · 186 level-matched sounds · 190 factory presets</p>
       <div class="cta">
-        <a class="btn" href="https://github.com/Culdsteve/Chordpeggio/raw/claude/peaceful-cannon-vi6dvc/release/Chordpeggio-Windows-x64.zip">Download for Windows (zip, 32 MB)</a>
+        <a class="btn" href="https://github.com/Culdsteve/Chordpeggio/raw/claude/peaceful-cannon-vi6dvc/release/Chordpeggio-Windows-x64.zip">Download for Windows (zip, 23 MB)</a>
         <a class="btn alt" href="https://github.com/Culdsteve/Chordpeggio/tree/claude/peaceful-cannon-vi6dvc">Source on GitHub</a>
       </div>
       <p class="small" style="margin-top:12px">The zip also contains these MP3s.</p>
     </div>
-    <img src="screenshot.png" alt="Chordpeggio v4 window: Melody and Arp sequencers on the top row, Chord (in Notes view) and Bass below, Record at the bottom, with dice on every section and a ROLL ALL die">
+    <img src="screenshot.png" alt="Chordpeggio v5 window: Melody and Arp on the top row, Chord and Bass below, each with M and S buttons; the Arp grid shows dropped notes as dashed ghosts; the Mixer tab at the bottom has five channel strips and a master section with EQ, compressor and limiter">
   </div>
 </section>
 
 <section class="band" style="background:#131729">
   <div class="wrap">
     <h2>Audio examples</h2>
-    <p class="small">Rendered offline by the plugin's engine and its built-in Orchestral Hybrid Synth. The MIDI for each one is in <code>docs/audio</code>.</p>
+    <p class="small">All new for v5. Rendered offline by the plugin's engine and its built-in Orchestral Hybrid Synth, every section on its own sound, through the default mix and master section. Each has a multi-track MIDI file (one track per section) in <code>docs/audio</code>.</p>
     <div class="tracks" id="tracks"></div>
   </div>
 </section>
 
 <section class="band">
   <div class="wrap">
-    <h2>New in v4: melody, bass, dice and the dungeon</h2>
+    <h2>New in v5: mixer, a VST per section, undo</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--rec)"><b>No more stuck notes</b>Note-offs always leave on the channel the note started on, and same-time events keep their order. Releasing the key stops everything it started, with Latch off. A fuzz test checks thousands of random blocks.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Mixer &amp; master</b>A fader, pan, mute, solo and meter for every section. The master section has Rumble and Hiss filters, Low, Mud, Presence and Air EQ, Width, a compressor and a look-ahead limiter, plus presets.</div>
+      <div class="mode" style="--c:var(--arp)"><b>A VST per section</b>Load a different instrument into Melody, Arp, Chord and Bass, open each editor, and get them all back when the session loads. ROLL ALL keeps your VSTs.</div>
+      <div class="mode" style="--c:var(--mel)"><b>Record each section</b>Recorded notes remember their section, so playback uses each section's own instrument. A current / total timer shows where you are.</div>
+      <div class="mode" style="--c:var(--bass)"><b>Song MIDI &amp; stems</b>One multi-track MIDI file for the whole song, or a MIDI and a WAV file per section.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Knobs you can see</b>Lower Density and dropped notes turn into dashed ghosts, and higher Density adds dashed "+" fills. Rests, Length, accents, velocity and Octave/Range all show in the grid exactly as they will play.</div>
+      <div class="mode" style="--c:var(--rec)"><b>Undo, redo, bars</b>Undo and Redo buttons (Ctrl+Z / Ctrl+Y), Bars − / + for every section at once, and up to 16 bars.</div>
+      <div class="mode" style="--c:var(--arp)"><b>Balanced &amp; bigger</b>The loud sounds are quieter: all 186 are level-matched. Plus about 220 new arps, progressions, melodies, bass lines, sounds and factory scenes.</div>
+    </div>
+    <h2 style="margin-top:36px">New in v4: melody, bass, dice and the dungeon</h2>
     <div class="modes">
       <div class="mode" style="--c:var(--mel)"><b>Melody sequencer</b>88 melodies whose rows are scale degrees, so they fit any key. Chord Snap keeps beat notes on the chord. Heroic, royal, battle, dungeon, undead, treasure, spells, laments.</div>
       <div class="mode" style="--c:var(--bass)"><b>Bass sequencer</b>74 bass lines that follow the chord root: pedals, marches, gallops, battle ostinatos, plus battle-drum and percussion patterns for taiko, war toms and timpani.</div>
@@ -119,56 +130,37 @@ footer{border-top:1px solid var(--line)}
   </div>
 </section>
 
-<footer class="band"><div class="wrap small">Chordpeggio v4 · JUCE 8 · built from the spec in PROMPT.md</div></footer>
+<footer class="band"><div class="wrap small">Chordpeggio v5 · JUCE 8 · built from the spec in PROMPT.md</div></footer>
 
 <script>
 {
   const tracks = [
-    ["01_kingdom_overworld_pizzicato", "Kingdom Overworld", "D major Overworld arp through the World Map progression.", ["arp", "chord"], "Pizzicato"],
-    ["02_tavern_jig_mandolin", "Tavern Jig", "G Mixolydian triplet Jig through Tavern Round.", ["arp", "chord"], "Bard's Mandolin"],
-    ["03_elven_forest_harp", "Elven Forest", "E Lydian add9 chords through the Elven Shimmer arp, played on a Karplus-Strong harp.", ["arp", "chord"], "Concert Harp"],
-    ["04_dragon_battle_low_brass", "Dragon's Lair Battle", "D minor Battle Charge ostinato through Clash of Armies.", ["arp", "chord"], "Low Brass"],
-    ["05_royal_coronation_brass", "Royal Coronation", "Bb major Royal Fanfare through the Coronation Hymn.", ["arp", "chord"], "Brass Fanfare"],
-    ["06_haunted_crypt_glass", "Haunted Crypt", "C# harmonic minor crypt pattern, sparse and eerie.", ["arp", "chord"], "Glass Harmonica"],
-    ["07_requiem_cathedral_choir", "Requiem", "Chords only: D minor Requiem in orchestral voicing, sung by the formant choir.", ["chord"], "Cathedral Choir"],
-    ["08_desert_kingdom_oboe", "Desert Kingdom", "E Phrygian Dominant Snake Charmer line (scale steps) over the Desert Kingdom progression.", ["arp", "chord"], "Oboe"],
-    ["09_frozen_peaks_crystal", "Frozen Peaks", "F# minor sus2 chords through the Frozen Lake arp.", ["arp", "chord"], "Crystal Cave"],
-    ["10_final_boss_spiccato", "Final Boss", "E harmonic minor epic fifths driving the Boss Ostinato.", ["arp", "chord"], "Spiccato Strings"],
-    ["11_invert_and_vary_lute", "Invert + Vary", "A Dorian lute motif inverted across bars 2–4, bar 4 varied, and Minstrel's Lay varied in bar 3.", ["arp", "chord"], "Lute"],
-    ["12_recorded_take_music_box", "Recorded take, replayed", "The Tavern Jig captured by the Record section, quantized, then replayed on a music box.", ["rec"], "Music Box"],
-    ["13_cutscene_prologue", "Cutscene: Prologue", "D minor add9 Prologue progression blooming through a slow arp.", ["arp", "chord"], "Cutscene Strings Swell"],
-    ["14_ambient_misty_ruins", "Ambient: Misty Ruins", "Chords only: E Phrygian sus2 bed for exploring ruins.", ["chord"], "Misty Vale"],
-    ["15_cutscene_starlit_camp", "Cutscene: Starlit Camp", "F Lydian Starlit Camp with drifting, twinkling motes.", ["arp", "chord"], "Starlit Sky"],
-    ["16_fx_spell_cast", "Magic FX: Spell Cast", "A Lydian glissando over the Spell Chord, each note swooping in on the pitch envelope.", ["arp", "chord"], "FX Spell Cast"],
-    ["17_fx_fairy_sparkle", "Magic FX: Fairy Sparkle", "Pentatonic sparkle bursts over Fairy Ring Chords.", ["arp", "chord"], "FX Fairy Sparkle"],
-    ["18_fx_portal_swirl", "Magic FX: Portal Swirl", "Whole-tone Portal Spiral as the portal opens.", ["arp", "chord"], "FX Portal Swirl"],
-    ["19_fx_healing_light", "Magic FX: Healing Light", "G Lydian healing cascade, soft and bright.", ["arp", "chord"], "FX Healing Light"],
-    ["20_fx_thunder_strike", "Magic FX: Thunder Strike", "D Hungarian minor Thunder Roll under the Curse Chord.", ["arp", "chord"], "FX Thunder Strike"],
-    ["21_band_heros_call", "Band: Hero's Call", "All four sequencers, each on its own sound: horn melody, harp arp, string chords, cello bass.", ["mel", "arp", "chord", "bass"], "Solo Horn Call + Harp + Strings + Cello & Bass"],
-    ["22_dungeon_crawl", "Dungeon: Crawl", "Oboe motif creeping over pizzicato and a Dungeon Depths drone.", ["mel", "arp", "chord", "bass"], "Oboe + Dungeon Depths"],
-    ["23_undead_lich_king", "Undead: Lich King", "Undead choir theme, bone chimes and the Lich's Throne.", ["mel", "arp", "chord", "bass"], "Undead Choir + Bone Chimes"],
-    ["24_undead_skeleton_waltz", "Undead: Skeleton Waltz", "A 3/4 waltz of rattling marimba bones.", ["mel", "arp", "chord", "bass"], "Marimba + Pizzicato"],
-    ["25_undead_vampires_ball", "Undead: Vampire's Ball", "Solo violin and harpsichord toccata over a castle organ.", ["mel", "arp", "chord", "bass"], "Violin + Vampire Castle Organ"],
-    ["26_monster_troll_bridge", "Monster: Troll Bridge", "Tuba stomp over a big bass drum.", ["mel", "arp", "chord", "bass"], "Tuba + Big Bass Drum"],
-    ["27_monster_dragons_lair", "Monster: Dragon's Lair", "War horns and spiccato over a doom-chug bass.", ["mel", "arp", "chord", "bass"], "War Horns + Low Brass"],
-    ["28_treasure_golden_hoard", "Treasure: Golden Hoard", "Celesta theme with a shower of gold coins.", ["mel", "arp", "chord", "bass"], "Celesta + FX Gold Coins"],
-    ["29_royal_grand_coronation", "Royal: Grand Coronation", "Royal trumpets, fanfare triplets and the coronation organ.", ["mel", "arp", "chord", "bass"], "Royal Trumpets + Organ"],
-    ["30_royal_palace_ballroom", "Royal: Palace Ballroom", "A 3/4 court dance for violin and harpsichords.", ["mel", "arp", "chord", "bass"], "Violin + Harpsichord Duo"],
-    ["31_battle_call_to_arms", "Battle: Call to Arms", "War horns, spear-line strings, battle choir and an ostinato bass.", ["mel", "arp", "chord", "bass"], "War Horns + Battle Choir"],
-    ["32_battle_drums_taiko", "Battle drums: Taiko", "Taiko ensemble on war toms and taiko.", ["arp", "bass"], "War Toms + Taiko"],
-    ["33_battle_drums_marching_army", "Battle drums: Marching Army", "Marching snares over a bass drum march.", ["arp", "bass"], "Snare + Big Bass Drum"],
-    ["34_battle_siege_of_the_fortress", "Battle: Siege of the Fortress", "Siege march with brass stabs and taiko.", ["mel", "arp", "chord", "bass"], "War Horns + Taiko"],
-    ["35_ambient_dungeon_depths", "Ambient: Dungeon Depths", "A deep dungeon drone with an abyss rumble.", ["chord", "bass"], "Dungeon Depths + Abyssal Rumble"],
-    ["36_ambient_haunted_halls", "Ambient: Haunted Halls", "Bone chimes drifting over the Haunted Halls pad.", ["arp", "chord"], "Bone Chimes + Haunted Halls"],
-    ["37_ambient_underground_lake", "Ambient: Underground Lake", "Water drips over a cavern lake pad.", ["arp", "chord"], "FX Water Drip + Underground Lake"],
-    ["38_fx_dragon_roar", "Dungeon FX: Dragon Roar", "Roars on a low stalking pattern.", ["arp", "chord"], "FX Dragon Roar"],
-    ["39_fx_ghost_wail", "Dungeon FX: Ghost Wail", "Wailing ghosts swirling through the crypt.", ["arp", "chord"], "FX Ghost Wail"],
-    ["40_fx_skeleton_rattle", "Dungeon FX: Skeleton Rattle", "Rattling bones.", ["arp", "chord"], "FX Skeleton Rattle"],
-    ["41_fx_gold_coins", "Dungeon FX: Gold Coins", "A coin shower.", ["arp", "chord"], "FX Gold Coins"],
-    ["42_fx_chest_open", "Dungeon FX: Chest Open", "Treasure chest opening.", ["arp", "chord"], "FX Chest Open"],
-    ["43_fx_lightning_bolt", "Spell FX: Lightning Bolt", "Lightning strikes.", ["arp", "chord"], "FX Lightning Bolt"],
-    ["44_fx_necrotic_blast", "Spell FX: Necrotic Blast", "Dark necromantic blasts through a dark portal.", ["arp", "chord"], "FX Necrotic Blast"],
-    ["45_fx_stone_door", "Dungeon FX: Stone Door", "Grinding stone doors.", ["arp", "chord"], "FX Stone Door"]
+    ["01_band_paladins_vow", "Band: Paladin's Vow", "Heroic lead theme over a moonlit harp, soft hall strings and a tuba bass.", ["mel", "arp", "bass"], "Heroic Lead + Harp + Tuba Section"],
+    ["02_band_wings_of_valor", "Band: Wings of Valor", "Warm horns soaring over pulsing spiccato and a stair-step bass.", ["mel", "arp", "bass"], "Horn Section Warm + Spiccato"],
+    ["03_band_inn_by_the_river", "Band: Inn by the River", "Tavern fiddle with a troubadour lute and a folk two-step bass.", ["mel", "arp", "bass"], "Bard's Fiddle + Elven Lute"],
+    ["04_band_silverwood_elves", "Band: Silverwood", "Elven flute over a shimmering kantele and a pedal harp bass.", ["mel", "arp", "bass"], "Elven Flute + Kantele"],
+    ["05_royal_coronation_trumpets", "Royal: Coronation Trumpets", "Victory brass and a herald's call over a tuba section.", ["mel", "arp", "bass"], "Victory Brass + Royal Trumpets"],
+    ["06_royal_throne_room_waltz", "Royal: Throne Room Waltz", "A 3/4 royal procession for violins and harpsichords.", ["mel", "arp", "bass"], "Violins + Harpsichord Duo"],
+    ["07_battle_rally_the_troops", "Battle: Rally the Troops", "A cavalry charge of spiccato strings, brass and thundering hooves.", ["mel", "arp", "bass"], "Victory Brass + Spiccato"],
+    ["08_battle_final_boss", "Battle: Final Boss", "War cry on the heroic lead over a tremolo boss run.", ["mel", "arp", "bass"], "Heroic Lead + Tremolo Strings"],
+    ["09_drums_legion_march", "Battle drums: Legion March", "Frame drums marching over doom drums on taiko.", ["arp", "bass"], "Frame Drum Deep + Taiko"],
+    ["10_drums_orc_war_band", "Battle drums: Orc War Band", "War toms and ritual war drums.", ["arp", "bass"], "War Toms + Big Bass Drum"],
+    ["11_dungeon_labyrinth", "Dungeon: Labyrinth", "A reedy bassoon turning corners over torch-lit pizzicato.", ["mel", "arp", "bass"], "Bassoon Reedy + Pizzicato"],
+    ["12_undead_lichs_phylactery", "Undead: Lich's Phylactery", "Monks' litany, crypt-lantern bone chimes and a deep drone.", ["mel", "arp", "bass"], "Monks Low Chant + Bone Chimes"],
+    ["13_undead_graveyard_waltz", "Undead: Graveyard Waltz", "A 3/4 waltz of glass harmonica and rattling marimba bones.", ["mel", "arp", "bass"], "Glass Harmonica + Marimba"],
+    ["14_monster_spider_queen", "Monster: Spider Queen", "Creeping solo violin over skittering pizzicato.", ["mel", "arp", "bass"], "Solo Violin + Pizzicato"],
+    ["15_monster_troll_bridge", "Monster: Troll Bridge", "Ogre stomp on bassoon with war toms and a giant's footfall.", ["mel", "arp", "bass"], "Bassoon + War Toms + Tuba"],
+    ["16_treasure_level_up", "Treasure: Level Up", "Victory brass and crystal chimes as the chest opens.", ["mel", "arp", "bass"], "Victory Brass + Crystal Chimes"],
+    ["17_cutscene_the_prophecy", "Cutscene: The Prophecy", "Boy soprano over a slow harp revelation and a choir bass.", ["mel", "arp", "bass"], "Boy Soprano + Harp"],
+    ["18_cutscene_farewell_at_the_docks", "Cutscene: Farewell at the Docks", "An expressive cello reunion theme over a music box.", ["mel", "arp", "bass"], "Solo Cello Expressive + Music Box"],
+    ["19_ambient_echoing_abyss", "Ambient: Echoing Abyss", "Water drips in a cave over a sub drone and distant thunder.", ["arp", "bass"], "FX Water Drip + Sub Drone Bass"],
+    ["20_fx_healing_glow", "Magic FX: Healing Glow", "A soft healing shimmer.", ["arp"], "FX Healing Glow"],
+    ["21_fx_secret_passage", "Dungeon FX: Secret Passage", "A hidden wall grinding open.", ["arp"], "FX Secret Passage"],
+    ["22_fx_lightning_crack", "Spell FX: Lightning Crack", "Cracks of lightning.", ["arp"], "FX Lightning Crack"],
+    ["23_fx_skeleton_clatter", "Dungeon FX: Skeleton Clatter", "Clattering bones.", ["arp"], "FX Skeleton Clatter"],
+    ["24_record_playback_each_section_its_own_instrument", "Record playback, per section", "Paladin's Vow recorded, then played from the Record section alone: each note still plays on its own section's instrument.", ["rec"], "Heroic Lead + Harp + Tuba Section"],
+    ["25_mixer_before_master_bypassed", "Mixer: before", "Rally the Troops with the master section bypassed.", ["mel", "arp", "bass"], "Master FX off"],
+    ["26_mixer_after_master_tamed", "Mixer: after", "The same with the master on: rumble and mud cut, hiss filtered, compressed and limited.", ["mel", "arp", "bass"], "Master FX on"]
   ];
   const label = { mel: "Melody", arp: "Arp", chord: "Chord", bass: "Bass", rec: "Record" };
   document.getElementById("tracks").innerHTML = tracks.map(([file, title, desc, tags, synth]) => `

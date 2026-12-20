@@ -148,7 +148,7 @@ int SequencerGrid::numRows() const
 int SequencerGrid::totalSteps() const
 {
     auto& ss = settings.section[(size_t) section];
-    return stepsPerBar (settings.timeSig, ss.rate) * juce::jlimit (1, 8, ss.bars);
+    return stepsPerBar (settings.timeSig, ss.rate) * juce::jlimit (1, kMaxBars, ss.bars);
 }
 
 juce::Rectangle<float> SequencerGrid::gridArea() const
@@ -165,7 +165,7 @@ int SequencerGrid::barAtX (float x) const
 {
     if (x < kGutter) return -1;
     const int perBar = stepsPerBar (settings.timeSig, settings.section[(size_t) section].rate);
-    return juce::jlimit (0, juce::jlimit (1, 8, settings.section[(size_t) section].bars) - 1,
+    return juce::jlimit (0, juce::jlimit (1, kMaxBars, settings.section[(size_t) section].bars) - 1,
                          (int) (scrollStep + ((double) x - gridArea().getX()) / stepWidth()) / juce::jmax (1, perBar));
 }
 
@@ -185,7 +185,7 @@ double SequencerGrid::barEnd (double step) const
 
 void SequencerGrid::setSelectedBar (int bar)
 {
-    int bars = juce::jlimit (1, 8, settings.section[(size_t) section].bars);
+    int bars = juce::jlimit (1, kMaxBars, settings.section[(size_t) section].bars);
     selectedBar = (bar >= 0 && bar < bars) ? bar : -1;
     lastSignature = {};
     refresh();
@@ -297,6 +297,7 @@ void SequencerGrid::refresh()
         degreeOffset = proc.engine.getLabelDegreeOffset();
     }
     playStep = proc.engine.getPlayStep (section);
+    preview = Engine::previewSection (settings, pattern, section);
     if (notesView) updateNotesRange();
     clampScroll();
     // zoomed in: page along with the playhead
@@ -307,7 +308,7 @@ void SequencerGrid::refresh()
         clampScroll();
     }
     lastPlayStep = playStep;
-    if (selectedBar >= juce::jlimit (1, 8, settings.section[(size_t) section].bars)) { selectedBar = -1; if (onBarSelected) onBarSelected (-1); }
+    if (selectedBar >= juce::jlimit (1, kMaxBars, settings.section[(size_t) section].bars)) { selectedBar = -1; if (onBarSelected) onBarSelected (-1); }
 
     // repaint only when something visible changed
     juce::String sig;
@@ -318,6 +319,13 @@ void SequencerGrid::refresh()
         << "|" << selectedBar << "|" << settings.inversion << (int) settings.voicing << "|" << zoomX << "|" << scrollStep
         << "|" << (int) notesView << notesLow << "|" << (int) settings.melodyMode << (int) settings.bassMode
         << proc.engine.getLabelChordDegree();
+    {
+        // the knobs drawn in the grid
+        auto& ss = settings.section[(size_t) section];
+        sig << "|" << ss.gate << "," << ss.density << "," << ss.rests << "," << ss.accents << "," << ss.velocity << ","
+            << (int) ss.noteLength << "," << ss.seed << "," << ss.range << "," << (int) Engine::audible (settings, section)
+            << "," << (int) ss.enabled;
+    }
     for (int n : pool) sig << "," << n;
     if (sig != lastSignature) { lastSignature = sig; repaint(); }
 }
@@ -350,7 +358,7 @@ void SequencerGrid::paint (juce::Graphics& g)
     // bar selector strip: "ALL" in the gutter, then one cell per bar
     {
         const int perBarS = stepsPerBar (settings.timeSig, settings.section[(size_t) section].rate);
-        const int bars = juce::jlimit (1, 8, settings.section[(size_t) section].bars);
+        const int bars = juce::jlimit (1, kMaxBars, settings.section[(size_t) section].bars);
         auto strip = barStripArea();
         g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::bold)));
         auto allCell = juce::Rectangle<float> (2.0f, strip.getY() + 1, kGutter - 8, strip.getHeight() - 2);
@@ -425,25 +433,50 @@ void SequencerGrid::paint (juce::Graphics& g)
         g.fillRect (xForStep (playStep), area.getY(), sw, area.getHeight());
     }
 
-    // notes
+    // notes, drawn the way they will play: Rests and Density drop-outs become faint ghosts,
+    // Density fills appear as dashed notes, Accents get a bright cap, the filled part shows the
+    // real length (Gate / Note Length) and the brightness the real velocity (Velocity knob).
+    const bool canSound = Engine::audible (settings, section);
+    auto dashed = [&] (juce::Rectangle<float> r, juce::Colour c)
+    {
+        juce::Path pth;
+        pth.addRoundedRectangle (r, juce::jmin (3.0f, r.getHeight() * 0.3f));
+        juce::Path d;
+        const float dash[] = { 3.0f, 2.5f };
+        juce::PathStrokeType (1.2f).createDashedStroke (d, pth, dash, 2);
+        g.setColour (c);
+        g.fillPath (d);
+    };
+    auto textOn = [] (juce::Colour c) { return c.getPerceivedBrightness() > 0.6f ? juce::Colours::black : juce::Colours::white; };
+    size_t pi = 0;   // preview entries follow the pattern's notes (those inside the loop), fills come last
     for (auto& n : pattern.notes)
     {
-        if (n.start >= steps || n.start + n.length < firstVisible || n.start > lastVisible) continue;
+        if (n.start >= steps) continue;
+        const PreviewNote* pv = pi < preview.size() ? &preview[pi] : nullptr;
+        ++pi;
+        if (n.start + n.length < firstVisible || n.start > lastVisible) continue;
+        const bool silent = pv != nullptr && (pv->state == PreviewNote::Rest || pv->state == PreviewNote::Dropped);
+        const float vel = pv != nullptr ? pv->velocity : n.velocity;
+        const bool accentOn = pv != nullptr && pv->accent && ! silent;
+        bool playing = playStep >= 0 && playStep >= (int) n.start && playStep < n.start + n.length;
+        auto c = col.withMultipliedAlpha (0.35f + 0.65f * juce::jlimit (0.0f, 1.0f, vel));
+        if (playing && ! silent) c = c.brighter (0.5f);
+
         if (notesView)
         {
-            bool playing = playStep >= 0 && playStep >= (int) n.start && playStep < n.start + n.length;
-            auto c = col.withMultipliedAlpha (0.45f + 0.55f * juce::jlimit (0.0f, 1.0f, n.velocity));
-            if (playing) c = c.brighter (0.5f);
             auto ps = chordPitches (n);
             for (size_t k = 0; k < ps.size(); ++k)
             {
                 auto r = pitchRect (n, ps[k]).reduced (1.0f, juce::jmin (1.0f, rh * 0.06f));
                 if (r.getBottom() < area.getY() || r.getY() > area.getBottom() - 1) continue;
+                if (silent) { dashed (r, col.withAlpha (0.35f)); continue; }
+                if (pv != nullptr) r.setWidth (juce::jmax (3.0f, (float) pv->length * sw - 2.0f));
                 g.setColour (k == 0 ? c.brighter (0.15f) : c);
                 g.fillRoundedRectangle (r, juce::jmin (3.0f, r.getHeight() * 0.3f));
+                if (accentOn) { g.setColour (t.text); g.fillRect (r.getX() + 1, r.getY(), juce::jmin (r.getWidth() - 2, 8.0f), 2.0f); }
                 if (r.getWidth() > 18 && r.getHeight() >= 7)
                 {
-                    g.setColour (c.getPerceivedBrightness() > 0.6f ? juce::Colours::black : juce::Colours::white);
+                    g.setColour (textOn (c));
                     g.setFont (juce::Font (juce::FontOptions (juce::jlimit (7.0f, 11.0f, r.getHeight() * 0.9f), juce::Font::bold)));
                     juce::String txt = noteNameInKey (ps[k], settings.key, settings.scale);
                     if (k == 0 && r.getWidth() > 60) txt << "  " << noteLabel (n);
@@ -452,22 +485,99 @@ void SequencerGrid::paint (juce::Graphics& g)
             }
             continue;
         }
-        auto r = noteRect (n).reduced (1.0f, juce::jmin (1.0f, rh * 0.06f));
-        if (r.getBottom() < area.getY() || r.getY() > area.getBottom() - 1) continue;
-        r = r.getIntersection (area);
-        bool playing = playStep >= 0 && playStep >= (int) n.start && playStep < n.start + n.length;
-        auto c = col.withMultipliedAlpha (0.45f + 0.55f * juce::jlimit (0.0f, 1.0f, n.velocity));
-        if (playing) c = c.brighter (0.5f);
+
+        auto drawn = noteRect (n).reduced (1.0f, juce::jmin (1.0f, rh * 0.06f));
+        if (drawn.getBottom() < area.getY() || drawn.getY() > area.getBottom() - 1) continue;
+        if (silent)
+        {
+            // a rest / dropped note: ghost outline with an x
+            auto r = drawn.getIntersection (area);
+            g.setColour (col.withAlpha (0.08f));
+            g.fillRoundedRectangle (r, juce::jmin (4.0f, r.getHeight() * 0.3f));
+            dashed (r, col.withAlpha (0.4f));
+            if (r.getHeight() >= 6 && r.getWidth() >= 8)
+            {
+                auto m = r.withSizeKeepingCentre (juce::jmin (r.getHeight(), r.getWidth()) * 0.5f, juce::jmin (r.getHeight(), r.getWidth()) * 0.5f);
+                g.setColour (col.withAlpha (0.55f));
+                g.drawLine (m.getX(), m.getY(), m.getRight(), m.getBottom(), 1.2f);
+                g.drawLine (m.getX(), m.getBottom(), m.getRight(), m.getY(), 1.2f);
+            }
+            continue;
+        }
+        // drawn length as a thin outline, the sounding length filled
+        auto sounding = drawn;
+        if (pv != nullptr) sounding.setWidth (juce::jmax (3.0f, (float) pv->length * sw - 2.0f));
+        if (std::abs (sounding.getWidth() - drawn.getWidth()) > 1.5f)
+        {
+            g.setColour (col.withAlpha (0.45f));
+            g.drawRoundedRectangle (drawn.getIntersection (area), juce::jmin (4.0f, drawn.getHeight() * 0.3f), 1.0f);
+        }
+        auto r = sounding.getIntersection (area);
         g.setColour (c);
         g.fillRoundedRectangle (r, juce::jmin (4.0f, r.getHeight() * 0.3f));
+        if (accentOn)
+        {
+            g.setColour (t.text);
+            g.drawRoundedRectangle (r, juce::jmin (4.0f, r.getHeight() * 0.3f), 1.6f);
+            g.fillRect (r.getX() + 1, r.getY() + 0.5f, juce::jmin (r.getWidth() - 2, 10.0f), 2.5f);
+        }
         // velocity bar
         g.setColour (t.text.withAlpha (0.55f));
-        g.fillRect (r.getX() + 2, r.getBottom() - 2.5f, (r.getWidth() - 4) * juce::jlimit (0.0f, 1.0f, n.velocity), 1.5f);
-        if (r.getWidth() > 18 && r.getHeight() >= 6)
+        g.fillRect (r.getX() + 2, r.getBottom() - 2.5f, (r.getWidth() - 4) * juce::jlimit (0.0f, 1.0f, vel), 1.5f);
+        if (drawn.getWidth() > 18 && r.getHeight() >= 6)
         {
-            g.setColour (c.getPerceivedBrightness() > 0.6f ? juce::Colours::black : juce::Colours::white);
+            g.setColour (textOn (c));
             g.setFont (juce::Font (juce::FontOptions (juce::jlimit (7.0f, 12.0f, r.getHeight() * 0.95f), juce::Font::bold)));
-            g.drawText (noteLabel (n), r.reduced (3, 0), juce::Justification::centredLeft, true);
+            g.drawText (noteLabel (n) + (accentOn ? ">" : ""), drawn.getIntersection (area).reduced (3, 0), juce::Justification::centredLeft, true);
+        }
+    }
+
+    // Density above 100%: the extra notes it adds
+    for (; pi < preview.size(); ++pi)
+    {
+        auto& pv = preview[pi];
+        if (pv.state != PreviewNote::Fill || pv.start >= steps || pv.start > lastVisible || pv.start + pv.length < firstVisible) continue;
+        SeqNote f; f.start = pv.start; f.length = pv.length; f.row = pv.row;
+        if (notesView)
+        {
+            for (int pitch : chordPitches (f))
+            {
+                auto r = pitchRect (f, pitch).reduced (1.0f, juce::jmin (1.0f, rh * 0.06f));
+                r.setWidth (juce::jmax (3.0f, (float) pv.length * sw - 2.0f));
+                g.setColour (col.withAlpha (0.22f)); g.fillRoundedRectangle (r, 2.0f);
+                dashed (r, col.withAlpha (0.85f));
+            }
+            continue;
+        }
+        auto r = noteRect (f).reduced (1.0f, juce::jmin (1.0f, rh * 0.06f));
+        if (r.getBottom() < area.getY() || r.getY() > area.getBottom() - 1) continue;
+        r = r.getIntersection (area);
+        g.setColour (col.withAlpha (0.25f));
+        g.fillRoundedRectangle (r, juce::jmin (4.0f, r.getHeight() * 0.3f));
+        dashed (r, col.withAlpha (0.9f));
+        if (r.getWidth() > 14 && r.getHeight() >= 7)
+        {
+            g.setColour (t.text.withAlpha (0.8f));
+            g.setFont (juce::Font (juce::FontOptions (juce::jlimit (7.0f, 11.0f, r.getHeight() * 0.9f))));
+            g.drawText ("+", r, juce::Justification::centred, false);
+        }
+    }
+
+    // Octave / Range: say where the notes will sound
+    {
+        auto& ss = settings.section[(size_t) section];
+        juce::String info;
+        if (ss.octave != 0) info << "Octave " << (ss.octave > 0 ? "+" : "") << ss.octave;
+        if (ss.range != 0) info << (info.isEmpty() ? "" : "   ") << "Range " << (ss.range > 0 ? "+" : "") << ss.range
+                                << " oct (climbs " << (ss.range > 0 ? "up" : "down") << " each loop)";
+        if (info.isNotEmpty())
+        {
+            g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
+            auto box = juce::Rectangle<float> (area.getRight() - 300, area.getY() + 2, 296, 15);
+            g.setColour (t.panel.withAlpha (0.75f));
+            g.fillRoundedRectangle (box.withLeft (box.getRight() - g.getCurrentFont().getStringWidthFloat (info) - 12), 3.0f);
+            g.setColour (col);
+            g.drawText (info, box.reduced (6, 0), juce::Justification::centredRight, false);
         }
     }
 
@@ -484,6 +594,16 @@ void SequencerGrid::paint (juce::Graphics& g)
         g.drawRect (juce::Rectangle<float> (x0, area.getY(), x1 - x0, area.getHeight()), 2.0f);
     }
 
+    if (! canSound || (! settings.section[(size_t) section].enabled && section != RecordSection))
+    {
+        g.setColour (t.panel.withAlpha (0.55f));
+        g.fillRect (area);
+        g.setColour (t.text.withAlpha (0.85f));
+        g.setFont (juce::Font (juce::FontOptions (20.0f, juce::Font::bold)));
+        juce::String why = ! settings.section[(size_t) section].enabled && section != RecordSection ? juce::String ("OFF")
+                         : settings.section[(size_t) section].mute ? juce::String ("MUTED") : juce::String ("SILENCED BY SOLO");
+        g.drawText (why, area, juce::Justification::centred);
+    }
     if (pattern.empty())
     {
         g.setColour (t.textDim.withAlpha (0.7f));

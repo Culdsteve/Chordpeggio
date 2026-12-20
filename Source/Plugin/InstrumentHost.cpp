@@ -83,7 +83,7 @@ bool InstrumentHost::isOwnPlugin (const juce::String& fileOrName)
         || fileOrName.containsIgnoreCase ("Chordpeggio.vst3");
 }
 
-InstrumentHost::InstrumentHost()
+InstrumentHost::InstrumentHost() : InstrumentSlot (formatManager)
 {
     formatManager.addDefaultFormats();
 
@@ -128,9 +128,9 @@ juce::Array<juce::PluginDescription> InstrumentHost::getInstruments() const
     return list;
 }
 
-bool InstrumentHost::load (const juce::PluginDescription& desc, juce::String& error)
+bool InstrumentSlot::load (const juce::PluginDescription& desc, juce::String& error)
 {
-    auto inst = formatManager.createPluginInstance (desc, sampleRate, blockSize, error);
+    auto inst = formats.createPluginInstance (desc, sampleRate, blockSize, error);
     if (inst == nullptr) return false;
 
     inst->enableAllBuses();
@@ -149,7 +149,7 @@ bool InstrumentHost::load (const juce::PluginDescription& desc, juce::String& er
     return true;
 }
 
-void InstrumentHost::unload()
+void InstrumentSlot::unload()
 {
     std::unique_ptr<juce::AudioPluginInstance> old;
     {
@@ -160,7 +160,7 @@ void InstrumentHost::unload()
     if (old != nullptr) old->releaseResources();
 }
 
-void InstrumentHost::prepare (double sr, int bs)
+void InstrumentSlot::prepare (double sr, int bs)
 {
     const juce::ScopedLock sl (lock);
     sampleRate = sr; blockSize = bs;
@@ -172,13 +172,13 @@ void InstrumentHost::prepare (double sr, int bs)
     }
 }
 
-void InstrumentHost::releaseResources()
+void InstrumentSlot::releaseResources()
 {
     const juce::ScopedLock sl (lock);
     if (instance != nullptr) instance->releaseResources();
 }
 
-bool InstrumentHost::process (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+bool InstrumentSlot::process (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     const juce::ScopedTryLock sl (lock);
     if (! sl.isLocked() || instance == nullptr) return false;
@@ -194,23 +194,23 @@ bool InstrumentHost::process (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
     return true;
 }
 
-juce::MemoryBlock InstrumentHost::getState() const
+juce::MemoryBlock InstrumentSlot::getState() const
 {
     juce::MemoryBlock mb;
     if (instance != nullptr) instance->getStateInformation (mb);
     return mb;
 }
 
-void InstrumentHost::setState (const juce::MemoryBlock& state)
+void InstrumentSlot::setState (const juce::MemoryBlock& state)
 {
     if (instance != nullptr && state.getSize() > 0)
         instance->setStateInformation (state.getData(), (int) state.getSize());
 }
 
-std::unique_ptr<juce::AudioPluginInstance> InstrumentHost::createOfflineCopy (double sr, int bs, juce::String& error)
+std::unique_ptr<juce::AudioPluginInstance> InstrumentSlot::createOfflineCopy (double sr, int bs, juce::String& error)
 {
     if (instance == nullptr) { error = "No instrument loaded"; return nullptr; }
-    auto inst = formatManager.createPluginInstance (currentDesc, sr, bs, error);
+    auto inst = formats.createPluginInstance (currentDesc, sr, bs, error);
     if (inst == nullptr) return nullptr;
     inst->enableAllBuses();
     auto state = getState();
@@ -221,7 +221,7 @@ std::unique_ptr<juce::AudioPluginInstance> InstrumentHost::createOfflineCopy (do
     return inst;
 }
 
-std::unique_ptr<juce::XmlElement> InstrumentHost::toXml() const
+std::unique_ptr<juce::XmlElement> InstrumentSlot::toXml() const
 {
     auto xml = std::make_unique<juce::XmlElement> ("Instrument");
     if (instance != nullptr)
@@ -232,7 +232,7 @@ std::unique_ptr<juce::XmlElement> InstrumentHost::toXml() const
     return xml;
 }
 
-void InstrumentHost::fromXml (const juce::XmlElement& xml)
+void InstrumentSlot::fromXml (const juce::XmlElement& xml)
 {
     if (auto* d = xml.getChildByName ("PLUGIN"))
     {

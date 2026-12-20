@@ -1,24 +1,12 @@
 #pragma once
 #include <JuceHeader.h>
 
-/** Scans, loads and runs a hosted VST3 instrument that Chordpeggio plays. */
-class InstrumentHost
+/** One hosted VST3 instrument (the shared slot, or one section's own). */
+class InstrumentSlot
 {
 public:
-    InstrumentHost();
-    ~InstrumentHost();
-
-    juce::AudioPluginFormatManager formatManager;
-    juce::KnownPluginList knownPlugins;
-
-    juce::File getAppDataFolder() const;
-    /** The out-of-process scanner helper (ChordpeggioScanner.exe), or a non-existent file. */
-    static juce::File findScannerHelper();
-    /** True for Chordpeggio's own plug-in files, which the scanner skips. */
-    static bool isOwnPlugin (const juce::String& fileOrName);
-    juce::PropertiesFile& getProperties() { return *props; }
-    void saveKnownList();
-    juce::Array<juce::PluginDescription> getInstruments() const;
+    explicit InstrumentSlot (juce::AudioPluginFormatManager& fm) : formats (fm) {}
+    virtual ~InstrumentSlot() { unload(); }
 
     /** Message thread only. Replaces the current instrument. */
     bool load (const juce::PluginDescription& desc, juce::String& error);
@@ -44,11 +32,34 @@ public:
     void fromXml (const juce::XmlElement& xml);
 
 private:
-    std::unique_ptr<juce::PropertiesFile> props;
+    juce::AudioPluginFormatManager& formats;
     std::unique_ptr<juce::AudioPluginInstance> instance;
     juce::PluginDescription currentDesc;
     juce::CriticalSection lock;
     juce::AudioBuffer<float> scratch;
     double sampleRate = 44100;
     int blockSize = 512;
+};
+
+/** The plug-in catalogue (scanning, known list) plus the shared instrument slot. */
+class InstrumentHost : public InstrumentSlot
+{
+public:
+    InstrumentHost();
+    ~InstrumentHost() override;
+
+    juce::AudioPluginFormatManager formatManager;
+    juce::KnownPluginList knownPlugins;
+
+    juce::File getAppDataFolder() const;
+    /** The out-of-process scanner helper (ChordpeggioScanner.exe), or a non-existent file. */
+    static juce::File findScannerHelper();
+    /** True for Chordpeggio's own plug-in files, which the scanner skips. */
+    static bool isOwnPlugin (const juce::String& fileOrName);
+    juce::PropertiesFile& getProperties() { return *props; }
+    void saveKnownList();
+    juce::Array<juce::PluginDescription> getInstruments() const;
+
+private:
+    std::unique_ptr<juce::PropertiesFile> props;
 };
