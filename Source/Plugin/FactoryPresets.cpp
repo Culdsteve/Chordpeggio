@@ -83,17 +83,26 @@ const ArpPreset& findStep (const std::vector<ArpPreset>& v, const char* name)
     return v[0];
 }
 
-/** v6: Pads pattern (rows = chord tones) with its sound. */
-void pads (ChordpeggioProcessor& p, const char* name, const char* sound = nullptr, int bars = 0)
+/** v7: Counter melody (a second line under the tune) with its sound. */
+void counter (ChordpeggioProcessor& p, const char* name, const char* sound = nullptr, int bars = 0)
 {
-    auto& pr = findStep (padPresets(), name);
+    auto& lp = *findLine (counterPresets(), name);
     auto ts = p.buildSettings().timeSig;
-    if (bars <= 0) bars = juce::jlimit (1, kMaxBars, juce::jmax (4, presetBars (pr, ts)));
-    set (p, PID::sec (PadsSection, "enabled"), 1);
-    set (p, PID::sec (PadsSection, "rate"), (float) (int) pr.rate);
-    set (p, PID::sec (PadsSection, "bars"), (float) bars);
-    p.setPattern (PadsSection, makeArpPattern (pr, ts, bars));
-    if (sound != nullptr) { p.instrument.unload(); p.setSectionSynthByName (PadsSection, sound); }
+    if (bars <= 0) bars = juce::jlimit (1, kMaxBars, linePresetBars (lp, ts));
+    set (p, PID::sec (CounterSection, "enabled"), 1);
+    set (p, PID::sec (CounterSection, "rate"), (float) (int) lp.rate);
+    set (p, PID::sec (CounterSection, "bars"), (float) bars);
+    p.setPattern (CounterSection, makeLinePattern (lp, ts, bars, kCounterRowOffset, kCounterRows));
+    if (sound != nullptr) { p.instrument.unload(); p.setSectionSynthByName (CounterSection, sound); }
+}
+
+/** An arp written out step by step (for the FX presets that used the old drum-style arps). */
+void arpSteps (ChordpeggioProcessor& p, Rate rate, const char* steps, int bars = 1)
+{
+    ArpPreset pr { "Custom", "Custom", rate, steps };
+    set (p, PID::sec (ArpSection, "rate"), (float) (int) rate);
+    set (p, PID::sec (ArpSection, "bars"), (float) bars);
+    p.setPattern (ArpSection, makeArpPattern (pr, p.buildSettings().timeSig, bars));
 }
 
 /** v6: Drums groove on a built-in kit. */
@@ -137,10 +146,10 @@ void resetToDefaults (ChordpeggioProcessor& p)
             if (r->getParameterID() != "play" && r->getParameterID() != "latch")
                 r->setValueNotifyingHost (r->getDefaultValue());
     p.setPattern (RecordSection, {});
-    // Classic presets are Arp + Chord only; the band presets switch Melody, Bass, Pads and Drums on themselves.
+    // Classic presets are Arp + Chord only; the band presets switch Melody, Bass, Counter and Drums on themselves.
     set (p, PID::sec (MelodySection, "enabled"), 0);
     set (p, PID::sec (BassSection, "enabled"), 0);
-    set (p, PID::sec (PadsSection, "enabled"), 0);
+    set (p, PID::sec (CounterSection, "enabled"), 0);
     set (p, PID::sec (DrumsSection, "enabled"), 0);
     // presets made before v6 had chords playing through the arp (the old Follow switch, on)
     set (p, "thru", (float) (int) Thru::Arp);
@@ -297,7 +306,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
             bass (p, "Minuet Steps"); band (p, "Solo Violin", "Court Harpsichord Duo", "Court Strings", "Contrabass Pizzicato"); set (p, "bpm", 120); } },
         { "Royal - King's Procession", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "King's Procession"); arp (p, "Throne Room Cascade"); chords (p, "Queen's Procession");
-            bass (p, "Processional Drums"); band (p, "French Horns", "Concert Harp", "Heroic Strings Octaves", "Timpani"); set (p, "bpm", 84); } },
+            drums (p, "Processional Drums", "Medieval Folk Kit"); band (p, "French Horns", "Concert Harp", "Heroic Strings Octaves", "Timpani"); set (p, "bpm", 84); } },
         { "Royal - Throne of Gold", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 5); mel (p, "Royal Entrance"); arp (p, "Crown Jewels"); chords (p, "Throne of Gold");
             bass (p, "Royal March"); band (p, "Royal Trumpets", "Glockenspiel", "String Ensemble", "Cello & Bass Section"); set (p, "bpm", 100); } },
@@ -312,18 +321,18 @@ const std::vector<FactoryPreset>& getFactoryPresets()
           { resetToDefaults (p); set (p, "key", 4); mel (p, "Charge!"); arp (p, "Warhorse Charge"); chords (p, "Cavalry Charge");
             bass (p, "Cavalry"); band (p, "Royal Trumpets", "Spiccato Strings", "Herald Brass Section", "Cello & Bass Section"); set (p, "bpm", 160); } },
         { "Battle - Siege of the Fortress", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 9); mel (p, "Siege March"); arp (p, "Siege Hits"); chords (p, "Siege of the Fortress");
-            bass (p, "Siege Drums"); band (p, "War Horns", "War Toms", "Epic Brass Stabs", "Taiko War Drum"); set (p, "bpm", 120); } },
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Siege March"); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Siege of the Fortress");
+            drums (p, "Siege Drums", "Orchestral Battle Kit"); band (p, "War Horns", "War Toms", "Epic Brass Stabs", "Taiko War Drum"); set (p, "bpm", 120); } },
         { "Battle - Clash of Titans", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 1); mel (p, "Clash of Armies"); arp (p, "Clashing Blades"); chords (p, "Clash of Titans");
             set (p, "chordType", (float) CT::EpicFifths); bass (p, "Epic 3-3-2");
             band (p, "Heroic Strings Octaves", "Spiccato Strings", "Battle Choir", "Low Brass"); set (p, "bpm", 156); } },
         { "Battle - Orc Invasion", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 4); mel (p, "War Horn"); arp (p, "Orc Warband"); chords (p, "Orc Invasion");
-            bass (p, "Orc Horde Drums"); band (p, "War Horns", "Low Brass", "Battle Choir", "Thunder Drum Ensemble"); set (p, "bpm", 138); } },
+            drums (p, "Orc Horde Drums", "Orchestral Battle Kit"); band (p, "War Horns", "Low Brass", "Battle Choir", "Thunder Drum Ensemble"); set (p, "bpm", 138); } },
         { "Battle - Dragon's Fury", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "Dragon's Fury"); arp (p, "Dragon's Breath"); chords (p, "Dragon's Lair");
-            bass (p, "Dragon Attack Drums"); band (p, "Solo Horn Call", "Spiccato Strings", "Epic Brass Stabs", "Taiko War Drum"); set (p, "bpm", 164); } },
+            drums (p, "Dragon Attack Drums", "Taiko Ensemble"); band (p, "Solo Horn Call", "Spiccato Strings", "Epic Brass Stabs", "Taiko War Drum"); set (p, "bpm", 164); } },
         { "Battle - Boss Fight", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 4); mel (p, "Boss Theme"); arp (p, "Boss Ostinato"); chords (p, "Final Battle");
             set (p, "chordType", (float) CT::EpicFifths); bass (p, "Boss Riff");
@@ -333,52 +342,52 @@ const std::vector<FactoryPreset>& getFactoryPresets()
             bass (p, "Octave Hammer"); band (p, "French Horns", "Spiccato Strings", "String Ensemble", "Low Strings"); set (p, "bpm", 144); } },
         { "Battle - Victory at Last", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 0); mel (p, "Victory Fanfare"); arp (p, "Victory Charge"); chords (p, "Victory at Last");
-            bass (p, "Battle March Drums"); band (p, "Royal Trumpets", "Herald Brass Section", "String Ensemble", "Timpani"); set (p, "bpm", 126); } },
+            drums (p, "Battle March Drums", "Marching Army Kit"); band (p, "Royal Trumpets", "Herald Brass Section", "String Ensemble", "Timpani"); set (p, "bpm", 126); } },
         // ================= battle drums & percussion
         { "Drums - Taiko War Ensemble", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (ChordSection, "enabled"), 0); arp (p, "Taiko Ensemble");
-            bass (p, "Taiko War Drums"); synth (p, "War Toms"); snd (p, BassSection, "Taiko War Drum"); set (p, "bpm", 120); } },
+          { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (ChordSection, "enabled"), 0); set (p, PID::sec (ArpSection, "enabled"), 0);
+            drums (p, "Taiko War Drums", "Taiko Ensemble"); synth (p, "War Toms"); set (p, "bpm", 120); } },
         { "Drums - War Drum Charge", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (ChordSection, "enabled"), 0); arp (p, "War Drum Charge");
-            bass (p, "Charge Drums"); synth (p, "Battle Snare"); snd (p, BassSection, "Big Bass Drum"); set (p, "bpm", 150); } },
+          { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (ChordSection, "enabled"), 0); set (p, PID::sec (ArpSection, "enabled"), 0);
+            drums (p, "Charge Drums", "Marching Army Kit"); synth (p, "Battle Snare"); set (p, "bpm", 150); } },
         { "Drums - Marching Army", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (ChordSection, "enabled"), 0); arp (p, "Marching Snares");
-            bass (p, "Battle March Drums"); synth (p, "Marching Snare"); snd (p, BassSection, "Big Bass Drum"); set (p, "bpm", 112); } },
+          { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (ChordSection, "enabled"), 0); set (p, PID::sec (ArpSection, "enabled"), 0);
+            drums (p, "Battle March Drums", "Marching Army Kit"); synth (p, "Marching Snare"); set (p, "bpm", 112); } },
         { "Drums - Thunder Drums", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 1); set (p, PID::sec (ChordSection, "enabled"), 0); arp (p, "Thunder Drums");
-            bass (p, "Epic Drum Ensemble"); synth (p, "Thunder Drum Ensemble"); snd (p, BassSection, "Taiko War Drum"); set (p, "bpm", 132); } },
+          { resetToDefaults (p); set (p, "key", 1); set (p, PID::sec (ChordSection, "enabled"), 0); set (p, PID::sec (ArpSection, "enabled"), 0);
+            drums (p, "Epic Drum Ensemble", "Orchestral Battle Kit"); synth (p, "Thunder Drum Ensemble"); set (p, "bpm", 132); } },
         { "Drums - Viking Stomp", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 4); set (p, PID::sec (ChordSection, "enabled"), 0); arp (p, "Tribal Toms");
-            bass (p, "Viking Stomp"); synth (p, "Frame Drum"); snd (p, BassSection, "Big Bass Drum"); set (p, "bpm", 96); } },
+          { resetToDefaults (p); set (p, "key", 4); set (p, PID::sec (ChordSection, "enabled"), 0); set (p, PID::sec (ArpSection, "enabled"), 0);
+            drums (p, "Viking Stomp", "Orchestral Battle Kit"); synth (p, "Frame Drum"); set (p, "bpm", 96); } },
         { "Drums - Ambush!", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 9); set (p, PID::sec (ChordSection, "enabled"), 0); arp (p, "Drum Fill");
-            bass (p, "Ambush Drums"); synth (p, "War Toms"); snd (p, BassSection, "Timpani"); set (p, "bpm", 140); } },
+          { resetToDefaults (p); set (p, "key", 9); set (p, PID::sec (ChordSection, "enabled"), 0); set (p, PID::sec (ArpSection, "enabled"), 0);
+            drums (p, "Ambush Drums", "Orchestral Battle Kit"); synth (p, "War Toms"); set (p, "bpm", 140); } },
         { "Drums - Army Approaches", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 2); arp (p, "Army Approaches"); chords (p, "Dark Army Marches");
-            bass (p, "War Drum Roll"); synth (p, "Battle Snare"); snd (p, ChordSection, "Low Brass"); snd (p, BassSection, "Timpani Roll");
+          { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Dark Army Marches");
+            drums (p, "War Drum Roll", "Orchestral Battle Kit"); synth (p, "Battle Snare"); snd (p, ChordSection, "Low Brass");
             set (p, "bpm", 100); } },
         { "Drums - Boss Battle Kit", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 4); arp (p, "Siege Hits"); chords (p, "Hydra Battle"); set (p, "chordType", (float) CT::Power);
-            bass (p, "Boss Battle Drums"); synth (p, "Epic Brass Stabs"); snd (p, ArpSection, "War Toms"); snd (p, BassSection, "Taiko War Drum");
+          { resetToDefaults (p); set (p, "key", 4); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Hydra Battle"); set (p, "chordType", (float) CT::Power);
+            drums (p, "Boss Battle Drums", "Taiko Ensemble"); synth (p, "Epic Brass Stabs");
             set (p, "bpm", 160); } },
         { "Percussion - Bodhran Reel", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 2); mel (p, "Merry Minstrel"); arp (p, "Frame Drum"); chords (p, "Tavern Round", "Ostinato Pulse");
-            bass (p, "Bodhran Reel"); band (p, "Tin Whistle", "Frame Drum", "Lute", "Bodhran"); set (p, "bpm", 126); } },
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Merry Minstrel"); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Tavern Round", "Ostinato Pulse");
+            drums (p, "Bodhran Reel", "Medieval Folk Kit"); band (p, "Tin Whistle", "Frame Drum", "Lute", "Bodhran"); set (p, "bpm", 126); } },
         { "Percussion - Anvil Forge", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 9); set (p, PID::sec (ChordSection, "enabled"), 0); arp (p, "Anvil Chorus");
-            bass (p, "Anvil Forge"); synth (p, "Anvil Strike"); snd (p, BassSection, "Big Bass Drum"); set (p, "bpm", 104); } },
+          { resetToDefaults (p); set (p, "key", 9); set (p, PID::sec (ChordSection, "enabled"), 0); set (p, PID::sec (ArpSection, "enabled"), 0);
+            drums (p, "Anvil Forge", "Dungeon Percussion"); synth (p, "Anvil Strike"); set (p, "bpm", 104); } },
         { "Percussion - Gong & Timpani", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 0); arp (p, "Gong Strike"); chords (p, "Imperial Anthem");
-            bass (p, "Timpani Fifths"); synth (p, "Tam-Tam Gong"); snd (p, ChordSection, "Coronation Organ"); snd (p, BassSection, "Timpani");
+          { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Imperial Anthem");
+            drums (p, "Timpani Fifths", "Dungeon Percussion"); synth (p, "Tam-Tam Gong"); snd (p, ChordSection, "Coronation Organ");
             set (p, "bpm", 72); } },
         { "Percussion - Desert Castanets", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 4); set (p, "arpMode", 1); mel (p, "Desert Caravan"); arp (p, "Snake Charmer"); chords (p, "Desert Kingdom");
-            bass (p, "Castanet Flourish"); band (p, "Oboe", "Lute", "Hurdy-Gurdy", "Castanets"); set (p, "bpm", 108); } },
+            drums (p, "Castanet Flourish", "Medieval Folk Kit"); band (p, "Oboe", "Lute", "Hurdy-Gurdy", "Castanets"); set (p, "bpm", 108); } },
         { "Percussion - Tambourine Jig", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 7); mel (p, "Harvest Dance"); arp (p, "Tambourine Shake"); chords (p, "Shire Morning");
-            bass (p, "Tambourine Jig"); band (p, "Recorder", "Tambourine", "Bard's Mandolin", "Tambourine"); set (p, "bpm", 128); } },
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Harvest Dance"); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Shire Morning");
+            drums (p, "Tambourine Jig", "Medieval Folk Kit"); band (p, "Recorder", "Tambourine", "Bard's Mandolin", "Tambourine"); set (p, "bpm", 128); } },
         { "Percussion - Bell Tower", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 5); arp (p, "Bell Tower"); chords (p, "Requiem");
+          { resetToDefaults (p); set (p, "key", 5); arpSteps (p, Rate::Eighth, "0 2 4 3 0 2 4 3"); chords (p, "Requiem");
             bass (p, "Distant Tolling"); synth (p, "Tubular Bells"); snd (p, ChordSection, "Cathedral Choir"); snd (p, BassSection, "Tam-Tam Gong");
             set (p, "bpm", 66); } },
         // ================= dungeon
@@ -458,7 +467,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
             bass (p, "Creeping Bass"); band (p, "Tremolo Strings", "Pizzicato", "Spider Den", "Contrabass Pizzicato"); set (p, "bpm", 112); } },
         { "Monster - Beast Approaches", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "Beast Approaches"); arp (p, "Beast Stalking"); chords (p, "Beast Awakens");
-            bass (p, "Heartbeat Drum"); band (p, "War Horns", "Low Strings", "Dungeon Depths", "Taiko War Drum"); set (p, "bpm", 96); } },
+            drums (p, "Heartbeat Drum", "Orchestral Battle Kit"); band (p, "War Horns", "Low Strings", "Dungeon Depths", "Taiko War Drum"); set (p, "bpm", 96); } },
         { "Monster - Dragon's Lair", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 9); mel (p, "Dragon Slayer"); arp (p, "Dragon's Breath"); chords (p, "Dragon's Lair");
             bass (p, "Doom Chug"); band (p, "War Horns", "Spiccato Strings", "Dragon Hoard Glimmer", "Low Brass"); set (p, "bpm", 148); } },
@@ -540,12 +549,12 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { "Dungeon FX - Key Pickup", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 0); arp (p, "Key Pickup"); chords (p, "Spell Chord"); synth (p, "FX Key Pickup"); set (p, "bpm", 120); } },
         { "Dungeon FX - Trap Trigger", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 1); arp (p, "Siege Hits"); chords (p, "Curse Chord"); synth (p, "FX Trap Trigger"); set (p, "bpm", 100); } },
+          { resetToDefaults (p); set (p, "key", 1); arpSteps (p, Rate::Eighth, "0 . . . 0 . 3 ."); chords (p, "Curse Chord"); synth (p, "FX Trap Trigger"); set (p, "bpm", 100); } },
         { "Dungeon FX - Stone Door", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Curse Chord");
             set (p, PID::sec (ChordSection, "octave"), -2); synth (p, "FX Stone Door"); set (p, "bpm", 60); } },
         { "Dungeon FX - Lever Clank", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 2); arp (p, "Woodblock Clock"); chords (p, "Curse Chord"); synth (p, "FX Lever Clank"); set (p, "bpm", 90); } },
+          { resetToDefaults (p); set (p, "key", 2); arpSteps (p, Rate::Eighth, "3 5 3 5 3 5 3 5"); chords (p, "Curse Chord"); synth (p, "FX Lever Clank"); set (p, "bpm", 90); } },
         { "Dungeon FX - Potion Bubble", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 4); arp (p, "Echoing Drips"); set (p, PID::sec (ArpSection, "octave"), 1);
             chords (p, "Spell Chord"); synth (p, "FX Potion Bubble"); set (p, "bpm", 100); } },
@@ -559,7 +568,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
           { resetToDefaults (p); set (p, "key", 1); arp (p, "Shield Bash"); set (p, PID::sec (ArpSection, "octave"), -1);
             chords (p, "Curse Chord"); synth (p, "FX Mimic Bite"); set (p, "bpm", 110); } },
         { "Dungeon FX - Footstep Echo", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 2); arp (p, "Woodblock Clock"); set (p, PID::sec (ArpSection, "octave"), -1);
+          { resetToDefaults (p); set (p, "key", 2); arpSteps (p, Rate::Eighth, "3 5 3 5 3 5 3 5"); set (p, PID::sec (ArpSection, "octave"), -1);
             chords (p, "Curse Chord"); synth (p, "FX Footstep Echo"); set (p, "bpm", 72); } },
         { "Spell FX - Lightning Bolt", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); arp (p, "Lightning Bolt"); chords (p, "Spell Chord"); synth (p, "FX Lightning Bolt"); set (p, "bpm", 100); } },
@@ -673,14 +682,14 @@ const std::vector<FactoryPreset>& getFactoryPresets()
           { resetToDefaults (p); set (p, "key", 1); mel (p, "War Cry"); arp (p, "Final Boss Run"); chords (p, "The Dark Lord Rises");
             bass (p, "Boss Phase Two"); band (p, "Heroic Lead", "Tremolo Strings", "Battle Choir", "Tuba Section"); set (p, "bpm", 160); } },
         { "Drums - Legion March", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (MelodySection, "enabled"), 0); arp (p, "Legion March"); chords (p, "Siege of the Citadel");
-            bass (p, "Doom Drums"); band (p, "Solo Horn Call", "Frame Drum Deep", "Low Brass", "Taiko War Drum"); set (p, "bpm", 100); } },
+          { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (MelodySection, "enabled"), 0); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Siege of the Citadel");
+            drums (p, "Doom Drums", "Taiko Ensemble"); band (p, "Solo Horn Call", "Frame Drum Deep", "Low Brass", "Taiko War Drum"); set (p, "bpm", 100); } },
         { "Drums - Orc War Band", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (MelodySection, "enabled"), 0); arp (p, "Orc War Drums"); chords (p, "Ambush in the Pass");
-            bass (p, "Ritual War Drums"); band (p, "War Horns", "War Toms", "Anvil Forge Hit", "Big Bass Drum"); set (p, "bpm", 126); } },
+          { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (MelodySection, "enabled"), 0); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Ambush in the Pass");
+            drums (p, "Ritual War Drums", "Orchestral Battle Kit"); band (p, "War Horns", "War Toms", "Anvil Forge Hit", "Big Bass Drum"); set (p, "bpm", 126); } },
         { "Percussion - Frame Drum Dance", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 2); mel (p, "Shepherd's Pipe"); arp (p, "Frame Drum Dance"); chords (p, "Sultan's Courtyard");
-            bass (p, "Hand Drum Groove"); band (p, "Shepherd's Pipe", "Frame Drum Deep", "Tambourine", "Bodhran"); set (p, "bpm", 118); } },
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Shepherd's Pipe"); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Sultan's Courtyard");
+            drums (p, "Hand Drum Groove", "Medieval Folk Kit"); band (p, "Shepherd's Pipe", "Frame Drum Deep", "Tambourine", "Bodhran"); set (p, "bpm", 118); } },
         { "Dungeon - Labyrinth", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "Labyrinth Turn"); arp (p, "Torch-Lit Stair"); chords (p, "Forgotten Catacomb");
             bass (p, "Crawling Dread"); band (p, "Bassoon Reedy", "Pizzicato", "Torchlit Corridors", "Contrabass Pizzicato"); set (p, "bpm", 80); } },
@@ -722,81 +731,201 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { "Orchestra - Kingdom Rises", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "Herald of the Crown"); arp (p, "Queen's Garden"); chords (p, "Crown Jewels");
             bass (p, "Royal Steps"); band (p, "Knight's Horn", "Concert Harp", "Court Strings", "Cello & Bass Section");
-            pads (p, "Wide Strings", "Hall Strings Soft"); drums (p, "Royal Snare March", "Marching Army Kit");
+            counter (p, "Court Cello Line", "Hall Strings Soft"); drums (p, "Royal Snare March", "Marching Army Kit");
             set (p, "thru", 0); evolve (p, MelodySection, 3, true, Behavior::Brass); evolve (p, ArpSection, 2, false);
-            evolve (p, PadsSection, 1, false, Behavior::Strings); evolve (p, DrumsSection, 2, true, Behavior::Percussion);
+            evolve (p, CounterSection, 1, false, Behavior::Strings); evolve (p, DrumsSection, 2, true, Behavior::Percussion);
             evolve (p, BassSection, 1, true, Behavior::Strings); set (p, "bpm", 100); } },
         { "Orchestra - Battle at the Gates", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 4); mel (p, "Blades Drawn"); arp (p, "Steel Clash Ostinato"); chords (p, "Steel and Thunder");
             bass (p, "Steel Pulse"); band (p, "War Horns", "Spiccato Strings", "Epic Brass Stabs", "Cello & Bass Section");
-            pads (p, "Battle Stabs", "Battle Choir"); drums (p, "Battle Drive", "Orchestral Battle Kit");
+            counter (p, "Charging Cellos", "Battle Choir"); drums (p, "Battle Drive", "Orchestral Battle Kit");
             set (p, "thru", 0); evolve (p, MelodySection, 4, true, Behavior::Brass); evolve (p, ArpSection, 1, true, Behavior::Strings);
-            evolve (p, PadsSection, 2, false); evolve (p, DrumsSection, 3, true, Behavior::Percussion); set (p, "bpm", 148); } },
+            evolve (p, CounterSection, 2, false); evolve (p, DrumsSection, 3, true, Behavior::Percussion); set (p, "bpm", 148); } },
         { "Orchestra - Taiko Siege", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 9); mel (p, "War Cry"); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Siege of the Citadel");
-            bass (p, "Doom Drums"); band (p, "War Horns", "Spiccato Strings", "Low Brass", "Taiko War Drum");
-            pads (p, "War Chant Hits", "Battle Choir"); drums (p, "Taiko Thunder", "Taiko Ensemble");
+            band (p, "War Horns", "Spiccato Strings", "Low Brass", "Taiko War Drum");
+            counter (p, "War Choir Counter", "Battle Choir"); drums (p, "Taiko Thunder", "Taiko Ensemble");
             set (p, "thru", 0); evolve (p, MelodySection, 2, true, Behavior::Brass); evolve (p, DrumsSection, 4, false, Behavior::Percussion);
             set (p, "bpm", 120); } },
         { "Orchestra - Tavern Night", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "Barrel Dance"); arp (p, "Saltarello Hop"); chords (p, "Jester's Round");
             bass (p, "Country Lane"); band (p, "Tin Whistle", "Kantele", "Bard's Mandolin", "Contrabass Pizzicato");
-            set (p, PID::sec (ChordSection, "enabled"), 0); pads (p, "Gentle Broken Pad", "Hurdy-Gurdy"); drums (p, "Bodhran Reel", "Medieval Folk Kit");
-            set (p, "thru", (float) (int) Thru::Pads); evolve (p, MelodySection, 2, true, Behavior::Woodwinds);
+            set (p, PID::sec (ChordSection, "enabled"), 0); counter (p, "Fiddle Harmony", "Hurdy-Gurdy"); drums (p, "Bodhran Reel", "Medieval Folk Kit");
+            set (p, "thru", (float) (int) Thru::Counter); evolve (p, MelodySection, 2, true, Behavior::Woodwinds);
             evolve (p, DrumsSection, 1, true, Behavior::Percussion); set (p, "bpm", 132); } },
         { "Orchestra - Dungeon Depths", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "Labyrinth Turn"); arp (p, "Torch-Lit Stair"); chords (p, "Forgotten Catacomb");
             bass (p, "Crawling Dread"); band (p, "Bassoon Reedy", "Pizzicato", "Torchlit Corridors", "Contrabass Pizzicato");
-            pads (p, "Dungeon Drone", "Catacomb Drone"); drums (p, "Dungeon Heartbeat", "Dungeon Percussion");
+            counter (p, "Creeping Cellos", "Catacomb Drone"); drums (p, "Dungeon Heartbeat", "Dungeon Percussion");
             set (p, "thru", 0); evolve (p, MelodySection, 3, true, Behavior::Woodwinds); evolve (p, ArpSection, 2, true, Behavior::Strings);
             evolve (p, DrumsSection, 1, true, Behavior::Percussion); set (p, "bpm", 80); } },
         { "Orchestra - Undead Procession", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 1); mel (p, "Necromancer's Litany"); arp (p, "Crypt Lantern"); chords (p, "Lich's Phylactery");
             bass (p, "Deep Below"); band (p, "Monks Low Chant", "Bone Chimes", "Undead Choir", "Sub Drone Bass");
-            pads (p, "Haunted Fifths", "Undead Choir"); drums (p, "Crypt Ritual", "Dungeon Percussion");
+            counter (p, "Necromancer's Chant", "Undead Choir"); drums (p, "Crypt Ritual", "Dungeon Percussion");
             set (p, "thru", 0); evolve (p, MelodySection, 2, true); evolve (p, DrumsSection, 2, true, Behavior::Percussion); set (p, "bpm", 66); } },
         { "Orchestra - Airship Voyage", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "Sea Shanty Chorus"); arp (p, "Sails at Dawn"); chords (p, "Sky Pirates");
             bass (p, "Dotted March"); band (p, "Bard's Fiddle", "Lute", "Hurdy-Gurdy", "Tuba");
-            pads (p, "Half-Note Pulse", "String Ensemble"); drums (p, "Airship Deck", "Medieval Folk Kit");
+            counter (p, "Sky Ship Descant", "String Ensemble"); drums (p, "Airship Deck", "Medieval Folk Kit");
             set (p, "thru", 0); evolve (p, MelodySection, 4, false, Behavior::Strings); evolve (p, ArpSection, 1, true);
             evolve (p, BassSection, 2, false, Behavior::Brass); evolve (p, DrumsSection, 2, true, Behavior::Percussion); set (p, "bpm", 116); } },
         { "Orchestra - Final Boss", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 1); mel (p, "War Cry"); arp (p, "Final Boss Run"); chords (p, "The Dark Lord Rises");
             bass (p, "Boss Phase Two"); band (p, "Heroic Lead", "Tremolo Strings", "Battle Choir", "Tuba Section");
-            pads (p, "Brass Swells", "Low Brass"); drums (p, "Boss Battle", "Orchestral Battle Kit");
+            counter (p, "Horns Against", "Low Brass"); drums (p, "Boss Battle", "Orchestral Battle Kit");
             set (p, "thru", 0); evolve (p, MelodySection, 4, true, Behavior::Brass); evolve (p, ArpSection, 3, false, Behavior::Strings);
-            evolve (p, PadsSection, 1, false, Behavior::Brass); evolve (p, DrumsSection, 4, true, Behavior::Percussion); set (p, "bpm", 160); } },
+            evolve (p, CounterSection, 1, false, Behavior::Brass); evolve (p, DrumsSection, 4, true, Behavior::Percussion); set (p, "bpm", 160); } },
         { "Orchestra - Prophecy Cutscene", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "The Prophecy"); arp (p, "Slow Revelation", 2); chords (p, "Prophecy Revealed");
             bass (p, "Slow Tide"); band (p, "Boy Soprano", "Concert Harp", "Velvet Twilight Pad", "Low Choir Bass");
-            pads (p, "Cathedral Wash", "Celestial Choir Pad"); drums (p, "Cinematic Build", "Taiko Ensemble");
-            set (p, "thru", 0); evolve (p, MelodySection, 2, true, Behavior::Strings); evolve (p, PadsSection, 1, true, Behavior::Strings);
+            counter (p, "Slow Answer", "Celestial Choir Pad"); drums (p, "Cinematic Build", "Taiko Ensemble");
+            set (p, "thru", 0); evolve (p, MelodySection, 2, true, Behavior::Strings); evolve (p, CounterSection, 1, true, Behavior::Strings);
             evolve (p, DrumsSection, 1, false, Behavior::Percussion); set (p, "bpm", 64); } },
         { "Orchestra - Overworld Journey", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 7); mel (p, "Silverwood"); arp (p, "Overworld"); chords (p, "World Map");
             bass (p, "Folk Two-Step"); band (p, "Elven Flute", "Elven Lute", "String Ensemble", "Contrabass Pizzicato");
-            pads (p, "Rising Voicing", "Hall Strings Soft"); drums (p, "Overworld Groove", "Orchestral Battle Kit");
+            counter (p, "Overworld Answer", "Hall Strings Soft"); drums (p, "Overworld Groove", "Orchestral Battle Kit");
             set (p, "thru", 0); evolve (p, MelodySection, 4, true, Behavior::Woodwinds); evolve (p, ArpSection, 2, true);
-            evolve (p, PadsSection, 1, false, Behavior::Strings); evolve (p, DrumsSection, 2, true, Behavior::Percussion); set (p, "bpm", 108); } },
+            evolve (p, CounterSection, 1, false, Behavior::Strings); evolve (p, DrumsSection, 2, true, Behavior::Percussion); set (p, "bpm", 108); } },
         { "Orchestra - Chords Thru Everything", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 5); mel (p, "Royal Procession"); arp (p, "Throne Room Waltz"); chords (p, "The Regent's Council");
             bass (p, "Minuet Bass"); band (p, "Violins Legato", "Court Harpsichord Duo", "Court Strings", "Cello & Bass Section");
-            pads (p, "Waltz Pad", "Hall Strings Soft"); drums (p, "Coronation Timpani", "Marching Army Kit");
+            counter (p, "Queen's Viola", "Hall Strings Soft"); drums (p, "Coronation Timpani", "Marching Army Kit");
             set (p, "thru", (float) (int) Thru::All); evolve (p, MelodySection, 2, true, Behavior::Strings);
             evolve (p, BassSection, 1, false, Behavior::Strings); evolve (p, DrumsSection, 1, true, Behavior::Percussion); set (p, "bpm", 120); } },
         { "Orchestra - Follow the Drums", [] (ChordpeggioProcessor& p)
-          { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (MelodySection, "enabled"), 0); arp (p, "Orc War Drums"); chords (p, "Ambush in the Pass");
-            bass (p, "Ritual War Drums"); band (p, "War Horns", "Spiccato Strings", "Epic Brass Stabs", "Low Brass");
-            pads (p, "Sustained Triad", "Battle Choir"); drums (p, "Orc War Band", "Taiko Ensemble");
+          { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (MelodySection, "enabled"), 0); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Ambush in the Pass");
+            band (p, "War Horns", "Spiccato Strings", "Epic Brass Stabs", "Low Brass");
+            counter (p, "Low Strings Ostinato", "Battle Choir"); drums (p, "Orc War Band", "Taiko Ensemble");
             set (p, "thru", 0); set (p, "followSrc", 6); set (p, "followMode", (float) (int) FollowMode::Rhythm);
             evolve (p, DrumsSection, 2, true, Behavior::Percussion); set (p, "bpm", 126); } },
         { "Orchestra - Follow the Melody", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 9); mel (p, "Graveyard Waltz"); arp (p, "Rattling Bones"); chords (p, "Skeleton Legion");
             bass (p, "Zombie Shuffle"); band (p, "Glass Harmonica", "Marimba", "Vampire Castle Organ", "Contrabass Pizzicato");
-            pads (p, "Breathing Pad", "Vampire Castle Organ"); drums (p, "Skeleton Clatter", "Dungeon Percussion");
+            counter (p, "Chromatic Shadow", "Vampire Castle Organ"); drums (p, "Skeleton Clatter", "Dungeon Percussion");
             set (p, "thru", 0); set (p, "followSrc", 1); set (p, "followMode", (float) (int) FollowMode::Both);
             evolve (p, MelodySection, 3, true); set (p, "bpm", 96); } },
+        // ================= v7: Counter melodies, chord styles, Thru / Follow between any sections, octave
+        { "Ensemble - Hero's Duet", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Hero's Call"); arp (p, "Lute Fingerpicking"); chords (p, "Hero's Dawn");
+            bass (p, "Root & Fifth Halves"); band (p, "Royal Trumpets", "Concert Harp", "String Ensemble", "Cello & Bass Section");
+            counter (p, "Rising Answer", "French Horns"); drums (p, "Overworld Groove", "Orchestral Battle Kit");
+            set (p, "thru", 0); set (p, "chordStyle", (float) (int) ChordStyle::Pad);
+            evolve (p, MelodySection, 2, true, Behavior::Brass); evolve (p, CounterSection, 2, true, Behavior::Brass);
+            evolve (p, BassSection, 1, false, Behavior::Bass); evolve (p, DrumsSection, 1, true, Behavior::Percussion); set (p, "bpm", 104); } },
+        { "Ensemble - Knight's Descant", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Knight's Oath"); arp (p, "Overworld"); chords (p, "Imperial Anthem");
+            bass (p, "Dotted March"); band (p, "Violins Legato", "Pizzicato", "Court Strings", "Tuba Section");
+            counter (p, "Knightly Descant", "Elven Flute"); drums (p, "Royal Snare March", "Marching Army Kit");
+            set (p, "thru", 0); set (p, "chordStyle", (float) (int) ChordStyle::Pad);
+            evolve (p, MelodySection, 3, true, Behavior::Strings); evolve (p, CounterSection, 3, true, Behavior::Woodwinds);
+            evolve (p, DrumsSection, 2, true, Behavior::Percussion); set (p, "bpm", 112); } },
+        { "Ensemble - Melody Thru Arp", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Starfall Song"); arp (p, "Harp Glissando Up"); chords (p, "Prophecy Revealed");
+            bass (p, "Slow Tide"); band (p, "Elven Flute", "Concert Harp", "Velvet Twilight Pad", "Low Choir Bass");
+            set (p, "thruSrc", 1); set (p, "thru", (float) (int) Thru::Arp); set (p, "chordStyle", (float) (int) ChordStyle::Pad);
+            evolve (p, ArpSection, 1, true); set (p, "bpm", 84); } },
+        { "Ensemble - Chords Harmonize the Melody", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); mel (p, "Royal Entrance"); arp (p, "Throne Room Waltz"); chords (p, "Hero's Dawn");
+            bass (p, "Minuet Bass"); band (p, "Herald Brass Section", "Court Harpsichord Duo", "Court Strings", "Cello & Bass Section");
+            counter (p, "Court Cello Line", "Hall Strings Soft");
+            set (p, "thruSrc", 1); set (p, "thru", (float) (int) Thru::Chord); set (p, PID::sec (MelodySection, "enabled"), 1);
+            set (p, "thruSrc", 1); evolve (p, ChordSection, 1, true); set (p, "bpm", 96); } },
+        { "Ensemble - Counter Thru Bass", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); mel (p, "Dragon Slayer"); arp (p, "Warhorse Charge"); chords (p, "Cavalry Charge");
+            bass (p, "Battle Ostinato"); band (p, "Heroic Strings Octaves", "Spiccato Strings", "Battle Choir", "Low Brass");
+            counter (p, "Charging Cellos", "Low Strings"); drums (p, "Battle Drive", "Orchestral Battle Kit");
+            set (p, "thruSrc", 4); set (p, "thru", (float) (int) Thru::Bass);
+            evolve (p, BassSection, 2, true, Behavior::Bass); evolve (p, DrumsSection, 2, true, Behavior::Percussion); set (p, "bpm", 150); } },
+        { "Ensemble - Melody Follows the Chords", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); mel (p, "Legend Begins"); arp (p, "Lute Fingerpicking"); chords (p, "World Map");
+            bass (p, "Folk Two-Step"); band (p, "Solo Horn Call", "Elven Lute", "String Ensemble", "Contrabass Pizzicato");
+            counter (p, "Glade Echo", "Elven Flute");
+            set (p, "thru", 0); set (p, "followTgt", 1); set (p, "followSrc", 3); set (p, "followMode", (float) (int) FollowMode::Both);
+            evolve (p, CounterSection, 1, true, Behavior::Woodwinds); set (p, "bpm", 100); } },
+        { "Ensemble - Bass Follows the Drums", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "War Horn"); arp (p, "Final Boss Run"); chords (p, "Siege of the Fortress");
+            bass (p, "Octave Hammer"); band (p, "War Horns", "Spiccato Strings", "Epic Brass Stabs", "Tuba Section");
+            drums (p, "Taiko War Drums", "Taiko Ensemble");
+            set (p, "thru", 0); set (p, "followTgt", 4); set (p, "followSrc", 6); set (p, "followMode", (float) (int) FollowMode::Rhythm);
+            set (p, "chordStyle", (float) (int) ChordStyle::Power);
+            evolve (p, BassSection, 1, false, Behavior::Bass); evolve (p, DrumsSection, 3, true, Behavior::Percussion); set (p, "bpm", 132); } },
+        { "Ensemble - Low Octave Siege", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); mel (p, "Boss Theme"); arp (p, "Boss Ostinato"); chords (p, "Final Battle");
+            bass (p, "Boss Riff"); band (p, "Heroic Lead", "Tremolo Strings", "Battle Choir", "Low Brass");
+            counter (p, "Horn Stabs Against", "French Horns"); drums (p, "Charge Drums", "Marching Army Kit");
+            set (p, "thru", 0); set (p, "gOctave", -1); set (p, "chordStyle", (float) (int) ChordStyle::Power);
+            evolve (p, MelodySection, 4, true, Behavior::Brass); evolve (p, CounterSection, 2, true, Behavior::Brass);
+            evolve (p, BassSection, 2, false, Behavior::Bass); evolve (p, DrumsSection, 4, true, Behavior::Percussion); set (p, "bpm", 156); } },
+        { "Ensemble - High Fairy Court", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); mel (p, "Moonlit Grove Song"); arp (p, "Overworld"); chords (p, "Shire Morning");
+            band (p, "Elven Flute", "Glass Harmonica", "Celestial Choir Pad", "Contrabass Pizzicato");
+            counter (p, "Silver Flute Answer", "Concert Harp");
+            set (p, "thru", 0); set (p, "gOctave", 1); set (p, "chordStyle", (float) (int) ChordStyle::TopNote);
+            evolve (p, MelodySection, 2, true, Behavior::Woodwinds); evolve (p, CounterSection, 2, true); set (p, "bpm", 92); } },
+        { "Ensemble - Tavern Fiddles", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Barrel Dance"); arp (p, "Jig"); chords (p, "Tavern Round", "Ostinato Pulse");
+            bass (p, "Folk Two-Step"); band (p, "Bard's Fiddle", "Lute", "Hurdy-Gurdy", "Contrabass Pizzicato");
+            counter (p, "Fiddle Harmony", "Bard's Fiddle"); drums (p, "Tambourine Jig", "Medieval Folk Kit");
+            set (p, "thru", 0); set (p, "chordStyle", (float) (int) ChordStyle::Root);
+            evolve (p, MelodySection, 2, true); evolve (p, CounterSection, 2, true, Behavior::Strings);
+            evolve (p, DrumsSection, 1, true, Behavior::Percussion); set (p, "bpm", 140); } },
+        { "Ensemble - Crypt Canon", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); mel (p, "Necromancer's Litany"); arp (p, "Crypt Lantern"); chords (p, "Lich's Phylactery");
+            bass (p, "Deep Below"); band (p, "Monks Low Chant", "Bone Chimes", "Undead Choir", "Sub Drone Bass");
+            counter (p, "Creeping Cellos", "Low Strings"); drums (p, "Dungeon Heartbeat", "Dungeon Percussion");
+            set (p, "thru", 0); set (p, "chordStyle", (float) (int) ChordStyle::Fifth);
+            evolve (p, MelodySection, 3, true); evolve (p, CounterSection, 3, true, Behavior::Strings);
+            evolve (p, DrumsSection, 1, true, Behavior::Percussion); set (p, "bpm", 70); } },
+        { "Ensemble - All Thru the Arp", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Silverwood"); arp (p, "Sails at Dawn"); chords (p, "Sky Pirates");
+            bass (p, "Dotted March"); band (p, "Bard's Fiddle", "Concert Harp", "Hurdy-Gurdy", "Tuba");
+            counter (p, "Sky Ship Descant", "String Ensemble"); drums (p, "Airship Deck", "Medieval Folk Kit");
+            set (p, "thruSrc", 5); set (p, "thru", (float) (int) Thru::Arp);
+            evolve (p, ArpSection, 2, true, Behavior::Strings); evolve (p, DrumsSection, 2, true, Behavior::Percussion); set (p, "bpm", 116); } },
+        { "Ensemble - Requiem Pads", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); set (p, PID::sec (ArpSection, "enabled"), 0); mel (p, "Starfall Song"); chords (p, "Requiem");
+            bass (p, "Slow Tide"); band (p, "Boy Soprano", "Concert Harp", "Cathedral Choir", "Low Choir Bass");
+            counter (p, "Weeping Viola", "Hall Strings Soft");
+            set (p, "thru", 0); set (p, "chordStyle", (float) (int) ChordStyle::Pad);
+            evolve (p, MelodySection, 2, true, Behavior::Strings); evolve (p, CounterSection, 1, true, Behavior::Strings);
+            evolve (p, BassSection, 1, false, Behavior::Bass); set (p, "bpm", 60); } },
+        { "Ensemble - Cavalry Variations", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); mel (p, "Charge!"); arp (p, "Warhorse Charge"); chords (p, "Cavalry Charge");
+            bass (p, "Cavalry"); band (p, "Royal Trumpets", "Spiccato Strings", "Herald Brass Section", "Cello & Bass Section");
+            counter (p, "Brass Countertheme", "French Horns"); drums (p, "Battle March Drums", "Marching Army Kit");
+            set (p, "thru", 0);
+            for (int s : { (int) MelodySection, (int) ArpSection, (int) ChordSection, (int) BassSection, (int) CounterSection, (int) DrumsSection })
+                evolve (p, s, 4, true, s == MelodySection || s == CounterSection ? Behavior::Brass : s == BassSection ? Behavior::Bass
+                                     : s == DrumsSection ? Behavior::Percussion : Behavior::Strings);
+            set (p, "bpm", 160); } },
+        { "Ensemble - Victory Power Chords", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); mel (p, "Victory Fanfare"); arp (p, "Victory Charge"); chords (p, "Victory at Last");
+            bass (p, "Octave Hammer"); band (p, "Royal Trumpets", "Herald Brass Section", "Epic Brass Stabs", "Timpani");
+            counter (p, "Victory Descant", "Heroic Strings Octaves"); drums (p, "Battle March Drums", "Orchestral Battle Kit");
+            set (p, "thru", 0); set (p, "chordStyle", (float) (int) ChordStyle::Power);
+            evolve (p, MelodySection, 2, true, Behavior::Brass); evolve (p, BassSection, 1, true, Behavior::Bass);
+            evolve (p, DrumsSection, 2, true, Behavior::Percussion); set (p, "bpm", 126); } },
+        { "Ensemble - Desert Answer", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); set (p, "arpMode", 1); mel (p, "Desert Caravan"); arp (p, "Snake Charmer"); chords (p, "Desert Kingdom");
+            bass (p, "Folk Two-Step"); band (p, "Oboe", "Lute", "Hurdy-Gurdy", "Contrabass Pizzicato");
+            counter (p, "Lute Countersong", "Bassoon Reedy"); drums (p, "Castanet Flourish", "Medieval Folk Kit");
+            set (p, "thru", 0); set (p, "chordStyle", (float) (int) ChordStyle::Third);
+            evolve (p, MelodySection, 2, true, Behavior::Woodwinds); evolve (p, CounterSection, 2, false, Behavior::Woodwinds);
+            evolve (p, DrumsSection, 1, true, Behavior::Percussion); set (p, "bpm", 108); } },
+        { "Ensemble - Everyone Follows the Bass", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Graveyard Waltz"); arp (p, "Rattling Bones"); chords (p, "Skeleton Legion");
+            bass (p, "Zombie Shuffle"); band (p, "Glass Harmonica", "Marimba", "Vampire Castle Organ", "Contrabass Pizzicato");
+            counter (p, "Chromatic Shadow", "Bassoon Reedy"); drums (p, "Skeleton Clatter", "Dungeon Percussion");
+            set (p, "thru", 0); set (p, "followTgt", 0); set (p, "followSrc", 4); set (p, "followMode", (float) (int) FollowMode::Harmony);
+            evolve (p, BassSection, 2, true, Behavior::Bass); set (p, "bpm", 96); } },
+        { "Ensemble - Cello Bass Behavior", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Legend Begins"); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Hero's Dawn");
+            band (p, "Violins Legato", "Concert Harp", "Court Strings", "Cello & Bass Section");
+            counter (p, "Low Strings Ostinato", "Cello & Bass Section");
+            set (p, "thru", 0); set (p, "chordStyle", (float) (int) ChordStyle::Pad);
+            evolve (p, CounterSection, 2, true, Behavior::Bass); evolve (p, MelodySection, 2, true, Behavior::Strings); set (p, "bpm", 120); } },
     };
     return presets;
 }
@@ -887,6 +1016,7 @@ juce::String randomizeSection (ChordpeggioProcessor& p, int section, std::mt1993
             chords (p, cp.name, chance (rng, 0.3f) ? pick (chordRhythms(), rng).name : nullptr);
             pat = cp.name;
             set (p, "chordType", chance (rng, 0.7f) ? 0.0f : (float) irand (rng, 0, 6));
+            set (p, "chordStyle", chance (rng, 0.65f) ? 0.0f : (float) irand (rng, 1, 6));
             if (inCat (cp.category, { "Dungeon & Undead", "Dungeon Ambience", "Monster Lair" }))
                 sound = randomSound (p, ChordSection, { "Dungeon Ambience", "Pads & Atmospheres", "Voices & Choir", "Strings" }, rng);
             else if (inCat (cp.category, { "Royal Pageantry", "War & Battle", "Kingdom & Royal", "Heroic" }))
@@ -908,17 +1038,18 @@ juce::String randomizeSection (ChordpeggioProcessor& p, int section, std::mt1993
                 sound = randomSound (p, BassSection, { "Orchestral Bass" }, rng);
             break;
         }
-        case PadsSection:
+        case CounterSection:
         {
-            auto& pp = pick (padPresets(), rng);
-            pads (p, pp.name);
-            pat = pp.name;
-            if (inCat (pp.category, { "Royal & Battle" }))
-                sound = randomSound (p, PadsSection, { "Brass", "Royal & Battle", "Voices & Choir", "Strings" }, rng);
-            else if (inCat (pp.category, { "Ambient & Dungeon" }))
-                sound = randomSound (p, PadsSection, { "Dungeon Ambience", "Pads & Atmospheres", "Ambient & Cutscene", "Voices & Choir" }, rng);
+            auto& lp = pick (counterPresets(), rng);
+            counter (p, lp.name);
+            pat = lp.name;
+            set (p, "cntMode", (float) (chance (rng, 0.7f) ? (int) CounterMode::AgainstMelody : irand (rng, 0, 2)));
+            if (inCat (lp.category, { "Battle Counterlines", "Heroic Counterlines", "Royal & Noble" }))
+                sound = randomSound (p, CounterSection, { "Brass", "Strings", "Royal & Battle", "Orchestral Bass" }, rng);
+            else if (inCat (lp.category, { "Dungeon & Dark", "Sorrow & Lament" }))
+                sound = randomSound (p, CounterSection, { "Strings", "Woodwinds", "Voices & Choir", "Orchestral Bass" }, rng);
             else
-                sound = randomSound (p, PadsSection, { "Strings", "Pads & Atmospheres", "Voices & Choir", "Ambient & Cutscene" }, rng);
+                sound = randomSound (p, CounterSection, { "Woodwinds", "Strings", "Melody Leads", "Keys, Organ & Folk" }, rng);
             break;
         }
         case DrumsSection:
@@ -937,14 +1068,14 @@ juce::String randomizeSection (ChordpeggioProcessor& p, int section, std::mt1993
         default: return {};
     }
     randomKnobs (p, section, rng);
-    if (section == PadsSection || section == DrumsSection)
+    if (section == CounterSection || section == DrumsSection)
     {
-        // held pads and drum hits: no random lengths or wide ranges
+        // counter lines and drum hits: no random lengths or wide ranges
         set (p, PID::sec (section, "noteLen"), 0.0f);
         set (p, PID::sec (section, "range"), 0.0f);
         set (p, PID::sec (section, "octave"), 0.0f);
         if (section == DrumsSection) { set (p, PID::sec (section, "gate"), 0.5f); set (p, PID::sec (section, "density"), 1.0f); }
-        if (section == PadsSection) { set (p, PID::sec (section, "gate"), 1.0f); set (p, PID::sec (section, "rests"), 0.0f); set (p, PID::sec (section, "velocity"), frand (rng, 0.55f, 0.75f)); }
+        if (section == CounterSection) { set (p, PID::sec (section, "gate"), 0.95f); set (p, PID::sec (section, "rests"), 0.0f); set (p, PID::sec (section, "octave"), chance (rng, 0.3f) ? -1.0f : 0.0f); }
     }
     set (p, PID::sec (section, "varLoop"), chance (rng, 0.4f) ? 1.0f : 0.0f);
     set (p, PID::sec (section, "patterns"), (float) (chance (rng, 0.5f) ? 1 : irand (rng, 2, 4)));
@@ -956,14 +1087,16 @@ juce::String randomizeAll (ChordpeggioProcessor& p, std::mt19937& rng)
     set (p, "key", (float) irand (rng, 0, 11));
     // chords first: the progression decides the scale everything else follows
     juce::String chordText;
-    for (int s : { (int) ChordSection, (int) MelodySection, (int) ArpSection, (int) BassSection, (int) PadsSection, (int) DrumsSection })
+    for (int s : { (int) ChordSection, (int) MelodySection, (int) ArpSection, (int) BassSection, (int) CounterSection, (int) DrumsSection })
     {
         auto t = randomizeSection (p, s, rng);
         if (s == ChordSection) chordText = t;
     }
     const int bpm = irand (rng, 66, 156);
     set (p, "bpm", (float) bpm);
+    set (p, "thruSrc", 0.0f);
     set (p, "thru", chance (rng, 0.6f) ? (float) (int) Thru::Arp : 0.0f);
+    set (p, "followSrc", 0.0f);
     auto st = p.buildSettings();
     return "Rolled: " + juce::String (keyNames()[(size_t) st.key]) + " " + scaleNames()[(size_t) st.scale] + ", "
            + juce::String (bpm) + " BPM - " + chordText.fromFirstOccurrenceOf (": ", false, false);

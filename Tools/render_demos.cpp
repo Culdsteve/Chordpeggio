@@ -17,7 +17,7 @@ using namespace cp;
 static int failures = 0;
 static const char* sectionName (int s)
 {
-    static const char* n[] = { "Arp", "Chord", "Record", "Melody", "Bass", "Pads", "Drums" };
+    static const char* n[] = { "Arp", "Chord", "Record", "Melody", "Bass", "Counter", "Drums" };
     return n[std::max (0, std::min (6, s))];
 }
 static int findArp (const char* name)
@@ -130,7 +130,7 @@ static Band newBand (const char* file, double bpm, int root)
     Band b; b.file = file; b.s.bpm = bpm; b.held = { root };
     b.s.section[MelodySection].enabled = false;
     b.s.section[BassSection].enabled = false;
-    b.s.section[PadsSection].enabled = false;
+    b.s.section[CounterSection].enabled = false;
     b.s.section[DrumsSection].enabled = false;
     b.s.thru = Thru::Off;
     return b;
@@ -142,14 +142,14 @@ static const ArpPreset& findStepPreset (const std::vector<ArpPreset>& v, const c
     ++failures;
     return v[0];
 }
-static void bandPads (Band& b, const char* name, const char* sound)
+static void bandCounter (Band& b, const char* name, const char* sound)
 {
-    auto& p = findStepPreset (padPresets(), name);
-    int bars = std::max (4, presetBars (p, b.s.timeSig));
-    auto& ss = b.s.section[PadsSection];
-    ss.enabled = true; ss.rate = p.rate; ss.bars = bars; ss.gate = 1.0f; ss.velocity = 0.7f;
-    b.pats[PadsSection] = makeArpPattern (p, b.s.timeSig, bars);
-    b.sounds[PadsSection] = sound;
+    auto& lp = findLine (counterPresets(), name);
+    int bars = std::max (1, std::min (8, linePresetBars (lp, b.s.timeSig)));
+    auto& ss = b.s.section[CounterSection];
+    ss.enabled = true; ss.rate = lp.rate; ss.bars = bars; ss.velocity = 0.85f;
+    b.pats[CounterSection] = makeLinePattern (lp, b.s.timeSig, bars, kCounterRowOffset, kCounterRows);
+    b.sounds[CounterSection] = sound;
 }
 static void bandDrums (Band& b, const char* name, const char* kit)
 {
@@ -173,7 +173,7 @@ static int cycleBars (const Band& b)
     for (int i = 0; i < NumSections; ++i)
     {
         auto& ss = b.s.section[(size_t) i];
-        if (ss.enabled && i != RecordSection) bars = std::max (bars, ss.bars * ss.patterns * (ss.varLoop ? 2 : 1));
+        if (ss.enabled && i != RecordSection) bars = std::max (bars, ss.bars * ss.patterns * (ss.varLoop ? 2 : 1));   // first variation of each
     }
     return bars;
 }
@@ -235,7 +235,14 @@ static void stuckNoteFuzz (int& doubleOn, int& leftover)
             st.section[(size_t) sec].noteLength = (NoteLength) (r() % 8);
             st.section[(size_t) sec].density = (float) (r() % 3) * 0.7f;
         }
-        st.thru = r() % 2 ? Thru::Arp : Thru::Off;
+        st.thru = (Thru) (r() % 7);
+        st.thruSource = thruSourceSection ((int) (r() % 6));
+        st.followSource = r() % 3 ? -1 : (int) (r() % NumSections);
+        st.followTarget = followTargetSection ((int) (r() % 7));
+        st.followMode = (FollowMode) (r() % 3);
+        st.chordStyle = (ChordStyle) (r() % 7);
+        st.globalOctave = (int) (r() % 3) - 1;
+        for (int sec = 0; sec < NumSections; ++sec) { st.section[(size_t) sec].behavior = (Behavior) (r() % 6); st.section[(size_t) sec].varLoop = r() % 2; st.section[(size_t) sec].patterns = 1 + (int) (r() % 4); }
         int bo = 4;
         e.patterns[ArpSection] = makeArpPattern (arpPresets()[r() % arpPresets().size()], st.timeSig, 1);
         auto& pr = chordProgressions()[r() % chordProgressions().size()];
@@ -243,6 +250,8 @@ static void stuckNoteFuzz (int& doubleOn, int& leftover)
         st.section[ChordSection].bars = bo;
         e.patterns[MelodySection] = makeLinePattern (melodyPresets()[r() % melodyPresets().size()], st.timeSig, 4, kMelodyRowOffset, kMelodyRows);
         e.patterns[BassSection] = makeLinePattern (bassPresets()[r() % bassPresets().size()], st.timeSig, 4, kBassRowOffset, kBassRows);
+        e.patterns[CounterSection] = makeLinePattern (counterPresets()[r() % counterPresets().size()], st.timeSig, 4, kCounterRowOffset, kCounterRows);
+        e.patterns[DrumsSection] = makeArpPattern (drumPresets()[r() % drumPresets().size()], st.timeSig, 1);
         std::map<int, int> depth;
         std::vector<MidiEvent> in, out;
         std::vector<int> keys;
@@ -253,6 +262,7 @@ static void stuckNoteFuzz (int& doubleOn, int& leftover)
             if (b < 2000 && r() % 60 == 0) { int k = 48 + (int) (r() % 24); in.push_back (MidiEvent::noteOn (1, k, 100, (int) (r() % 200))); keys.push_back (k); }
             if (! keys.empty() && (r() % 50 == 0 || b == 2000)) { for (int k : keys) in.push_back (MidiEvent::noteOff (1, k, 255)); keys.clear(); }
             if (r() % 300 == 0) st.section[r() % 5].channel = (int) (r() % 4);
+            if (r() % 200 == 0) e.refreshVariants();
             if (r() % 400 == 0) st.section[r() % 5].enabled = ! st.section[r() % 5].enabled;
             if (r() % 250 == 0) st.section[r() % 5].mute = ! st.section[r() % 5].mute;
             if (r() % 250 == 0) st.section[r() % 5].solo = ! st.section[r() % 5].solo;
@@ -403,6 +413,103 @@ static void runV5Checks()
             lo = std::min (lo, db); hi = std::max (hi, db);
         }
         check (hi - lo < 12.0, ("factory sounds are level-matched (spread " + std::to_string (hi - lo) + " dB)").c_str());
+    }
+}
+
+static void runV7Checks()
+{
+    std::printf ("v7 checks\n");
+    auto onlyS = [] (std::initializer_list<int> on)
+    {
+        EngineSettings s; s.bpm = 120;
+        for (int i = 0; i < NumSections; ++i) s.section[(size_t) i].enabled = false;
+        for (int i : on) s.section[(size_t) i].enabled = true;
+        s.thru = Thru::Off;
+        return s;
+    };
+    auto src = [] (const std::vector<TimedNote>& v, int s) { std::vector<int> o; for (auto& n : v) if (n.source == s) o.push_back (n.note); return o; };
+    std::array<Pattern, NumSections> pats;
+    pats[MelodySection] = makeLinePattern (melodyPresets()[0], TimeSig {}, 4, kMelodyRowOffset, kMelodyRows);
+    pats[ArpSection] = makeArpPattern (arpPresets()[(size_t) findArp ("Mountain Pass")], TimeSig {}, 1);
+    pats[CounterSection] = makeLinePattern (counterPresets()[0], TimeSig {}, 4, kCounterRowOffset, kCounterRows);
+    int bo = 4;
+    pats[ChordSection] = makeChordPattern (chordProgressions()[0], chordRhythms()[0], TimeSig {}, Rate::Eighth, bo);
+    pats[BassSection] = makeLinePattern (bassPresets()[0], TimeSig {}, 4, kBassRowOffset, kBassRows);
+    {
+        // Var: A, A1, A2, A3, A1 ...; with 2 patterns P1, P2, P1V1, P2V1 ...
+        SectionSettings ss; ss.varLoop = true; ss.patterns = 1;
+        std::string seq;
+        for (int c = 0; c < 7; ++c) { int p, v; Engine::variantFor (ss, c, p, v); seq += std::to_string (p * 4 + v); }
+        ss.patterns = 2;
+        std::string seq2;
+        for (int c = 0; c < 8; ++c) { int p, v; Engine::variantFor (ss, c, p, v); seq2 += std::to_string (p * 4 + v); }
+        check (seq == "0123123" && seq2 == "04152637", ("Var: original once, then 3 variations in turn (" + seq + ", " + seq2 + ")").c_str());
+    }
+    {
+        // a counter melody stays under the melody and in the key
+        auto s = onlyS ({ MelodySection, CounterSection });
+        auto n = renderNotes (s, pats, { 60, 64, 67 }, 16.0);
+        auto c = src (n, CounterSection), m = src (n, MelodySection);
+        int out = 0; for (int x : c) if (snapToScale (x, 0, 0) != x) ++out;
+        double avgC = 0, avgM = 0; for (int x : c) avgC += x; for (int x : m) avgM += x;
+        avgC /= std::max<size_t> (1, c.size()); avgM /= std::max<size_t> (1, m.size());
+        check (! c.empty() && out == 0 && avgC < avgM, "Counter plays in the key, under the melody");
+    }
+    {
+        // Thru from any section to any section
+        auto s = onlyS ({ MelodySection, ArpSection });
+        s.thru = Thru::Arp; s.thruSource = MelodySection;
+        auto n = renderNotes (s, pats, { 60, 64, 67 }, 16.0);
+        // in range: no higher than the same arp on a held chord in the melody's register
+        int hiThru = 0; for (int x : src (n, ArpSection)) hiThru = std::max (hiThru, x);
+        auto s2 = onlyS ({ ArpSection });
+        int hiHeld = 0; for (int x : src (renderNotes (s2, pats, { 72, 76, 79 }, 16.0), ArpSection)) hiHeld = std::max (hiHeld, x);
+        check (src (n, MelodySection).empty() && ! src (n, ArpSection).empty() && hiThru <= hiHeld + 2,
+               ("Melody Thru Arp: melody silent, arp plays its notes (top " + std::to_string (hiThru) + ", held C5 chord top " + std::to_string (hiHeld) + ")").c_str());
+        s = onlyS ({ MelodySection, ChordSection }); s.thru = Thru::Chord; s.thruSource = MelodySection;
+        n = renderNotes (s, pats, { 60, 64, 67 }, 16.0);
+        check (src (n, MelodySection).empty() && ! src (n, ChordSection).empty(), "Melody Thru Chord: the chords harmonize the melody");
+        s = onlyS ({ MelodySection, ArpSection, CounterSection, BassSection }); s.thru = Thru::Arp; s.thruSource = kThruAll;
+        n = renderNotes (s, pats, { 60, 64, 67 }, 16.0);
+        check (src (n, MelodySection).empty() && src (n, CounterSection).empty() && src (n, BassSection).empty() && ! src (n, ArpSection).empty(),
+               "All Thru Arp: every other section plays through the arp");
+    }
+    {
+        // chord styles
+        auto s = onlyS ({ ChordSection });
+        auto full = renderNotes (s, pats, { 60, 64, 67 }, 16.0).size();
+        s.chordStyle = ChordStyle::Power;
+        auto pw = renderNotes (s, pats, { 60, 64, 67 }, 16.0);
+        bool fifths = ! pw.empty();
+        for (size_t i = 0; i + 2 < pw.size(); i += 3) if (pw[i + 1].note - pw[i].note != 7 && pw[i + 1].note - pw[i].note != 6) fifths = false;
+        s.chordStyle = ChordStyle::TopNote;
+        auto top = renderNotes (s, pats, { 60, 64, 67 }, 16.0).size();
+        check (fifths && top * 3 == full, "Chord Style Power plays root + fifth + octave, Top Note one note per chord");
+    }
+    {
+        // global octave, Bass behaviour
+        auto s = onlyS ({ MelodySection, DrumsSection });
+        pats[DrumsSection] = makeArpPattern (drumPresets()[0], TimeSig {}, 1);
+        auto a = renderNotes (s, pats, { 60 }, 8.0);
+        s.globalOctave = -1;
+        auto b = renderNotes (s, pats, { 60 }, 8.0);
+        auto am = src (a, MelodySection), bm = src (b, MelodySection);
+        bool down = am.size() == bm.size() && ! am.empty();
+        for (size_t i = 0; down && i < am.size(); ++i) down = bm[i] == am[i] - 12;
+        check (down && src (a, DrumsSection) == src (b, DrumsSection), "global Octave -1 moves everything but the drums");
+        s = onlyS ({ ArpSection });
+        s.section[ArpSection].behavior = Behavior::Bass;
+        auto bb = src (renderNotes (s, pats, { 60, 64, 67 }, 8.0), ArpSection);
+        bool low = ! bb.empty(); for (int x : bb) low &= x >= 28 && x <= 55;
+        check (low, "Bass behaviour folds an arp into the bass register");
+    }
+    {
+        // the old drum-style arp / bass presets are Drums grooves now
+        int moved = 0; for (auto& d : drumPresets()) if (std::string (d.category) == "Battle Drums" || std::string (d.category) == "Percussion") ++moved;
+        bool gone = true;
+        for (auto& a : arpPresets()) if (std::string (a.category) == "Battle Drums" || std::string (a.category) == "Percussion") gone = false;
+        for (auto& b : bassPresets()) if (std::string (b.category) == "Battle Drums" || std::string (b.category) == "Percussion") gone = false;
+        check (gone && moved >= 30, ("battle drums and percussion moved to the Drums section (" + std::to_string (moved) + " grooves)").c_str());
     }
 }
 
@@ -576,9 +683,9 @@ static void runChecks()
 
     // ---- v4: Melody + Bass sections, note length / rests / accents / range / density, channels
     {
-        check (melodyPresets().size() >= 80 && bassPresets().size() >= 70, "80+ melody and 70+ bass / battle-drum presets");
-        check (arpPresets().size() >= 230 && chordProgressions().size() >= 190 && synthPresets().size() >= 150,
-               "230+ arps, 190+ progressions, 150+ synth sounds");
+        check (melodyPresets().size() >= 80 && bassPresets().size() >= 45, "80+ melody and 45+ bass presets");
+        check (arpPresets().size() >= 210 && chordProgressions().size() >= 190 && synthPresets().size() >= 150,
+               "210+ arps, 190+ progressions, 150+ synth sounds");
         bool linesOk = true;
         for (auto& lp : melodyPresets())
         {
@@ -592,7 +699,20 @@ static void runChecks()
             if (pat.empty()) { linesOk = false; std::printf ("    empty bass: %s\n", lp.name); }
             for (auto& n : pat.notes) if (n.row < 0 || n.row >= kBassRows) { linesOk = false; std::printf ("    bass row out of grid: %s\n", lp.name); break; }
         }
-        check (linesOk, "every melody and bass preset builds notes inside its grid");
+        for (auto& lp : counterPresets())
+        {
+            auto pat = makeLinePattern (lp, TimeSig {}, std::max (1, linePresetBars (lp, TimeSig {})), kCounterRowOffset, kCounterRows);
+            if (pat.empty()) { linesOk = false; std::printf ("    empty counter: %s\n", lp.name); }
+            for (auto& n : pat.notes) if (n.row < 0 || n.row >= kCounterRows) { linesOk = false; std::printf ("    counter row out of grid: %s\n", lp.name); break; }
+        }
+        bool drumsOk = true;
+        for (auto& dp : drumPresets())
+        {
+            auto pat = makeArpPattern (dp, TimeSig {}, 1);
+            if (pat.empty()) { drumsOk = false; std::printf ("    empty groove: %s\n", dp.name); }
+            for (auto& n : pat.notes) if (n.row < 0 || n.row >= kDrumRows) { drumsOk = false; std::printf ("    groove row out of kit: %s\n", dp.name); break; }
+        }
+        check (linesOk && drumsOk, "every melody, bass, counter and drum preset builds notes inside its grid");
 
         auto only = [] (int section)
         {
@@ -714,6 +834,7 @@ static void runChecks()
     check (allTagged, "recorded notes remember they came from the Arp (played back on its instrument)");
 
     runV5Checks();
+    runV7Checks();
 }
 
 int main (int argc, char** argv)
@@ -721,129 +842,100 @@ int main (int argc, char** argv)
     runChecks();
     if (argc > 1 && std::string (argv[1]) == "--checks-only") return failures == 0 ? 0 : 1;
     std::string dir = argc > 1 ? argv[1] : ".";
-    std::printf ("\nRendering v6 demos to %s\n", dir.c_str());
+    std::printf ("\nRendering v7 demos to %s\n", dir.c_str());
     // The plugin's default mix: section faders and pans, master EQ / compressor / limiter on.
     MixerSettings mix;
-    mix.volumeDb = { -3.0f, -4.0f, 0.0f, -1.0f, -2.0f, -7.0f, -3.0f };
+    mix.volumeDb = { -3.0f, -4.0f, 0.0f, -1.0f, -2.0f, -4.0f, -3.0f };
     mix.pan = { 0.15f, -0.1f, 0.0f, -0.15f, 0.0f, 0.1f, 0.0f };
 
     std::vector<Band> bands;
-    // sounds order: Arp, Chord, Record, Melody, Bass, Pads, (Drums = kit)
-    auto add = [&] (Band b, std::array<const char*, 5> s5, const char* padSound = nullptr)
+    // sounds order: Arp, Chord, Record, Melody, Bass, (Counter set by bandCounter), (Drums = kit)
+    auto add = [&] (Band b, std::array<const char*, 5> s5)
     {
         for (int i = 0; i < 5; ++i) b.sounds[(size_t) i] = s5[(size_t) i];
-        if (padSound != nullptr) b.sounds[PadsSection] = padSound;
         if (b.renderBars == 0) b.renderBars = std::min (24, std::max (8, cycleBars (b)));
         bands.push_back (b);
     };
-    { auto b = newBand ("01_orchestra_kingdom_rises", 100, 50); bandLine (b, MelodySection, "Herald of the Crown"); bandArp (b, "Queen's Garden");
+    { auto b = newBand ("01_kingdom_rises_with_counter_melody", 100, 50); bandLine (b, MelodySection, "Herald of the Crown"); bandArp (b, "Queen's Garden");
       bandChords (b, "Crown Jewels"); bandLine (b, BassSection, "Royal Steps");
-      bandPads (b, "Wide Strings", "Hall Strings Soft"); bandDrums (b, "Royal Snare March", "Marching Army Kit");
-      evolve (b, MelodySection, 3, true, Behavior::Brass); evolve (b, ArpSection, 2, false); evolve (b, PadsSection, 1, false, Behavior::Strings);
+      bandCounter (b, "Knightly Descant", "French Horns"); bandDrums (b, "Royal Snare March", "Marching Army Kit");
+      evolve (b, MelodySection, 2, true, Behavior::Brass); evolve (b, CounterSection, 1, true, Behavior::Brass);
       evolve (b, DrumsSection, 2, true, Behavior::Percussion); evolve (b, BassSection, 1, true, Behavior::Strings);
       add (b, { "Concert Harp", "Court Strings", "Concert Harp", "Knight's Horn", "Cello & Bass Section" }); }
-    { auto b = newBand ("02_orchestra_battle_at_the_gates", 148, 52); bandLine (b, MelodySection, "Blades Drawn"); bandArp (b, "Steel Clash Ostinato");
+    { auto b = newBand ("02_counter_against_melody_heroic_duet", 112, 55); bandLine (b, MelodySection, "Wings of Valor");
+      b.s.section[ArpSection].enabled = false; bandChords (b, "Sunrise Over the Keep");
+      bandCounter (b, "Rising Answer", "Solo Cello Expressive"); b.s.counterMode = CounterMode::AgainstMelody;
+      evolve (b, MelodySection, 1, false, Behavior::Strings); evolve (b, CounterSection, 1, false, Behavior::Strings);
+      add (b, { "Concert Harp", "String Ensemble", "Concert Harp", "Violins Legato", "Low Strings" }); }
+    { auto b = newBand ("03_battle_drums_now_in_the_drums_section", 148, 52); bandLine (b, MelodySection, "Blades Drawn"); bandArp (b, "Steel Clash Ostinato");
       bandChords (b, "Steel and Thunder"); bandLine (b, BassSection, "Steel Pulse");
-      bandPads (b, "Battle Stabs", "Battle Choir"); bandDrums (b, "Battle Drive", "Orchestral Battle Kit");
-      evolve (b, MelodySection, 4, true, Behavior::Brass); evolve (b, ArpSection, 1, true, Behavior::Strings);
-      evolve (b, PadsSection, 2, false); evolve (b, DrumsSection, 3, true, Behavior::Percussion);
+      bandCounter (b, "Charging Cellos", "Low Strings"); bandDrums (b, "Taiko War Drums", "Taiko Ensemble");
+      evolve (b, MelodySection, 2, true, Behavior::Brass); evolve (b, DrumsSection, 1, true, Behavior::Percussion);
       add (b, { "Spiccato Strings", "Epic Brass Stabs", "Concert Harp", "War Horns", "Cello & Bass Section" }); }
-    { auto b = newBand ("03_orchestra_taiko_siege", 120, 57); b.s.section[ArpSection].enabled = false;
-      bandLine (b, MelodySection, "War Cry"); bandChords (b, "Siege of the Citadel"); bandLine (b, BassSection, "Doom Drums");
-      bandPads (b, "War Chant Hits", "Battle Choir"); bandDrums (b, "Taiko Thunder", "Taiko Ensemble");
-      evolve (b, MelodySection, 2, true, Behavior::Brass); evolve (b, DrumsSection, 4, false, Behavior::Percussion);
-      add (b, { "Spiccato Strings", "Low Brass", "Concert Harp", "War Horns", "Taiko War Drum" }); }
-    { auto b = newBand ("04_orchestra_tavern_night_chords_thru_pads", 132, 50); bandLine (b, MelodySection, "Barrel Dance"); bandArp (b, "Saltarello Hop");
+    { auto b = newBand ("04_percussion_grooves_frame_drum_tavern", 132, 50); bandLine (b, MelodySection, "Barrel Dance"); bandArp (b, "Saltarello Hop");
       bandChords (b, "Jester's Round"); bandLine (b, BassSection, "Country Lane");
-      bandPads (b, "Gentle Broken Pad", "Hurdy-Gurdy"); bandDrums (b, "Bodhran Reel", "Medieval Folk Kit");
-      b.s.thru = Thru::Pads; evolve (b, MelodySection, 2, true, Behavior::Woodwinds); evolve (b, DrumsSection, 1, true, Behavior::Percussion);
+      bandCounter (b, "Fiddle Harmony", "Bard's Fiddle"); bandDrums (b, "Frame Drum Dance", "Medieval Folk Kit");
+      evolve (b, MelodySection, 2, true, Behavior::Woodwinds); evolve (b, DrumsSection, 1, true, Behavior::Percussion);
       add (b, { "Kantele", "Bard's Mandolin", "Concert Harp", "Tin Whistle", "Contrabass Pizzicato" }); }
-    { auto b = newBand ("05_orchestra_dungeon_depths", 80, 50); bandLine (b, MelodySection, "Labyrinth Turn"); bandArp (b, "Torch-Lit Stair");
-      bandChords (b, "Forgotten Catacomb"); bandLine (b, BassSection, "Crawling Dread");
-      bandPads (b, "Dungeon Drone", "Catacomb Drone"); bandDrums (b, "Dungeon Heartbeat", "Dungeon Percussion");
-      evolve (b, MelodySection, 3, true, Behavior::Woodwinds); evolve (b, ArpSection, 2, true, Behavior::Strings);
-      evolve (b, DrumsSection, 1, true, Behavior::Percussion);
-      add (b, { "Pizzicato", "Torchlit Corridors", "Concert Harp", "Bassoon Reedy", "Contrabass Pizzicato" }); }
-    { auto b = newBand ("06_orchestra_undead_procession", 66, 49); bandLine (b, MelodySection, "Necromancer's Litany"); bandArp (b, "Crypt Lantern");
-      bandChords (b, "Lich's Phylactery"); bandLine (b, BassSection, "Deep Below");
-      bandPads (b, "Haunted Fifths", "Undead Choir"); bandDrums (b, "Crypt Ritual", "Dungeon Percussion");
-      evolve (b, MelodySection, 2, true); evolve (b, DrumsSection, 2, true, Behavior::Percussion);
-      add (b, { "Bone Chimes", "Undead Choir", "Concert Harp", "Monks Low Chant", "Sub Drone Bass" }); }
-    { auto b = newBand ("07_orchestra_airship_voyage", 116, 50); bandLine (b, MelodySection, "Sea Shanty Chorus"); bandArp (b, "Sails at Dawn");
-      bandChords (b, "Sky Pirates"); bandLine (b, BassSection, "Dotted March");
-      bandPads (b, "Half-Note Pulse", "String Ensemble"); bandDrums (b, "Airship Deck", "Medieval Folk Kit");
-      evolve (b, MelodySection, 4, false, Behavior::Strings); evolve (b, ArpSection, 1, true);
-      evolve (b, BassSection, 2, false, Behavior::Brass); evolve (b, DrumsSection, 2, true, Behavior::Percussion);
-      add (b, { "Lute", "Hurdy-Gurdy", "Concert Harp", "Bard's Fiddle", "Tuba" }); }
-    { auto b = newBand ("08_orchestra_final_boss", 160, 49); bandLine (b, MelodySection, "War Cry"); bandArp (b, "Final Boss Run");
-      bandChords (b, "The Dark Lord Rises"); bandLine (b, BassSection, "Boss Phase Two");
-      bandPads (b, "Brass Swells", "Low Brass"); bandDrums (b, "Boss Battle", "Orchestral Battle Kit");
-      evolve (b, MelodySection, 4, true, Behavior::Brass); evolve (b, ArpSection, 3, false, Behavior::Strings);
-      evolve (b, PadsSection, 1, false, Behavior::Brass); evolve (b, DrumsSection, 4, true, Behavior::Percussion);
-      add (b, { "Tremolo Strings", "Battle Choir", "Concert Harp", "Heroic Lead", "Tuba Section" }); }
-    { auto b = newBand ("09_orchestra_prophecy_cutscene", 64, 50); bandLine (b, MelodySection, "The Prophecy"); bandArp (b, "Slow Revelation", 2);
-      bandChords (b, "Prophecy Revealed"); bandLine (b, BassSection, "Slow Tide");
-      bandPads (b, "Cathedral Wash", "Celestial Choir Pad"); bandDrums (b, "Cinematic Build", "Taiko Ensemble");
-      evolve (b, MelodySection, 2, true, Behavior::Strings); evolve (b, PadsSection, 1, true, Behavior::Strings);
-      evolve (b, DrumsSection, 1, false, Behavior::Percussion);
-      add (b, { "Concert Harp", "Velvet Twilight Pad", "Concert Harp", "Boy Soprano", "Low Choir Bass" }); }
-    { auto b = newBand ("10_orchestra_overworld_journey", 108, 55); bandLine (b, MelodySection, "Silverwood"); bandArp (b, "Overworld");
-      bandChords (b, "World Map"); bandLine (b, BassSection, "Folk Two-Step");
-      bandPads (b, "Rising Voicing", "Hall Strings Soft"); bandDrums (b, "Overworld Groove", "Orchestral Battle Kit");
-      evolve (b, MelodySection, 4, true, Behavior::Woodwinds); evolve (b, ArpSection, 2, true);
-      evolve (b, PadsSection, 1, false, Behavior::Strings); evolve (b, DrumsSection, 2, true, Behavior::Percussion);
+    { auto b = newBand ("05_chord_style_chords", 90, 50); bandChords (b, "Crown Jewels"); b.s.section[ArpSection].enabled = false;
+      bandLine (b, MelodySection, "Herald of the Crown"); b.renderBars = 8;
+      add (b, { "Concert Harp", "Court Strings", "Concert Harp", "Elven Flute", "Cello & Bass Section" });
+      auto v = bands.back(); v.file = "06_chord_style_pad"; v.s.chordStyle = ChordStyle::Pad; v.sounds[ChordSection] = "Hall Strings Soft"; bands.push_back (v);
+      v.file = "07_chord_style_root_single_notes"; v.s.chordStyle = ChordStyle::Root; v.sounds[ChordSection] = "Solo Cello Expressive"; bands.push_back (v);
+      v.file = "08_chord_style_top_note_single_notes"; v.s.chordStyle = ChordStyle::TopNote; v.sounds[ChordSection] = "Violins Legato"; bands.push_back (v); }
+    { auto b = newBand ("09_chord_style_power_victory", 140, 50); bandLine (b, MelodySection, "Rally the Troops"); b.s.section[ArpSection].enabled = false;
+      bandChords (b, "Charge of the Knights"); b.s.chordStyle = ChordStyle::Power; bandDrums (b, "Charge!", "Orchestral Battle Kit");
+      evolve (b, DrumsSection, 1, true, Behavior::Percussion); b.renderBars = 8;
+      add (b, { "Spiccato Strings", "Epic Brass Stabs", "Concert Harp", "Victory Brass", "Low Brass" }); }
+    { auto b = newBand ("10_thru_melody_through_the_arp", 116, 52); bandLine (b, MelodySection, "Silverwood"); bandArp (b, "Overworld");
+      bandChords (b, "World Map"); bandDrums (b, "Overworld Groove", "Orchestral Battle Kit");
+      b.s.thru = Thru::Arp; b.s.thruSource = MelodySection; b.renderBars = 8;
       add (b, { "Elven Lute", "String Ensemble", "Concert Harp", "Elven Flute", "Contrabass Pizzicato" }); }
-    { auto b = newBand ("11_thru_all_chords_through_every_section", 120, 53); b.s.timeSig.num = 3;
-      bandLine (b, MelodySection, "Royal Procession"); bandArp (b, "Throne Room Waltz");
-      bandChords (b, "The Regent's Council", "Waltz 1-2-3"); bandLine (b, BassSection, "Minuet Bass");
-      bandPads (b, "Waltz Pad", "Hall Strings Soft"); bandDrums (b, "Coronation Timpani", "Marching Army Kit");
-      b.s.thru = Thru::All; evolve (b, MelodySection, 2, true, Behavior::Strings); evolve (b, DrumsSection, 1, true, Behavior::Percussion);
-      add (b, { "Court Harpsichord Duo", "Court Strings", "Concert Harp", "Violins Legato", "Cello & Bass Section" }); }
-    { auto b = newBand ("12_follow_drums_rhythm", 126, 48); bandArp (b, "Orc War Drums");
-      bandChords (b, "Ambush in the Pass"); bandLine (b, BassSection, "Ritual War Drums");
-      bandPads (b, "Sustained Triad", "Battle Choir"); bandDrums (b, "Orc War Band", "Taiko Ensemble");
-      b.s.followSource = DrumsSection; b.s.followMode = FollowMode::Rhythm; evolve (b, DrumsSection, 2, true, Behavior::Percussion);
-      add (b, { "Spiccato Strings", "Epic Brass Stabs", "Concert Harp", "War Horns", "Low Brass" }); }
-    { auto b = newBand ("13_follow_melody_harmony", 96, 57); b.s.timeSig.num = 3;
-      bandLine (b, MelodySection, "Graveyard Waltz"); bandArp (b, "Rattling Bones");
-      bandChords (b, "Skeleton Legion", "Waltz 1-2-3"); bandLine (b, BassSection, "Zombie Shuffle");
-      bandPads (b, "Breathing Pad", "Vampire Castle Organ"); bandDrums (b, "Skeleton Clatter", "Dungeon Percussion");
-      b.s.followSource = MelodySection; b.s.followMode = FollowMode::Both; evolve (b, MelodySection, 3, true);
+    { auto b = newBand ("11_thru_melody_through_the_chords_harmonized", 96, 55); bandLine (b, MelodySection, "Inn by the River");
+      b.s.section[ArpSection].enabled = false; bandChords (b, "Hearth and Home", "Steady Quarters"); bandLine (b, BassSection, "Folk Two-Step");
+      b.s.thru = Thru::Chord; b.s.thruSource = MelodySection; b.renderBars = 8;
+      add (b, { "Concert Harp", "Court Strings", "Concert Harp", "Elven Flute", "Contrabass Pizzicato" }); }
+    { auto b = newBand ("12_thru_counter_through_the_bass", 104, 50); bandLine (b, MelodySection, "Royal Procession"); b.s.section[ArpSection].enabled = false;
+      bandChords (b, "The Regent's Council"); bandLine (b, BassSection, "Royal Steps"); bandCounter (b, "Court Cello Line", "French Horns");
+      b.s.thru = Thru::Bass; b.s.thruSource = CounterSection; b.renderBars = 8;
+      add (b, { "Concert Harp", "Court Strings", "Concert Harp", "Violins Legato", "Cello & Bass Section" }); }
+    { auto b = newBand ("13_thru_all_through_the_arp", 120, 53); bandLine (b, MelodySection, "Herald of the Crown"); bandArp (b, "Queen's Garden");
+      bandChords (b, "Crown Jewels"); bandLine (b, BassSection, "Royal Steps"); bandCounter (b, "Knightly Descant", "French Horns");
+      b.s.thru = Thru::Arp; b.s.thruSource = kThruAll; b.renderBars = 8;
+      add (b, { "Concert Harp", "Court Strings", "Concert Harp", "Knight's Horn", "Cello & Bass Section" }); }
+    { auto b = newBand ("14_follow_melody_follows_the_chords", 100, 57); bandLine (b, MelodySection, "Graveyard Waltz"); b.s.timeSig.num = 3;
+      b.s.section[ArpSection].enabled = false; bandChords (b, "Skeleton Legion", "Waltz 1-2-3"); bandLine (b, BassSection, "Zombie Shuffle");
+      b.s.followSource = ChordSection; b.s.followTarget = MelodySection; b.s.followMode = FollowMode::Both; b.renderBars = 8;
       add (b, { "Marimba", "Vampire Castle Organ", "Concert Harp", "Glass Harmonica", "Contrabass Pizzicato" }); }
-    { auto b = newBand ("14_patterns_melody_4_patterns", 104, 55); bandLine (b, MelodySection, "Inn by the River");
-      bandChords (b, "Hearth and Home"); b.s.section[ArpSection].enabled = false;
-      bandPads (b, "Sustained Triad", "Hall Strings Soft"); bandDrums (b, "Folk Dance", "Medieval Folk Kit");
-      evolve (b, MelodySection, 4, false, Behavior::Woodwinds);
-      add (b, { "Elven Lute", "Hurdy-Gurdy Drone", "Concert Harp", "Bard's Fiddle", "Contrabass Pizzicato" }); }
-    { auto b = newBand ("15_var_loop_off_same_loop", 112, 55); bandLine (b, MelodySection, "Wings of Valor"); bandArp (b, "Pulsing Eighths");
-      bandChords (b, "Sunrise Over the Keep"); bandPads (b, "Sustained Triad", "Hall Strings Soft"); bandDrums (b, "Heroic Halftime", "Orchestral Battle Kit");
+    { auto b = newBand ("15_follow_bass_follows_the_drums", 126, 48); bandChords (b, "Ambush in the Pass"); b.s.section[ArpSection].enabled = false;
+      bandLine (b, BassSection, "Steel Pulse"); bandDrums (b, "Orc War Band", "Taiko Ensemble"); bandLine (b, MelodySection, "War Cry");
+      b.s.followSource = DrumsSection; b.s.followTarget = BassSection; b.s.followMode = FollowMode::Rhythm; b.renderBars = 8;
+      add (b, { "Spiccato Strings", "Epic Brass Stabs", "Concert Harp", "War Horns", "Low Brass" }); }
+    { auto b = newBand ("16_var_original_then_3_variations", 112, 55); bandLine (b, MelodySection, "Wings of Valor"); bandArp (b, "Pulsing Eighths");
+      bandChords (b, "Sunrise Over the Keep"); bandDrums (b, "Heroic Halftime", "Orchestral Battle Kit");
+      for (int s : { (int) MelodySection, (int) ArpSection, (int) DrumsSection }) { b.s.section[(size_t) s].varLoop = true; b.s.section[(size_t) s].bars = 2; }
+      b.pats[MelodySection] = makeLinePattern (findLine (melodyPresets(), "Wings of Valor"), b.s.timeSig, 2, kMelodyRowOffset, kMelodyRows);
       b.renderBars = 16;
-      add (b, { "Spiccato Strings", "String Ensemble", "Concert Harp", "Horn Section Warm", "Cello & Bass Section" });
-      auto v = bands.back(); v.file = "16_var_loop_on_variation_every_other_loop";
-      for (int s : { (int) MelodySection, (int) ArpSection, (int) DrumsSection }) v.s.section[(size_t) s].varLoop = true;
-      bands.push_back (v); }
-    { auto b = newBand ("17_behavior_off_plain_midi", 70, 55); bandLine (b, MelodySection, "Reunion"); bandChords (b, "Farewell at the Docks");
-      b.s.section[ArpSection].enabled = false; bandLine (b, BassSection, "Heartbeat Bass"); bandPads (b, "Lament Swells", "Hall Strings Soft");
-      b.renderBars = 8;
-      add (b, { "Music Box", "String Ensemble", "Concert Harp", "Solo Cello Expressive", "Low Strings" });
-      auto v = bands.back(); v.file = "18_behavior_on_strings";
-      v.s.section[MelodySection].behavior = Behavior::Strings; v.s.section[ChordSection].behavior = Behavior::Strings;
-      v.s.section[PadsSection].behavior = Behavior::Strings; v.s.section[BassSection].behavior = Behavior::Strings;
-      bands.push_back (v); }
-    { auto b = newBand ("19_behavior_off_brass_and_drums", 140, 50); bandLine (b, MelodySection, "Rally the Troops");
-      bandChords (b, "Charge of the Knights"); b.s.section[ArpSection].enabled = false; bandLine (b, BassSection, "Thundering Hooves");
-      bandDrums (b, "Charge!", "Orchestral Battle Kit"); b.renderBars = 8;
-      add (b, { "Spiccato Strings", "Battle Choir", "Concert Harp", "Victory Brass", "Low Brass" });
-      auto v = bands.back(); v.file = "20_behavior_on_brass_and_percussion";
-      v.s.section[MelodySection].behavior = Behavior::Brass; v.s.section[BassSection].behavior = Behavior::Brass;
-      v.s.section[DrumsSection].behavior = Behavior::Percussion;
-      bands.push_back (v); }
-    { auto b = newBand ("21_drum_kits_taiko_ensemble", 100, 50); bandDrums (b, "Epic Toms", "Taiko Ensemble");
-      b.s.section[ArpSection].enabled = false; b.s.section[ChordSection].enabled = false; evolve (b, DrumsSection, 3, true, Behavior::Percussion);
-      add (b, { "Concert Harp", "String Ensemble", "Concert Harp", "Solo Horn Call", "Cello & Bass Section" }); }
-    { auto b = newBand ("22_pads_ambient_starfield", 60, 52); bandPads (b, "Starfield", "Celestial Choir Pad"); bandChords (b, "Echoing Abyss");
-      b.s.section[ArpSection].enabled = false; evolve (b, PadsSection, 2, true, Behavior::Strings); b.s.thru = Thru::Pads;
-      add (b, { "Concert Harp", "Aurora Veil", "Concert Harp", "Solo Horn Call", "Sub Drone Bass" }); }
+      add (b, { "Spiccato Strings", "String Ensemble", "Concert Harp", "Horn Section Warm", "Cello & Bass Section" }); }
+    { auto b = newBand ("17_var_with_2_patterns_each_gets_variations", 104, 55); bandLine (b, MelodySection, "Inn by the River");
+      bandChords (b, "Hearth and Home"); b.s.section[ArpSection].enabled = false; bandDrums (b, "Folk Dance", "Medieval Folk Kit");
+      evolve (b, MelodySection, 2, true, Behavior::Woodwinds); b.s.section[MelodySection].bars = 2; b.renderBars = 16;
+      add (b, { "Elven Lute", "Hurdy-Gurdy Drone", "Concert Harp", "Bard's Fiddle", "Contrabass Pizzicato" }); }
+    { auto b = newBand ("18_bass_behavior_arp_becomes_a_bass", 120, 50); bandArp (b, "Steel Clash Ostinato"); bandChords (b, "Steel and Thunder");
+      bandLine (b, MelodySection, "Blades Drawn"); b.s.section[ArpSection].behavior = Behavior::Bass; b.renderBars = 8;
+      add (b, { "Cello & Bass Section", "Epic Brass Stabs", "Concert Harp", "War Horns", "Low Brass" }); }
+    { auto b = newBand ("19_octave_minus_1_whole_band", 108, 55); bandLine (b, MelodySection, "Silverwood"); bandArp (b, "Overworld");
+      bandChords (b, "World Map"); bandLine (b, BassSection, "Folk Two-Step"); bandCounter (b, "Overworld Answer", "French Horns");
+      bandDrums (b, "Overworld Groove", "Orchestral Battle Kit"); b.renderBars = 8;
+      add (b, { "Elven Lute", "String Ensemble", "Concert Harp", "Elven Flute", "Contrabass Pizzicato" });
+      auto zero = bands.back(); bands.pop_back();
+      auto lo = zero; lo.s.globalOctave = -1; bands.push_back (lo);
+      zero.file = "20_octave_0_whole_band"; bands.push_back (zero);
+      auto hi = zero; hi.s.globalOctave = 1; hi.file = "21_octave_plus_1_whole_band"; bands.push_back (hi); }
+    { auto b = newBand ("22_ambient_requiem_pads_and_counter", 60, 52); bandChords (b, "Echoing Abyss"); b.s.chordStyle = ChordStyle::Pad;
+      b.s.section[ArpSection].enabled = false; bandCounter (b, "Requiem Line", "Solo Cello Expressive"); bandLine (b, MelodySection, "The Prophecy");
+      evolve (b, CounterSection, 1, true, Behavior::Strings); evolve (b, MelodySection, 1, true, Behavior::Strings);
+      add (b, { "Concert Harp", "Celestial Choir Pad", "Concert Harp", "Boy Soprano", "Sub Drone Bass" }); }
 
     auto renderBand = [&] (const Band& b, bool recordOnly, const std::string& file, const MixerSettings* m)
     {
@@ -865,7 +957,7 @@ int main (int argc, char** argv)
         auto notes = renderNotes (b.s, b.pats, b.held, quarters);
         // One format-1 MIDI file per demo, one track per section (like "Song MIDI" in the plugin).
         std::vector<MidiTrack> tracks;
-        for (int s : { MelodySection, ArpSection, ChordSection, BassSection, PadsSection, DrumsSection })
+        for (int s : { MelodySection, ArpSection, ChordSection, BassSection, CounterSection, DrumsSection })
         {
             MidiTrack t; t.name = std::string (sectionName (s)) + " - " + (s == DrumsSection ? drumKits()[(size_t) b.kit].name : b.sounds[(size_t) s]);
             if (s == DrumsSection) for (auto& n : notes) if (n.source == s) n.channel = 10;

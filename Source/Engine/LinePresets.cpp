@@ -215,9 +215,11 @@ const std::vector<LinePreset>& bassPresets()
 #define CP_BASS_V5
 #include "LinePresetsV5.inc"
 #undef CP_BASS_V5
-    }; regroupByCategory (v); return v; }();
+    }; movedToDrums (v, true); regroupByCategory (v); return v; }();
     return b;
 }
+
+#include "CounterPresets.inc"
 
 // ---------------------------------------------------------------------------
 static std::vector<std::string> lineTokens (const char* steps)
@@ -348,5 +350,50 @@ Pattern generateBass (std::mt19937& rng, TimeSig ts, Rate rate, int bars)
         for (auto n : bar.notes) { n.start += b * perBar; out.notes.push_back (n); }
     out.sortByTime();
     return out;
+}
+Pattern generateCounter (std::mt19937& rng, TimeSig ts, Rate rate, int bars)
+{
+    // half and whole notes moving by step, a pickup run into some bars, phrase ends on a chord tone
+    std::uniform_real_distribution<float> u (0.f, 1.f);
+    const int perBar = stepsPerBar (ts, rate);
+    const int total = perBar * std::clamp (bars, 1, kMaxBars);
+    const int beat = std::max (1, perBar / std::max (1, ts.num));
+    int deg = u (rng) < 0.5f ? 2 : 4;
+    int dir = u (rng) < 0.5f ? -1 : 1;
+    Pattern p;
+    for (int s = 0; s < total; )
+    {
+        const int inBar = s % perBar;
+        int len = inBar == 0 ? (u (rng) < 0.5f ? perBar : perBar / 2) : perBar - inBar;
+        len = std::max (1, std::min (len, total - s));
+        const bool run = inBar + len == perBar && len >= beat * 2 && u (rng) < 0.3f;
+        if (run) len -= beat;   // leave a beat for a short run into the next bar
+        SeqNote n; n.start = s; n.length = len; n.velocity = inBar == 0 ? 0.82f : 0.72f;
+        n.row = std::clamp (deg + kCounterRowOffset, 0, kCounterRows - 1);
+        p.notes.push_back (n);
+        s += len;
+        if (run)
+        {
+            const int k = std::max (1, beat / 2);
+            for (int i = 0; i < beat / k && s < total; ++i, s += k)
+            {
+                deg += dir;
+                SeqNote r; r.start = s; r.length = k; r.velocity = 0.66f;
+                r.row = std::clamp (deg + kCounterRowOffset, 0, kCounterRows - 1);
+                p.notes.push_back (r);
+            }
+        }
+        deg += dir * (u (rng) < 0.7f ? 1 : 2);
+        if (deg > 7 || deg < -2 || u (rng) < 0.2f) dir = -dir;
+        deg = std::clamp (deg, -3, 9);
+        if (s % (perBar * 2) == 0 || s >= total - perBar)
+        {
+            int best = deg, bd = 99;
+            for (int c : { -3, 0, 2, 4, 7, 9 }) if (std::abs (c - deg) < bd) { bd = std::abs (c - deg); best = c; }
+            deg = best;
+        }
+    }
+    p.sortByTime();
+    return p;
 }
 } // namespace cp

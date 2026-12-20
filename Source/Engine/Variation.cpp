@@ -14,7 +14,8 @@ int octaveRows (int s)
     switch (s)
     {
         case MelodySection: case BassSection: case ChordSection: return 7;
-        case ArpSection: case PadsSection: return 3;
+        case CounterSection: return 7;
+        case ArpSection: return 3;
         default: return 12;
     }
 }
@@ -120,6 +121,7 @@ Pattern sequencePattern (const Pattern& base, int s, const EngineSettings& st, i
     static const int melodyShift[] = { 3, -2, 4 };   // up a 4th, down a 3rd, up a 5th
     static const int bassShift[]   = { 4, 2, -3 };   // the 5th, the 3rd, the 5th below
     static const int toneShift[]   = { 1, 2, -1 };   // start on the next chord tone
+    static const int counterShift[] = { -2, 2, 3 };  // a 3rd under, a 3rd over, a 4th over
     static const int chordShift[]  = { 5, 3, 4 };    // the progression on vi, IV, V
     const int i = std::clamp (k - 1, 0, 2);
     Pattern p;
@@ -127,6 +129,7 @@ Pattern sequencePattern (const Pattern& base, int s, const EngineSettings& st, i
     {
         case MelodySection: p = shiftRows (base, s, melodyShift[i]); break;
         case BassSection:   p = shiftRows (base, s, bassShift[i]); break;
+        case CounterSection: p = shiftRows (base, s, counterShift[i]); break;
         case ChordSection:  return shiftRows (base, s, chordShift[i]);
         case DrumsSection:  return drumGroove (base, k, perBar, bars, rng);
         case RecordSection:
@@ -142,17 +145,43 @@ Pattern sequencePattern (const Pattern& base, int s, const EngineSettings& st, i
     return p;
 }
 
-Pattern loopVariation (const Pattern& p, int s, const EngineSettings& st, int k, int perBar, int bars)
+/** Drums variation 2: ghost snares and pushed kicks, open hat into the next loop. */
+Pattern drumGhosts (const Pattern& p, int perBar, int bars, std::mt19937& rng)
 {
-    std::mt19937 rng ((uint32_t) (st.section[(size_t) s].seed * 2654435 + s * 7717 + k * 977 + 5));
+    Pattern out = p;
+    const int total = perBar * bars;
+    std::uniform_int_distribution<int> pick (0, std::max (0, total - 1));
+    for (int i = 0; i < bars * 3; ++i)
+    {
+        int st = pick (rng);
+        if (st % 2 == 1) addHit (out, st, 2, 0.32f);   // ghost notes on the off-steps
+    }
+    for (int i = 0; i < bars; ++i) addHit (out, pick (rng), 0, 0.72f);
+    for (auto& n : out.notes) if (n.row == 7 && n.start >= total - 1 - 1e-9) n.row = 8;
+    addHit (out, total - 1, 8, 0.6f);
+    out.sortByTime();
+    return out;
+}
+
+Pattern loopVariation (const Pattern& p, int s, const EngineSettings& st, int k, int vi, int perBar, int bars)
+{
+    std::mt19937 rng ((uint32_t) (st.section[(size_t) s].seed * 2654435 + s * 7717 + k * 977 + vi * 131071 + 5));
     if (p.empty()) return p;
-    const int lastBar = bars > 1 ? bars - 1 : -1;   // the ending changes; a one-bar loop changes throughout
+    // variation 1 changes the ending, variation 2 the middle, variation 3 the ending again (bigger)
+    int selBar = bars > 1 ? bars - 1 : -1;
+    if (vi == 1 && bars > 2) selBar = bars / 2 - 1;
+    if (vi == 1 && bars == 2) selBar = 0;
     switch (s)
     {
-        case DrumsSection:  return drumFill (p, perBar, bars, rng);
-        case ChordSection:  return varyChords (p, rng, perBar, bars, lastBar, kChordRows - 1, st.scale);
-        case RecordSection: return snapRecordToScale (varyArp (p, rng, perBar, bars, lastBar, 127), st);
-        default:            return varyArp (p, rng, perBar, bars, lastBar, sectionRows (s) - 1);
+        case DrumsSection:  return vi == 1 ? drumGhosts (p, perBar, bars, rng) : drumFill (p, perBar, bars, rng);
+        case ChordSection:  return varyChords (p, rng, perBar, bars, selBar, kChordRows - 1, st.scale);
+        case RecordSection: return snapRecordToScale (varyArp (p, rng, perBar, bars, selBar, 127), st);
+        default:
+        {
+            Pattern v = varyArp (p, rng, perBar, bars, selBar, sectionRows (s) - 1);
+            if (vi == 2) v = varyArp (v, rng, perBar, bars, selBar, sectionRows (s) - 1);
+            return v;
+        }
     }
 }
 } // namespace
@@ -170,34 +199,14 @@ void Engine::buildVariants (const EngineSettings& st, const Pattern& base, int s
     for (int k = 1; k < 4; ++k)
         out.pattern[(size_t) k] = k < out.count ? sequencePattern (b, s, st, k, perBar, bars) : Pattern();
     for (int k = 0; k < 4; ++k)
-        out.variation[(size_t) k] = (ss.varLoop && k < out.count) ? loopVariation (out.pattern[(size_t) k], s, st, k, perBar, bars) : Pattern();
+        for (int vi = 0; vi < kVariations; ++vi)
+            out.variation[(size_t) k][(size_t) vi] = (ss.varLoop && k < out.count)
+                ? loopVariation (out.pattern[(size_t) k], s, st, k, vi, perBar, bars) : Pattern();
 }
 } // namespace cp
 
 namespace cp
 {
-Pattern generatePads (std::mt19937& rng, TimeSig ts, Rate rate, int bars)
-{
-    // held chord voicings: one or two chords a bar, sometimes a swell gap at the end
-    Pattern p;
-    const int pb = stepsPerBar (ts, rate);
-    static const std::vector<std::vector<int>> voicings = { { 0, 1, 2 }, { 0, 2, 4 }, { 1, 2, 3 }, { 0, 2, 4, 6 }, { 3, 4, 5 }, { 0, 2 } };
-    std::uniform_int_distribution<int> pick (0, (int) voicings.size() - 1), coin (0, 3);
-    const bool split = pb >= 4 && coin (rng) == 0;
-    for (int b = 0; b < bars; ++b)
-    {
-        const auto& v = voicings[(size_t) pick (rng)];
-        const int parts = split ? 2 : 1;
-        for (int k = 0; k < parts; ++k)
-        {
-            int start = b * pb + k * pb / parts, len = pb / parts;
-            if (coin (rng) == 0 && len > 2) len -= 1;
-            for (int r : v) { SeqNote n; n.start = start; n.length = std::max (1, len); n.row = r; n.velocity = 0.75f; p.notes.push_back (n); }
-        }
-    }
-    return p;
-}
-
 static SeqNote drumHit (int st, int row, float vel) { SeqNote n; n.start = st; n.length = 1; n.row = row; n.velocity = vel; return n; }
 
 Pattern generateDrums (std::mt19937& rng, TimeSig ts, Rate rate, int bars)

@@ -1,44 +1,78 @@
-// v6: Pads and Drums preset libraries (included by Presets.cpp).
-// Pads rows are tones of the current chord climbing through octaves (0 root, 1 third, 2 fifth,
-// 3 root an octave up ...). Drums rows: 0 Kick, 1 Stick, 2 Snare, 3 Clap, 4 Lo Tom, 5 Mid Tom,
+// Drums preset library (included by Presets.cpp). Drums rows: 0 Kick, 1 Stick, 2 Snare, 3 Clap, 4 Lo Tom, 5 Mid Tom,
 // 6 Hi Tom, 7 Closed Hat, 8 Open Hat, 9 Tambourine, 10 Crash, 11 Ride.
-const std::vector<ArpPreset>& padPresets()
+std::vector<MovedDrumLine>& movedDrumLines()
 {
-    using R = Rate;
-    static const std::vector<ArpPreset> p = [] { std::vector<ArpPreset> v = {
-        { "Sustained", "Sustained Triad",       R::Quarter, "0+1+2 - - -" },
-        { "Sustained", "Open Voicing",          R::Quarter, "0+2+4 - - -" },
-        { "Sustained", "Wide Strings",          R::Quarter, "0+2+4+6 - - -" },
-        { "Sustained", "Choir Ooh",             R::Quarter, "1+2+3 - - -" },
-        { "Sustained", "High Shimmer",          R::Quarter, "3+4+5 - - -" },
-        { "Sustained", "Mystic Cluster",        R::Quarter, "0+1+2+3 - - -" },
-        { "Sustained", "Two-Bar Hold",          R::Quarter, "0+1+2 - - - - - - -" },
-        { "Sustained", "Cathedral Wash",        R::Quarter, "0+2+4+6 - - - - - - -" },
-        { "Swells", "Breathing Pad",            R::Quarter, "0+1+2 - - ." },
-        { "Swells", "Rising Voicing",           R::Quarter, "0+1+2 - 1+2+3 -" },
-        { "Swells", "Lament Swells",            R::Quarter, "1+2+3 - - - 0+1+2 - - -" },
-        { "Swells", "Offbeat Swells",           R::Eighth,  ". 0+1+2 - - . 0+1+2 - -" },
-        { "Swells", "Sunrise Bloom",            R::Quarter, "0+2 - 0+2+4 - 0+2+4+6 - - -" },
-        { "Pulsing", "Half-Note Pulse",         R::Quarter, "0+1+2 - 0+1+2 -" },
-        { "Pulsing", "Quarter Pulse",           R::Quarter, "0+1+2 0+1+2 0+1+2 0+1+2" },
-        { "Pulsing", "Eighth Pulse",            R::Eighth,  "0+1+2 0+1+2 0+1+2 0+1+2 0+1+2 0+1+2 0+1+2 0+1+2" },
-        { "Pulsing", "Tremolo Strings Pad",     R::Sixteenth, "0+1+2" },
-        { "Pulsing", "Suspense Dyads",          R::Eighth,  "0+2 . 0+2 . 0+2 . 0+2 ." },
-        { "Pulsing", "Ostinato Dyads",          R::Eighth,  "0+2 1+3 0+2 1+3 0+2 1+3 0+2 1+3" },
-        { "Rhythmic", "Syncopated Stabs",       R::Eighth,  "0+1+2 . . 0+1+2 . . 0+1+2 ." },
-        { "Rhythmic", "Gentle Broken Pad",      R::Eighth,  "0+1+2 - 3 - 0+1+2 - 4 -" },
-        { "Rhythmic", "Waltz Pad",              R::Quarter, "0 1+2 1+2" },
-        { "Royal & Battle", "Royal Fanfare Chords", R::Eighth, "0+1+2 . 0+1+2 0+1+2 0+1+2 - - -" },
-        { "Royal & Battle", "Battle Stabs",     R::Sixteenth, "0+1+2 . . . 0+1+2 . . 0+1+2 . . 0+1+2 . 0+1+2 . . ." },
-        { "Royal & Battle", "Brass Swells",     R::Quarter, "0+2+4 - - 0+2+4" },
-        { "Royal & Battle", "War Chant Hits",   R::Eighth,  "0+2+3 . . . 0+2+3 . 0+2+3 ." },
-        { "Ambient & Dungeon", "Dungeon Drone", R::Quarter, "0+2 - - - - - - -" },
-        { "Ambient & Dungeon", "Low Root Drone", R::Quarter, "0 - - - - - - -" },
-        { "Ambient & Dungeon", "Shimmering Octaves", R::Quarter, "3+6 - - -" },
-        { "Ambient & Dungeon", "Haunted Fifths", R::Quarter, "0+2 - - . 3+5 - - ." },
-        { "Ambient & Dungeon", "Starfield",     R::Quarter, "4+5+6 - - - 3+4+5 - - -" },
-    }; regroupByCategory (v); return v; }();
-    return p;
+    static std::vector<MovedDrumLine> m;
+    return m;
+}
+
+/** Turns an old arp (chord-tone rows) or bass (degree) drum line into kit pieces. */
+static void appendMovedDrumLines (std::vector<ArpPreset>& v)
+{
+    (void) arpPresets(); (void) bassPresets();   // makes sure both lists have handed over their drum lines
+    static std::deque<std::string> store;        // keeps the converted strings alive
+    for (auto& m : movedDrumLines())
+    {
+        bool dup = false;
+        for (auto& x : v) if (m.name == x.name) dup = true;
+        if (dup) continue;
+        // the main hit of percussion lines becomes the matching kit piece
+        int hiRow = 2, midRow = 5, loRow = 4;
+        auto has = [&] (const char* w) { return m.name.find (w) != std::string::npos; };
+        if (has ("Tambourine")) hiRow = 9;
+        else if (has ("Castanet") || has ("Woodblock") || has ("Temple") || has ("Anvil") || has ("Clock")) hiRow = 1;
+        else if (has ("Gong") || has ("Cymbal")) hiRow = 10;
+        else if (has ("Bell")) hiRow = 11;
+        else if (has ("Timpani")) { hiRow = 5; midRow = 4; }
+        else if (has ("Frame") || has ("Hand") || has ("Bodhran")) { hiRow = 6; midRow = 5; }
+        auto mapRow = [&] (int r) -> int
+        {
+            if (m.fromBass)
+            {
+                if (r <= -3) return loRow;
+                if (r == 0) return has ("Gong") || has ("Cymbal") ? hiRow : (has ("Timpani") ? 4 : 0);
+                if (r >= 7) return hiRow;
+                if (r >= 4) return midRow;
+                return 6;
+            }
+            switch (r)
+            {
+                case 0: return has ("Gong") ? hiRow : 0;
+                case 1: return loRow;
+                case 2: return midRow;
+                case 3: return hiRow;
+                case 4: return 6;
+                default: return 3;
+            }
+        };
+        std::string out, tok;
+        std::istringstream is (m.steps);
+        while (is >> tok)
+        {
+            if (tok == "|") continue;
+            std::string t;
+            if (tok == "." || tok == "_" || tok == "-") t = ".";
+            else
+            {
+                std::istringstream rs (tok);
+                std::string r;
+                std::vector<int> rows;
+                while (std::getline (rs, r, '+'))
+                {
+                    int x = mapRow (std::stoi (r));
+                    if (std::find (rows.begin(), rows.end(), x) == rows.end()) rows.push_back (x);
+                }
+                for (int x : rows) t += (t.empty() ? "" : "+") + std::to_string (x);
+            }
+            out += (out.empty() ? "" : " ") + t;
+        }
+        store.push_back (m.category);
+        const char* cat = store.back().c_str();
+        store.push_back (m.name);
+        const char* name = store.back().c_str();
+        store.push_back (out);
+        v.push_back ({ cat, name, m.rate, store.back().c_str() });
+    }
 }
 
 const std::vector<ArpPreset>& drumPresets()
@@ -84,7 +118,9 @@ const std::vector<ArpPreset>& drumPresets()
         { "Percussion", "Hand Drums",           R::Sixteenth, "4 . 5 4 . 5 4 . 4 . 5 4 . 5 6 5" },
         { "Percussion", "Gong & Ride",          R::Sixteenth, "10 . . . 11 . 11 . 11 . 11 . 11 . 11 ." },
         { "Percussion", "Tambourine on 2 & 4",  R::Sixteenth, ". . . . 9 . . . . . . . 9 . . ." },
-    }; regroupByCategory (v); return v; }();
+    };
+    appendMovedDrumLines (v);
+    regroupByCategory (v); return v; }();
     return p;
 }
 

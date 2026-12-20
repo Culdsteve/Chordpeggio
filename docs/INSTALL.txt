@@ -1,5 +1,5 @@
-CHORDPEGGIO v6 (Fantasy Orchestral: Pads, Drums, Patterns, Behavior) - Windows install
-======================================================================================
+CHORDPEGGIO v7 (Fantasy Orchestral: Counter, Chord Styles, Thru / Follow anything) - Windows install
+====================================================================================================
 
 VST3 plug-in
   1. Copy the whole "Chordpeggio.vst3" folder to:
@@ -14,6 +14,22 @@ VST3 plug-in
 Standalone app
   Double-click Chordpeggio.exe (keep ChordpeggioScanner.exe next to it).
   Use "Options" (top-left) to pick your audio device and MIDI input.
+
+New in v7
+  - Counter replaces Pads (the COUNTER + DRUMS tab): a counter melody that
+    answers the Melody. Mode "Against Melody" plays under it without clashing.
+  - Chord section "Style": Chords, Pad, Root, Third, Fifth, Top Note, Power.
+  - Var: the original once, then 3 variations in turn, for every pattern.
+  - The grid shows the pattern and variation that are playing.
+  - Behavior "Bass": any section plays like a bass (low, one note at a time).
+  - Thru and Follow have a dropdown in front: any section (or All) can play
+    through another, and any section (or All) can follow the leader.
+  - Oct after Key: everything plays and exports in another octave.
+  - The first knob of every section is now Volume.
+  - Saving and exporting stop playback.
+  - The standalone app opens with the settings it had when it closed.
+  - The Battle Drums and Percussion presets are now Drums grooves.
+  - 18 new Ensemble presets.
 
 New in v6
   - Pads and Drums sections (the PADS + DRUMS tab). Pads voice the current

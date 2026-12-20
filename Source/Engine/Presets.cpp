@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <deque>
 
 namespace cp
 {
@@ -279,7 +280,7 @@ const std::vector<ArpPreset>& arpPresets()
         { "Dungeon Ambience", "Underground River",   R::EighthT,    "0 1 2 1 0 1 2 1 0 1 3 1" },
         { "Dungeon Ambience", "Sealed Chamber",      R::Quarter,    "0+1 - - -" },
 #include "ArpPresetsV5.inc"
-    }; regroupByCategory (v); return v; }();
+    }; movedToDrums (v, false); regroupByCategory (v); return v; }();
     return p;
 }
 

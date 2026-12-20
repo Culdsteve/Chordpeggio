@@ -6,7 +6,7 @@ struct Theme
     juce::String name;
     juce::Colour background, panel, panelHeader, grid, gridAlt, line, barLine,
                  arp, chord, record, text, textDim, control;
-    juce::Colour melody {}, bass {}, pads {}, drums {};   // derived from arp / chord / record in getThemes()
+    juce::Colour melody {}, bass {}, counter {}, drums {};   // derived from arp / chord / record in getThemes()
 };
 
 const std::vector<Theme>& getThemes();

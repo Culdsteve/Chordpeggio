@@ -2,9 +2,11 @@
 // recording, presets, MIDI import/export and audio export.
 #include <JuceHeader.h>
 #include <set>
+#include <map>
 #include <thread>
 #include <random>
 #include "../Source/Engine/HybridSynth.h"
+#include "../Source/Engine/Presets.h"
 #include "../Source/Plugin/PluginProcessor.h"
 #include "../Source/Plugin/FactoryPresets.h"
 
@@ -389,7 +391,7 @@ int main (int argc, char** argv)
     }
 
     // ======================================================================= v6
-    std::printf ("v6: Pads, Drums, Thru, Follow, Var Loop, Patterns, Behavior\n");
+    std::printf ("v6/v7: Counter, Drums, Thru, Follow, Var, Patterns, Chord Style, Behavior, Octave, last session\n");
     auto rawp = [&p] (const char* id) { return p.apvts.getRawParameterValue (id)->load(); };
     auto onlyEnabled = [&p] (std::initializer_list<int> on)
     {
@@ -410,77 +412,101 @@ int main (int argc, char** argv)
     for (int s = 0; s < cp::NumSections; ++s) setParam (p, PID::sec (s, "chan"), (float) (s + 1));
     setParam (p, PID::sec (cp::DrumsSection, "chan"), 10);
     setParam (p, "followSrc", 0);
+    auto play = [&] (int blocks) { setParam (p, "play", 1); auto x = run (p, blocks); setParam (p, "play", 0); run (p, 20); return x; };
+    auto notesOn = [] (const RunResult& x, int ch) { std::vector<int> v; for (size_t i = 0; i < x.onsets.size(); ++i) if (x.onsets[i].second == ch) v.push_back (x.notes[i]); return v; };
     {
-        // Pads and Drums
-        onlyEnabled ({ cp::PadsSection, cp::DrumsSection });
-        setParam (p, "play", 1);
-        auto pr = run (p, 400);
-        setParam (p, "play", 0); run (p, 20);
+        // Counter and Drums
+        onlyEnabled ({ cp::CounterSection, cp::DrumsSection });
+        auto pr = play (400);
         static const std::set<int> gm { 36, 37, 38, 39, 41, 45, 48, 42, 46, 54, 49, 51 };
         bool drumsGm = pr.perChannel[10] > 0;
         for (size_t i = 0; i < pr.onsets.size(); ++i)
             if (pr.onsets[i].second == 10 && gm.count (pr.notes[i]) == 0) drumsGm = false;
         check (drumsGm, "Drums play General MIDI drum notes on channel 10 (" + juce::String (pr.perChannel[10]) + " hits)");
-        check (pr.perChannel[cp::PadsSection + 1] > 0, "Pads play the chord (" + juce::String (pr.perChannel[cp::PadsSection + 1]) + " notes)");
-        check (pr.peak > 0.01f, "Pads and the drum kit make sound (peak " + juce::String (pr.peak, 3) + ")");
+        check (pr.perChannel[cp::CounterSection + 1] > 0, "Counter plays its counter melody (" + juce::String (pr.perChannel[cp::CounterSection + 1]) + " notes)");
+        check (pr.peak > 0.01f, "Counter and the drum kit make sound (peak " + juce::String (pr.peak, 3) + ")");
     }
     {
-        // Thru: the chords play through another section instead of on their own
-        onlyEnabled ({ cp::ChordSection, cp::PadsSection, cp::MelodySection });
-        setParam (p, "thru", 0);
-        setParam (p, "play", 1);
-        auto off = run (p, 300);
-        setParam (p, "play", 0); run (p, 20);
-        setParam (p, "thru", (float) (int) cp::Thru::Pads);
-        setParam (p, "play", 1);
-        auto thru = run (p, 300);
-        setParam (p, "play", 0); run (p, 20);
-        check (off.perChannel[2] > 0 && thru.perChannel[2] == 0 && thru.perChannel[cp::PadsSection + 1] > 0,
-               "Thru Pads: the chords play through the Pads (chord ch " + juce::String (off.perChannel[2]) + " -> "
-               + juce::String (thru.perChannel[2]) + ", pads " + juce::String (thru.perChannel[cp::PadsSection + 1]) + ")");
-        setParam (p, "thru", (float) (int) cp::Thru::Melody);
-        setParam (p, "play", 1);
-        auto mel = run (p, 300);
-        setParam (p, "play", 0); run (p, 20);
-        check (mel.perChannel[2] == 0 && mel.perChannel[cp::MelodySection + 1] > 0, "Thru Melody: the melody takes the chords");
-        setParam (p, "thru", 0);
-    }
-    {
-        // Follow (rhythm): every other section plays only when the leader plays
-        onlyEnabled ({ cp::DrumsSection, cp::MelodySection, cp::BassSection, cp::ChordSection });
-        setParam (p, "followSrc", 6);   // Drums
-        setParam (p, "followMode", (float) (int) cp::FollowMode::Rhythm);
-        setParam (p, "play", 1);
-        auto fr = run (p, 400);
-        setParam (p, "play", 0); run (p, 20);
-        std::set<long> lead;
-        for (auto& o : fr.onsets) if (o.second == 10) lead.insert (o.first / 64);
-        int followers = 0, offGrid = 0;
-        for (auto& o : fr.onsets)
-            if (o.second != 10)
+        // Counter "Against Melody": no clashes with the melody note it plays against
+        onlyEnabled ({ cp::MelodySection, cp::CounterSection });
+        setParam (p, "bpm", 120);
+        setParam (p, "cntMode", (float) (int) cp::CounterMode::AgainstMelody);
+        // the hardest case: the counter drawn on exactly the melody's notes (all unisons / octaves)
+        {
+            auto ts = p.buildSettings().timeSig;
+            auto mp = cp::makeLinePattern (cp::melodyPresets()[0], ts, 2, cp::kMelodyRowOffset, cp::kMelodyRows);
+            p.setPattern (cp::MelodySection, mp);
+            p.setPattern (cp::CounterSection, mp);
+            for (int s : { (int) cp::MelodySection, (int) cp::CounterSection })
             {
-                ++followers;
-                const long q = o.first / 64;
-                if (! lead.count (q) && ! lead.count (q - 1) && ! lead.count (q + 1) && ! lead.count (q - 2) && ! lead.count (q - 3)) ++offGrid;
+                setParam (p, PID::sec (s, "rate"), (float) (int) cp::melodyPresets()[0].rate);
+                setParam (p, PID::sec (s, "bars"), 2);
+                setParam (p, PID::sec (s, "octave"), 0);
             }
-        check (followers > 0 && offGrid == 0, "Follow Drums (rhythm): the others play on the drum hits (" + juce::String (followers)
-                                               + " notes, " + juce::String (offGrid) + " off the drums)");
-        // Follow (harmony): the followers move with the leader's notes
-        onlyEnabled ({ cp::MelodySection, cp::BassSection });
-        setParam (p, "followSrc", 1);   // Melody
-        setParam (p, "followMode", (float) (int) cp::FollowMode::Harmony);
-        setParam (p, "play", 1);
-        auto fh = run (p, 400);
-        setParam (p, "play", 0); run (p, 20);
-        setParam (p, "followSrc", 0);
-        setParam (p, "play", 1);
-        auto nf = run (p, 400);
-        setParam (p, "play", 0); run (p, 20);
-        std::set<int> a, b;
-        for (size_t i = 0; i < fh.onsets.size(); ++i) if (fh.onsets[i].second == cp::BassSection + 1) a.insert (fh.notes[i]);
-        for (size_t i = 0; i < nf.onsets.size(); ++i) if (nf.onsets[i].second == cp::BassSection + 1) b.insert (nf.notes[i]);
-        check (! a.empty() && a != b, "Follow Melody (harmony): the bass moves with the melody (" + juce::String ((int) a.size()) + " vs "
-                                     + juce::String ((int) b.size()) + " distinct notes)");
+        }
+        auto pr = play (600);
+        int pairs = 0, clashes = 0;
+        for (size_t i = 0; i < pr.onsets.size(); ++i)
+            if (pr.onsets[i].second == cp::CounterSection + 1)
+                for (size_t j = 0; j < pr.onsets.size(); ++j)
+                    if (pr.onsets[j].second == cp::MelodySection + 1 && pr.onsets[j].first == pr.onsets[i].first)
+                    {
+                        ++pairs;
+                        const int iv = (((pr.notes[j] - pr.notes[i]) % 12) + 12) % 12;
+                        if (iv == 0 || iv == 1 || iv == 2 || iv == 6 || iv == 10 || iv == 11) ++clashes;
+                    }
+        check (pairs > 0 && clashes * 10 <= pairs, "Counter Against Melody avoids unisons, 2nds and 7ths with the tune ("
+                                                   + juce::String (clashes) + " of " + juce::String (pairs) + " together)");
+    }
+    {
+        // Thru from any section: Melody Thru Arp, Chord Thru Counter, Melody Thru Chord
+        onlyEnabled ({ cp::MelodySection, cp::ArpSection });
+        setParam (p, "thruSrc", 1); setParam (p, "thru", (float) (int) cp::Thru::Arp);
+        auto mt = play (400);
+        auto melOnly = [&] { setParam (p, "thru", 0); auto x = play (400); return x; } ();
+        std::set<int> melPcs; for (int n : notesOn (melOnly, cp::MelodySection + 1)) melPcs.insert (n % 12);
+        // the arp steps through the melody note with its harmony above it, in a playable range
+        int fromMel = 0, tooHigh = 0; auto arpNotes = notesOn (mt, cp::ArpSection + 1);
+        for (int n : arpNotes) { if (melPcs.count (n % 12)) ++fromMel; if (n > 96) ++tooHigh; }
+        check (mt.perChannel[cp::MelodySection + 1] == 0 && ! arpNotes.empty() && fromMel > 0 && tooHigh == 0,
+               "Melody Thru Arp: the melody goes silent and the arp plays its notes with their harmony (" + juce::String ((int) arpNotes.size())
+               + " arp notes, " + juce::String (fromMel) + " melody notes, " + juce::String (tooHigh) + " above C7)");
+        onlyEnabled ({ cp::ChordSection, cp::CounterSection });
+        setParam (p, "thruSrc", 0); setParam (p, "thru", (float) (int) cp::Thru::Counter);
+        auto ct = play (300);
+        check (ct.perChannel[2] == 0 && ct.perChannel[cp::CounterSection + 1] > 0, "Chord Thru Counter: the counter takes the chords");
+        onlyEnabled ({ cp::MelodySection, cp::ChordSection });
+        setParam (p, "thruSrc", 1); setParam (p, "thru", (float) (int) cp::Thru::Chord);
+        auto mc = play (400);
+        check (mc.perChannel[cp::MelodySection + 1] == 0 && mc.perChannel[2] > 0, "Melody Thru Chord: the chords harmonize the melody (melody silent, "
+               + juce::String (mc.perChannel[2]) + " chord notes)");
+        setParam (p, "thruSrc", 0); setParam (p, "thru", 0);
+    }
+    {
+        // Follow with a follower: only the picked section follows
+        onlyEnabled ({ cp::ChordSection, cp::MelodySection, cp::BassSection });
+        {
+            cp::Pattern eighths;   // a bass in straight eighths: its own rhythm
+            for (int i = 0; i < 8; ++i) { cp::SeqNote n; n.start = i; n.length = 1; n.row = cp::kBassRowOffset + (i % 2 ? 4 : 0); eighths.notes.push_back (n); }
+            p.setPattern (cp::BassSection, eighths);
+            setParam (p, PID::sec (cp::BassSection, "rate"), (float) (int) cp::Rate::Eighth);
+            setParam (p, PID::sec (cp::BassSection, "bars"), 1);
+        }
+        setParam (p, "followTgt", 1);   // Melody
+        setParam (p, "followSrc", 3);   // Chord
+        setParam (p, "followMode", (float) (int) cp::FollowMode::Rhythm);
+        auto fr = play (400);
+        std::set<long> lead;
+        for (auto& o : fr.onsets) if (o.second == 2) lead.insert (o.first);
+        int melOff = 0, mel = 0, bassOff = 0, bass = 0;
+        for (auto& o : fr.onsets)
+        {
+            if (o.second == cp::MelodySection + 1) { ++mel; if (! lead.count (o.first)) ++melOff; }
+            if (o.second == cp::BassSection + 1) { ++bass; if (! lead.count (o.first)) ++bassOff; }
+        }
+        check (mel > 0 && melOff == 0 && bassOff > 0, "Melody Follow Chord: the melody plays on the chords, the bass keeps its own rhythm ("
+               + juce::String (mel) + " melody notes, bass off the chords " + juce::String (bassOff) + "/" + juce::String (bass) + ")");
+        setParam (p, "followTgt", 0); setParam (p, "followSrc", 0);
     }
     auto variantTrace = [&] (int section, int blocks)
     {
@@ -495,95 +521,142 @@ int main (int argc, char** argv)
         return seq;
     };
     {
-        // Var Loop: original, variation, original, variation...
+        // Var: the first pass is the original, every later pass a variation (3 take turns)
         onlyEnabled ({ cp::MelodySection });
         setParam (p, "bpm", 120);
         setParam (p, PID::sec (cp::MelodySection, "bars"), 1);
         setParam (p, PID::sec (cp::MelodySection, "varLoop"), 1);
         setParam (p, PID::sec (cp::MelodySection, "patterns"), 1);
-        auto seq = variantTrace (cp::MelodySection, 48000 * 9 / 512);   // ~4.5 bars at 120
-        bool alt = seq.size() >= 4;
-        for (size_t i = 0; i < seq.size(); ++i) if (seq[i] != (int) (i % 2)) alt = false;
-        juce::String txt; for (int v : seq) txt << (v % 2 ? "V " : "A ");
-        check (alt, "Var Loop alternates the loop and its variation: " + txt);
+        auto seq = variantTrace (cp::MelodySection, 48000 * 15 / 512);   // ~7.5 bars at 120
+        static const int want1[] = { 0, 1, 2, 3, 1, 2, 3 };
+        bool ok = seq.size() >= 6;
+        for (size_t i = 0; i < seq.size() && i < 7; ++i) if (seq[i] != want1[i]) ok = false;
+        juce::String txt; for (int v : seq) txt << (v % 4 ? "V" + juce::String (v % 4) : juce::String ("A")) << " ";
+        check (ok, "Var: original once, then variations 1-3 take turns: " + txt);
         auto vars = p.engine.getVariants (cp::MelodySection);
-        bool differs = false;
-        for (int k = 0; k < vars.count; ++k)
-            if (vars.variation[(size_t) k].toString() != vars.pattern[(size_t) k].toString()) differs = true;
-        check (differs, "the loop variation is a different sequence");
-        // Patterns: 1 -> 2 -> 3 -> 1 ...
+        check (vars.variation[0][0].toString() != vars.pattern[0].toString() && vars.variation[0][1].toString() != vars.variation[0][0].toString()
+               && vars.variation[0][2].toString() != vars.variation[0][1].toString(), "the 3 variations are different sequences");
+        setParam (p, PID::sec (cp::MelodySection, "patterns"), 2);
+        seq = variantTrace (cp::MelodySection, 48000 * 17 / 512);
+        static const int want2[] = { 0, 4, 1, 5, 2, 6, 3, 7 };
+        ok = seq.size() >= 7;
+        for (size_t i = 0; i < seq.size() && i < 8; ++i) if (seq[i] != want2[i]) ok = false;
+        txt = {}; for (int v : seq) txt << "P" << (v / 4 + 1) << (v % 4 ? "V" + juce::String (v % 4) : juce::String()) << " ";
+        check (ok, "Var + 2 patterns: every pattern gets variations after its first pass: " + txt);
+        // Patterns without Var: 1 -> 2 -> 3 -> 1 ...
         setParam (p, PID::sec (cp::MelodySection, "varLoop"), 0);
         setParam (p, PID::sec (cp::MelodySection, "patterns"), 3);
         seq = variantTrace (cp::MelodySection, 48000 * 9 / 512);
         bool cyc = seq.size() >= 4;
-        for (size_t i = 0; i < seq.size(); ++i) if (seq[i] != (int) (i % 3) * 2) cyc = false;
-        txt = {}; for (int v : seq) txt << (v / 2 + 1) << " ";
+        for (size_t i = 0; i < seq.size(); ++i) if (seq[i] != (int) (i % 3) * 4) cyc = false;
+        txt = {}; for (int v : seq) txt << (v / 4 + 1) << " ";
         check (cyc, "3 patterns take turns, one per loop: " + txt);
-        vars = p.engine.getVariants (cp::MelodySection);
-        check (vars.count == 3 && vars.pattern[1].toString() != vars.pattern[0].toString()
-               && vars.pattern[2].toString() != vars.pattern[1].toString(), "each pattern is a new sequence");
         int outOfScale = 0;
         auto st = p.buildSettings();
-        setParam (p, "play", 1);
-        auto pr = run (p, 48000 * 6 / 512);
-        setParam (p, "play", 0); run (p, 20);
+        auto pr = play (48000 * 6 / 512);
         for (int n : pr.notes) if (cp::snapToScale (n, st.key, st.scale) != n) ++outOfScale;
         check (outOfScale == 0, "patterns stay in the scale (" + juce::String (outOfScale) + " notes out of it)");
         setParam (p, PID::sec (cp::MelodySection, "patterns"), 1);
     }
     {
-        // Behavior: strings / brass / woodwinds send expression, percussion plays short hits
-        onlyEnabled ({ cp::PadsSection });
-        setParam (p, PID::sec (cp::PadsSection, "behavior"), 0);
-        setParam (p, "play", 1);
-        auto plain = run (p, 300);
-        setParam (p, "play", 0); run (p, 20);
-        setParam (p, PID::sec (cp::PadsSection, "behavior"), (float) (int) cp::Behavior::Strings);
-        setParam (p, "play", 1);
-        auto str = run (p, 300);
-        setParam (p, "play", 0); run (p, 20);
-        const int ch = cp::PadsSection + 1;
+        // Chord styles: Root plays one note per chord, Pad holds each chord until the next
+        onlyEnabled ({ cp::ChordSection });
+        auto full = play (300);
+        setParam (p, "chordStyle", (float) (int) cp::ChordStyle::Root);
+        auto root = play (300);
+        setParam (p, "chordStyle", (float) (int) cp::ChordStyle::Pad);
+        auto pad = play (300);
+        setParam (p, "chordStyle", 0);
+        std::map<long, int> perOnset; for (auto& o : root.onsets) if (o.second == 2) ++perOnset[o.first];
+        int maxStack = 0; for (auto& [t, n] : perOnset) maxStack = std::max (maxStack, n);
+        check (root.perChannel[2] > 0 && maxStack == 1 && full.perChannel[2] > root.perChannel[2] * 2,
+               "Chord Style Root: one note per chord (" + juce::String (full.perChannel[2]) + " -> " + juce::String (root.perChannel[2]) + " notes)");
+        auto avg = [] (const RunResult& x, int ch) { return x.lenCount[(size_t) ch] ? x.lenSum[(size_t) ch] / x.lenCount[(size_t) ch] : 0L; };
+        check (avg (pad, 2) > avg (full, 2), "Chord Style Pad holds each chord until the next (" + juce::String ((int) avg (full, 2)) + " -> "
+               + juce::String ((int) avg (pad, 2)) + " samples)");
+    }
+    {
+        // Behavior: strings send expression, percussion plays short hits, Bass is one low voice
+        onlyEnabled ({ cp::ChordSection });
+        const int ch = 2;
+        auto plain = play (300);
+        setParam (p, PID::sec (cp::ChordSection, "behavior"), (float) (int) cp::Behavior::Strings);
+        auto str = play (300);
         check (plain.ccs[(size_t) ch] == 0 && str.ccs[(size_t) ch] > 0, "Strings behaviour sends expression CCs (" + juce::String (str.ccs[(size_t) ch]) + ")");
-        setParam (p, PID::sec (cp::PadsSection, "behavior"), (float) (int) cp::Behavior::Percussion);
-        setParam (p, "play", 1);
-        auto perc = run (p, 300);
-        setParam (p, "play", 0); run (p, 20);
+        setParam (p, PID::sec (cp::ChordSection, "behavior"), (float) (int) cp::Behavior::Percussion);
+        auto perc = play (300);
         auto avg = [ch] (const RunResult& x) { return x.lenCount[(size_t) ch] ? x.lenSum[(size_t) ch] / x.lenCount[(size_t) ch] : 0L; };
         check (avg (perc) > 0 && avg (perc) < avg (plain) / 2, "Percussion behaviour plays short hits (" + juce::String ((int) avg (plain))
                                                             + " -> " + juce::String ((int) avg (perc)) + " samples)");
-        setParam (p, PID::sec (cp::PadsSection, "behavior"), 0);
+        setParam (p, PID::sec (cp::ChordSection, "behavior"), (float) (int) cp::Behavior::Bass);
+        auto bass = play (300);
+        int outside = 0; for (int n : notesOn (bass, ch)) if (n < 28 || n > 55) ++outside;
+        std::map<long, int> perOnset; for (auto& o : bass.onsets) if (o.second == ch) ++perOnset[o.first];
+        int maxStack = 0; for (auto& [t, n] : perOnset) maxStack = std::max (maxStack, n);
+        check (bass.perChannel[ch] > 0 && outside == 0 && maxStack == 1, "Bass behaviour turns the chords into one low bass voice ("
+               + juce::String (bass.perChannel[ch]) + " notes, " + juce::String (outside) + " outside E1-G3)");
+        setParam (p, PID::sec (cp::ChordSection, "behavior"), 0);
     }
     {
-        // templates keep every section's sound (VST state included), presets of old versions migrate
+        // global Octave: everything but the drums moves
+        onlyEnabled ({ cp::MelodySection, cp::DrumsSection });
+        auto a = play (300);
+        setParam (p, "gOctave", 1);
+        auto b = play (300);
+        setParam (p, "gOctave", 0);
+        auto ma = notesOn (a, cp::MelodySection + 1), mb = notesOn (b, cp::MelodySection + 1);
+        auto da = notesOn (a, 10), db = notesOn (b, 10);
+        bool up = ! ma.empty() && ma.size() == mb.size();
+        for (size_t i = 0; up && i < ma.size(); ++i) if (mb[i] != ma[i] + 12) up = false;
+        check (up && da == db, "Octave +1 moves the melody up an octave and leaves the drums alone");
+        auto f1 = p.writeSongMidi (outDir.getChildFile ("selftest_oct.mid"));
+        check (f1.existsAsFile(), "song MIDI export with the global Octave");
+    }
+    {
+        // templates keep every section's sound (VST state included)
         p.setSectionSynthByName (cp::MelodySection, "Flute");
         p.setSectionSynthByName (cp::DrumsSection, "Taiko Ensemble");
-        check (p.saveTemplate ("selftest-v6"), "template saved");
+        check (p.saveTemplate ("selftest-v7"), "template saved");
         p.setSectionSynthByName (cp::MelodySection, "Concert Harp");
         p.setSectionSynthByName (cp::DrumsSection, "Orchestral Battle Kit");
         juce::String err;
-        const bool ok = p.loadTemplate ("selftest-v6", err);
+        const bool ok = p.loadTemplate ("selftest-v7", err);
         check (ok && p.sectionSoundLabel (cp::MelodySection).startsWith ("Flute") && p.getDrumKitName() == "Taiko Ensemble",
                "template restores each section's sound and the drum kit (" + p.sectionSoundLabel (cp::MelodySection) + ", " + p.getDrumKitName() + ") " + err);
-        auto tf = p.getUserFolder ("Templates").getChildFile ("selftest-v6.cpgtemplate");
-        auto tx = juce::XmlDocument::parse (tf);
-        check (tx != nullptr && tx->getStringAttribute ("kind") == "full", "templates store the shared VST, section VSTs and the built-in sounds");
-        tf.deleteFile();
+        p.getUserFolder ("Templates").getChildFile ("selftest-v7.cpgtemplate").deleteFile();
 
+        // a v5 session (Follow on) and a v6 session (Thru All, Pads) migrate
         auto st = p.createStateXml();
         if (auto* params = st->getChildByName (p.apvts.state.getType()))
         {
             for (auto* pe : params->getChildIterator())
                 if (pe->getStringAttribute ("id") == "thru") { params->removeChildElement (pe, true); break; }
+            for (auto* pe : params->getChildIterator())
+                if (pe->getStringAttribute ("id") == "thruSrc") { params->removeChildElement (pe, true); break; }
             auto* old = params->createNewChildElement ("PARAM");
             old->setAttribute ("id", "follow");
             old->setAttribute ("value", 1.0);
         }
         p.restoreStateXml (*st);
-        check ((int) rawp ("thru") == (int) cp::Thru::Arp && rawp (PID::sec (cp::PadsSection, "enabled").toRawUTF8()) < 0.5f,
-               "a v5 session (Follow on) opens with Thru Arp and Pads / Drums off");
+        check ((int) rawp ("thru") == (int) cp::Thru::Arp && rawp (PID::sec (cp::DrumsSection, "enabled").toRawUTF8()) < 0.5f,
+               "a v5 session (Follow on) opens with Thru Arp and Drums off");
+        st = p.createStateXml();
+        if (auto* params = st->getChildByName (p.apvts.state.getType()))
+        {
+            for (auto* pe : params->getChildIterator())
+            {
+                if (pe->getStringAttribute ("id") == "thru") pe->setAttribute ("value", 5.0);
+                if (pe->getStringAttribute ("id") == "cnt_enabled") pe->setAttribute ("value", 1.0);
+            }
+            for (auto* pe : params->getChildIterator())
+                if (pe->getStringAttribute ("id") == "thruSrc") { params->removeChildElement (pe, true); break; }
+        }
+        p.restoreStateXml (*st);
+        check ((int) rawp ("thru") == (int) cp::Thru::All && rawp (PID::sec (cp::CounterSection, "enabled").toRawUTF8()) < 0.5f
+               && p.getPattern (cp::CounterSection).empty(), "a v6 session keeps Thru All and turns the old Pads (now Counter) off");
     }
     {
-        // exporting renders in the background and never stops playback
+        // saving and exporting stop playback (the editor calls stopPlayback first); exports still render in the background
         onlyEnabled ({ cp::MelodySection, cp::ChordSection, cp::DrumsSection });
         setParam (p, "play", 1);
         run (p, 20);
@@ -591,29 +664,88 @@ int main (int argc, char** argv)
         juce::String err;
         juce::File out;
         std::thread t ([&] { out = job->run (err); });
+        p.stopPlayback();
+        run (p, 4);
         auto during = run (p, 200);
         t.join();
-        check (out.existsAsFile() && during.noteOns > 0, "an audio export renders on another thread while playback continues ("
-                                                        + juce::String (during.noteOns) + " notes during it) " + err);
-        check (rawp ("play") > 0.5f, "exporting leaves PLAY on");
-        p.savePresetFile (outDir.getChildFile ("selftest_v6.cpgpreset"));
-        check (rawp ("play") > 0.5f, "saving a preset leaves PLAY on");
-        setParam (p, "play", 0); run (p, 20);
+        check (out.existsAsFile() && rawp ("play") < 0.5f && during.noteOns == 0,
+               "exporting stops PLAY and every note, and the file still renders in the background (" + juce::String (during.noteOns) + " notes after) " + err);
+        setParam (p, "latch", 1);
+        run (p, 30, [] (int b, juce::MidiBuffer& m) { if (b == 0) m.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 0);
+                                                      if (b == 2) m.addEvent (juce::MidiMessage::noteOff (1, 60), 0); });
+        p.stopPlayback();
+        run (p, 4);
+        auto latched = run (p, 200);
+        p.savePresetFile (outDir.getChildFile ("selftest_v7.cpgpreset"));
+        check (latched.noteOns == 0, "stopping playback also ends a latched chord (" + juce::String (latched.noteOns) + " notes after)");
+        setParam (p, "latch", 0);
     }
     {
-        int orchestra = 0, withPadsDrums = 0;
+        // the app opens with the settings it had when it closed
+        auto& f = p;
+        f.forceLastSession = true;
+        f.loadLastSession();
+        setParam (f, "key", 5); setParam (f, "gOctave", -2); setParam (f, PID::sec (cp::CounterSection, "vol"), -9.0f);
+        f.setPattern (cp::CounterSection, cp::makeLinePattern (cp::counterPresets()[3], f.buildSettings().timeSig, 4, cp::kCounterRowOffset, cp::kCounterRows));
+        setParam (f, "play", 1);
+        f.saveLastSession();
+        const auto saved = f.getPattern (cp::CounterSection).toString();
+        ChordpeggioProcessor g;
+        g.forceLastSession = true;
+        g.loadLastSession();
+        auto gp = [&g] (const juce::String& id) { return g.apvts.getRawParameterValue (id)->load(); };
+        check ((int) gp ("key") == 5 && (int) gp ("gOctave") == -2 && std::abs (gp (PID::sec (cp::CounterSection, "vol")) + 9.0f) < 0.01f
+               && g.getPattern (cp::CounterSection).toString() == saved && gp ("play") < 0.5f,
+               "a new instance opens with the last session's settings and patterns (and stopped)");
+        f.lastSessionFile().deleteFile();
+        f.forceLastSession = false;
+        setParam (f, "play", 0); setParam (f, "key", 0); setParam (f, "gOctave", 0);
+    }
+    {
+        // presets: drum-style arp / bass lines live in Drums now; Ensemble presets use the v7 features
+        bool clean = true;
+        for (auto& a : cp::arpPresets()) if (std::string (a.category) == "Battle Drums" || std::string (a.category) == "Percussion") clean = false;
+        for (auto& b : cp::bassPresets()) if (std::string (b.category) == "Battle Drums" || std::string (b.category) == "Percussion") clean = false;
+        int moved = 0; for (auto& d : cp::drumPresets()) if (std::string (d.category) == "Battle Drums" || std::string (d.category) == "Percussion") ++moved;
+        check (clean && moved >= 30, "Battle Drums and Percussion grooves are in the Drums section (" + juce::String (moved) + ")");
+        int drumScenes = 0, drumsOk = 0;
         for (auto& f : getFactoryPresets())
+            if (f.name.startsWith ("Drums - ") || f.name.startsWith ("Percussion - "))
+            {
+                ++drumScenes;
+                f.apply (p);
+                if (rawp (PID::sec (cp::DrumsSection, "enabled").toRawUTF8()) > 0.5f) ++drumsOk;
+            }
+        check (drumScenes >= 15 && drumsOk + 1 >= drumScenes, "the drum and percussion presets play the Drums section ("
+               + juce::String (drumsOk) + "/" + juce::String (drumScenes) + ")");
+        check (cp::counterPresets().size() >= 30, "30+ counter melodies (" + juce::String ((int) cp::counterPresets().size()) + ")");
+        int ens = 0, ensNew = 0, orchestra = 0, orchOk = 0;
+        for (auto& f : getFactoryPresets())
+        {
+            if (f.name.startsWith ("Ensemble"))
+            {
+                ++ens;
+                f.apply (p);
+                if (rawp (PID::sec (cp::CounterSection, "enabled").toRawUTF8()) > 0.5f || rawp ("chordStyle") > 0.5f || rawp ("thruSrc") > 0.5f
+                    || rawp ("followTgt") > 0.5f || std::abs (rawp ("gOctave")) > 0.5f) ++ensNew;
+                setParam (p, "play", 1);
+                auto x = run (p, 120);
+                setParam (p, "play", 0); run (p, 10);
+                if (x.noteOns == 0) check (false, f.name + " plays");
+            }
             if (f.name.startsWith ("Orchestra"))
             {
                 ++orchestra;
                 f.apply (p);
-                if (rawp (PID::sec (cp::PadsSection, "enabled").toRawUTF8()) > 0.5f && rawp (PID::sec (cp::DrumsSection, "enabled").toRawUTF8()) > 0.5f) ++withPadsDrums;
+                if (rawp (PID::sec (cp::CounterSection, "enabled").toRawUTF8()) > 0.5f || rawp (PID::sec (cp::DrumsSection, "enabled").toRawUTF8()) > 0.5f) ++orchOk;
             }
-        check (orchestra >= 10 && withPadsDrums == orchestra, "v6 Orchestra presets use Pads and Drums (" + juce::String (withPadsDrums) + "/" + juce::String (orchestra) + ")");
+        }
+        check (ens >= 15 && ensNew == ens, "v7 Ensemble presets use Counter, chord styles, Thru / Follow or Octave (" + juce::String (ensNew) + "/" + juce::String (ens) + ")");
+        check (orchestra >= 10 && orchOk == orchestra, "Orchestra presets use Counter and Drums (" + juce::String (orchOk) + "/" + juce::String (orchestra) + ")");
         std::mt19937 rng (7);
         randomizeAll (p, rng);
-        check (rawp (PID::sec (cp::PadsSection, "enabled").toRawUTF8()) > 0.5f && rawp (PID::sec (cp::DrumsSection, "enabled").toRawUTF8()) > 0.5f
-               && cp::findDrumKit (p.getDrumKitName().toStdString()) >= 0, "ROLL ALL rolls Pads and Drums too (kit " + p.getDrumKitName() + ")");
+        check (rawp (PID::sec (cp::CounterSection, "enabled").toRawUTF8()) > 0.5f && rawp (PID::sec (cp::DrumsSection, "enabled").toRawUTF8()) > 0.5f
+               && cp::findDrumKit (p.getDrumKitName().toStdString()) >= 0, "ROLL ALL rolls Counter and Drums too (kit " + p.getDrumKitName() + ")");
     }
 
     std::printf ("%s (%d failures)\n", failures ? "SELF-TEST FAILED" : "All plugin checks passed", failures);

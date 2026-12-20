@@ -81,7 +81,7 @@ private:
     std::mt19937 rng { (unsigned) juce::Time::currentTimeMillis() };
 
     juce::ToggleButton enableButton;
-    juce::ComboBox presetBox, rhythmBox, soundBox, rateBox, lenBox, extraBox1, extraBox2;
+    juce::ComboBox presetBox, rhythmBox, soundBox, rateBox, lenBox, extraBox1, extraBox2, extraBox3;
     DiceButton diceButton;
     juce::TextButton invertButton { "Invert" }, varyButton { "Vary" };
     juce::TextButton generateButton { "Gen" }, clearButton { "Clear" }, importButton { "Import" },
@@ -95,25 +95,25 @@ private:
     juce::Label timerLabel;
     juce::Array<juce::PluginDescription> vstChoices;
     DragMidiButton dragButton;
-    juce::Label rateLabel, lenLabel, extraLabel1, extraLabel2;
+    juce::Label rateLabel, lenLabel, extraLabel1, extraLabel2, extraLabel3;
     juce::OwnedArray<Knob> knobs;
     juce::String shownSound;
 
     using ButtonAtt = juce::AudioProcessorValueTreeState::ButtonAttachment;
     using ComboAtt = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     std::unique_ptr<ButtonAtt> enableAtt, quantizeAtt, overdubAtt, muteAtt, soloAtt;
-    std::unique_ptr<ComboAtt> rateAtt, lenAtt, extraAtt1, extraAtt2, behaviorAtt;
+    std::unique_ptr<ComboAtt> rateAtt, lenAtt, extraAtt1, extraAtt2, extraAtt3, behaviorAtt;
     std::unique_ptr<ButtonAtt> varLoopAtt;
     std::unique_ptr<juce::FileChooser> chooser;
 
-    bool isLine() const { return section == cp::MelodySection || section == cp::BassSection; }
-    /** Arp, Pads and Drums: step presets (ArpPreset format). */
-    bool isStep() const { return section == cp::ArpSection || section == cp::PadsSection || section == cp::DrumsSection; }
+    bool isLine() const { return section == cp::MelodySection || section == cp::BassSection || section == cp::CounterSection; }
+    /** Arp and Drums: step presets (ArpPreset format). */
+    bool isStep() const { return section == cp::ArpSection || section == cp::DrumsSection; }
     const std::vector<cp::ArpPreset>& stepPresets() const;
-    int stepRows() const { return section == cp::PadsSection ? cp::kPadRows : section == cp::DrumsSection ? cp::kDrumRows : cp::kArpRows; }
+    int stepRows() const { return section == cp::DrumsSection ? cp::kDrumRows : cp::kArpRows; }
     bool generates() const { return section != cp::RecordSection; }
-    int lineRows() const { return section == cp::MelodySection ? cp::kMelodyRows : cp::kBassRows; }
-    int lineOffset() const { return section == cp::MelodySection ? cp::kMelodyRowOffset : cp::kBassRowOffset; }
+    int lineRows() const { return section == cp::MelodySection ? cp::kMelodyRows : section == cp::CounterSection ? cp::kCounterRows : cp::kBassRows; }
+    int lineOffset() const { return section == cp::MelodySection ? cp::kMelodyRowOffset : section == cp::CounterSection ? cp::kCounterRowOffset : cp::kBassRowOffset; }
     const std::vector<cp::LinePreset>& linePresets() const;
 
     void applyPreset();

@@ -11,7 +11,7 @@ namespace PID
 {
 inline juce::String sec (int section, const char* name)
 {
-    static const char* prefixes[] = { "arp", "chd", "rec", "mel", "bas", "pad", "drm" };
+    static const char* prefixes[] = { "arp", "chd", "rec", "mel", "bas", "cnt", "drm" };
     return juce::String (prefixes[section]) + "_" + name;
 }
 }
@@ -19,7 +19,7 @@ inline juce::String sec (int section, const char* name)
 /** Display name of a section ("Melody", "Arp", ...). */
 inline juce::String sectionName (int section)
 {
-    static const char* names[] = { "Arp", "Chord", "Record", "Melody", "Bass", "Pads", "Drums" };
+    static const char* names[] = { "Arp", "Chord", "Record", "Melody", "Bass", "Counter", "Drums" };
     return names[juce::jlimit (0, cp::NumSections - 1, section)];
 }
 
@@ -172,6 +172,16 @@ public:
 
     double getCurrentBpm() const { return lastBpm.load(); }
 
+    // v7: the stand-alone app reopens with the settings it had when it closed
+    void loadLastSession();
+    void saveLastSession();
+    void saveLastSessionIfDirty();   // the editor calls this: writes at most every 2 s after a change
+    juce::File lastSessionFile() const;
+    bool remembersLastSession() const;
+    bool forceLastSession = false;   // tests: behave like the stand-alone app
+    /** Stops PLAY and every note (saving and exporting do this). */
+    void stopPlayback();
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     juce::String undoStateString();
@@ -200,6 +210,8 @@ private:
     std::vector<cp::MidiEvent> inEvents, outEvents;
     juce::MidiBuffer instrumentMidi;
     std::atomic<double> lastBpm { 120.0 };
+    bool lastSessionDirty = false, lastSessionReady = false;
+    double lastSessionSavedMs = 0, lastSessionTime = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChordpeggioProcessor)
 };

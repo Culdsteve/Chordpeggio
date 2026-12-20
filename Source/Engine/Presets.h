@@ -4,6 +4,7 @@
 #include "Pattern.h"
 #include "Theory.h"
 #include <random>
+#include <string>
 
 namespace cp
 {
@@ -18,17 +19,31 @@ struct ArpPreset
 const std::vector<ArpPreset>& arpPresets();
 std::vector<std::string> arpPresetNames();
 
-/** v6: Pads (rows = chord tones) and Drums (rows = kit pieces) use the same step format. */
-const std::vector<ArpPreset>& padPresets();
+/** Drums (rows = kit pieces) use the same step format. v7: also holds the old "Battle Drums" and
+    "Percussion" arp and bass presets, converted to kit pieces. */
 const std::vector<ArpPreset>& drumPresets();
+
+/** v7: the old drum-style arp / bass presets taken out of those lists (drumPresets converts them). */
+struct MovedDrumLine { std::string category, name; Rate rate; std::string steps; bool fromBass; };
+std::vector<MovedDrumLine>& movedDrumLines();
+template <typename T> void movedToDrums (std::vector<T>& v, bool fromBass)
+{
+    std::vector<T> keep;
+    for (auto& x : v)
+    {
+        std::string c = x.category;
+        if (c == "Battle Drums" || c == "Percussion") movedDrumLines().push_back ({ c, x.name, x.rate, x.steps, fromBass });
+        else keep.push_back (x);
+    }
+    v = keep;
+}
 /** Bars a step preset spans at its rate (1..kMaxBars). */
 int presetBars (const ArpPreset& p, TimeSig ts);
 
 /** Builds a pattern from a preset, repeated to fill `bars`. */
 Pattern makeArpPattern (const ArpPreset& p, TimeSig ts, int bars);
 
-/** v6: random held pad voicings (rows = chord tones) and a random drum groove (rows = kit pieces). */
-Pattern generatePads (std::mt19937& rng, TimeSig ts, Rate rate, int bars);
+/** A random drum groove (rows = kit pieces). */
 Pattern generateDrums (std::mt19937& rng, TimeSig ts, Rate rate, int bars);
 
 /** Random but musical arpeggio filling bars at the given rate. */
@@ -69,6 +84,8 @@ struct LinePreset
 
 const std::vector<LinePreset>& melodyPresets();
 const std::vector<LinePreset>& bassPresets();
+/** v7 Counter melodies: scale degrees from the tonic like Melody, played an octave lower. */
+const std::vector<LinePreset>& counterPresets();
 
 /** Number of bars a line preset spans at its rate (1..8). */
 int linePresetBars (const LinePreset& p, TimeSig ts);
@@ -80,6 +97,8 @@ Pattern makeLinePattern (const LinePreset& p, TimeSig ts, int bars, int rowOffse
 Pattern generateMelody (std::mt19937& rng, TimeSig ts, Rate rate, int bars);
 /** Random bass line: roots on the downbeats with fifths, octaves and passing notes. */
 Pattern generateBass (std::mt19937& rng, TimeSig ts, Rate rate, int bars);
+/** Random counter melody: longer notes, contrary motion, moves where a tune would hold. */
+Pattern generateCounter (std::mt19937& rng, TimeSig ts, Rate rate, int bars);
 
 // ---------------------------------------------------------------------------
 // Bar-aware pattern tools. `selBar` = -1 works on the whole pattern, otherwise only

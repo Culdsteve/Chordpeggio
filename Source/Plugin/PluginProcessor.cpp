@@ -68,8 +68,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout ChordpeggioProcessor::create
     choice ("tsDen", "Time Sig Denominator", { "2", "4", "8", "16" }, 1);
     flt ("bpm", "BPM", 40.0f, 240.0f, 120.0f, false);
     boolean ("sync", "Sync To Host", true);
+    choice ("thruSrc", "Thru Source", toSA (thruSourceNames()), 0);
     choice ("thru", "Thru", toSA (thruNames()), 0);
-    choice ("followSrc", "Follow", { "Off", "Melody", "Arp", "Chord", "Bass", "Pads", "Drums" }, 0);
+    choice ("followTgt", "Follower", toSA (followTargetNames()), 0);
+    choice ("followSrc", "Follow", { "Off", "Melody", "Arp", "Chord", "Bass", "Counter", "Drums" }, 0);
+    ps.push_back (std::make_unique<AudioParameterInt> (ParameterID { "gOctave", 1 }, "Octave", -3, 3, 0, signedInt));
     choice ("followMode", "Follow Mode", toSA (followModeNames()), 0);
     boolean ("latch", "Latch", false);
     boolean ("play", "Play", false);
@@ -87,6 +90,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout ChordpeggioProcessor::create
     choice ("melMode", "Melody Mode", { "Scale", "Chord Snap", "Chord Tones", "Pentatonic" }, 1);
     choice ("bassMode", "Bass Mode", { "Follow Chord", "Held Note", "Pedal Tonic" }, 0);
     choice ("bassDouble", "Bass Doubling", { "Single", "+ Octave Up", "+ Fifth", "+ Octave Down" }, 0);
+    choice ("chordStyle", "Chord Style", toSA (chordStyleNames()), 0);
+    choice ("cntMode", "Counter Mode", toSA (counterModeNames()), 3);
 
     auto chanAttr = AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int) { return v == 0 ? String ("Main") : String (v); })
                                                  .withValueFromStringFunction ([] (const String& t) { return t.trim().equalsIgnoreCase ("main") ? 0 : t.getIntValue(); });
@@ -114,7 +119,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout ChordpeggioProcessor::create
         integer (PID::sec (s, "seed"), n + " Random Seed", 1, 9999, 1);
         boolean (PID::sec (s, "mute"), n + " Mute", false);
         boolean (PID::sec (s, "solo"), n + " Solo", false);
-        static const float defVol[NumSections] = { -3.0f, -4.0f, 0.0f, -1.0f, -2.0f, -7.0f, -3.0f };   // arp, chord, rec, mel, bass, pads, drums
+        static const float defVol[NumSections] = { -3.0f, -4.0f, 0.0f, -1.0f, -2.0f, -4.0f, -3.0f };   // arp, chord, rec, mel, bass, counter, drums
         static const float defPan[NumSections] = { 0.15f, -0.1f, 0.0f, -0.15f, 0.0f, 0.1f, 0.0f };
         db (PID::sec (s, "vol"), n + " Volume", -60.0f, 6.0f, defVol[s]);
         ps.push_back (std::make_unique<AudioParameterFloat> (ParameterID { PID::sec (s, "pan"), 1 }, n + " Pan",
@@ -162,22 +167,84 @@ ChordpeggioProcessor::ChordpeggioProcessor()
         const LinePreset* b = &bp[0];
         for (auto& x : bp) if (std::string (x.name) == "Root & Fifth Halves") b = &x;
         engine.patterns[BassSection] = makeLinePattern (*b, s.timeSig, 4, kBassRowOffset, kBassRows);
-        for (auto& x : padPresets()) if (std::string (x.name) == "Sustained Triad") engine.patterns[PadsSection] = makeArpPattern (x, s.timeSig, 4);
+        for (auto& x : counterPresets()) if (std::string (x.name) == "Rising Answer")
+            engine.patterns[CounterSection] = makeLinePattern (x, s.timeSig, 4, kCounterRowOffset, kCounterRows);
         for (auto& x : drumPresets()) if (std::string (x.name) == "Overworld Groove") engine.patterns[DrumsSection] = makeArpPattern (x, s.timeSig, 1);
     }
     synths = std::make_unique<std::array<HybridSynth, NumSections>>();
     for (auto& si : sectionInstruments) { si = std::make_unique<InstrumentSlot> (instrument.formatManager); si->knownList = &instrument.knownPlugins; }
     const char* defaults[NumSections] = { "Concert Harp", "String Ensemble", "Concert Harp", "Elven Flute", "Cello & Bass Section",
-                                          "Hall Strings Soft", "Orchestral Battle Kit" };
+                                          "French Horns", "Orchestral Battle Kit" };
     for (int i = 0; i < NumSections; ++i)
     {
         sectionSynthNames[(size_t) i] = defaults[i];
         for (auto& sp : synthPresets())
             if (sectionSynthNames[(size_t) i] == sp.name) pendingSynth[(size_t) i] = sp.params;
     }
+    loadLastSession();
 }
 
-ChordpeggioProcessor::~ChordpeggioProcessor() = default;
+void ChordpeggioProcessor::stopPlayback()
+{
+    if (auto* pp = apvts.getParameter ("play")) pp->setValueNotifyingHost (0.0f);
+    keyboardState.allNotesOff (0);
+    engine.requestPanic();
+}
+
+ChordpeggioProcessor::~ChordpeggioProcessor()
+{
+    saveLastSession();
+}
+
+// ---- v7: the app opens with the settings it had when it closed --------------------------------
+bool ChordpeggioProcessor::remembersLastSession() const
+{
+    return wrapperType == wrapperType_Standalone || forceLastSession;
+}
+
+juce::File ChordpeggioProcessor::lastSessionFile() const
+{
+    return getUserFolder ("Session").getChildFile ("LastSession.xml");
+}
+
+void ChordpeggioProcessor::saveLastSession()
+{
+    if (! remembersLastSession() || ! lastSessionReady) return;
+    auto xml = createStateXml();
+    if (xml == nullptr) return;
+    auto f = lastSessionFile();
+    auto tmp = f.getSiblingFile ("LastSession.tmp");
+    if (xml->writeTo (tmp)) tmp.moveFileTo (f);
+    lastSessionDirty = false;
+}
+
+void ChordpeggioProcessor::saveLastSessionIfDirty()
+{
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    if (! lastSessionDirty || now - lastSessionSavedMs < 2000.0) return;
+    lastSessionSavedMs = now;
+    saveLastSession();
+}
+
+void ChordpeggioProcessor::loadLastSession()
+{
+    if (! remembersLastSession()) return;
+    lastSessionReady = true;
+    auto f = lastSessionFile();
+    // a crash while loading it last time (a VST that won't open) skips it once
+    auto guard = f.getSiblingFile ("LastSession.loading");
+    if (guard.existsAsFile()) { guard.deleteFile(); return; }
+    if (! f.existsAsFile()) return;
+    auto xml = juce::XmlDocument::parse (f);
+    if (xml == nullptr || ! xml->hasTagName ("ChordpeggioState")) return;
+    guard.create();
+    restoreStateXml (*xml);
+    guard.deleteFile();
+    lastSessionTime = xml->getDoubleAttribute ("savedAt", 0.0);
+    if (auto* pp = apvts.getParameter ("play")) pp->setValueNotifyingHost (0.0f);   // opens stopped
+    undoHistory.clear(); undoIndex = -1;
+    pushUndoSnapshot();
+}
 
 float ChordpeggioProcessor::p (const juce::String& id) const
 {
@@ -198,9 +265,12 @@ EngineSettings ChordpeggioProcessor::buildSettings() const
     s.bpm = p ("bpm");
     s.syncToHost = p ("sync") > 0.5f;
     s.thru = (Thru) (int) p ("thru");
+    s.thruSource = thruSourceSection ((int) p ("thruSrc"));
+    s.globalOctave = (int) p ("gOctave");
     {
-        static const int src[] = { -1, MelodySection, ArpSection, ChordSection, BassSection, PadsSection, DrumsSection };
+        static const int src[] = { -1, MelodySection, ArpSection, ChordSection, BassSection, CounterSection, DrumsSection };
         s.followSource = src[juce::jlimit (0, 6, (int) p ("followSrc"))];
+        s.followTarget = followTargetSection ((int) p ("followTgt"));
         s.followMode = (FollowMode) (int) p ("followMode");
     }
     s.latch = p ("latch") > 0.5f;
@@ -218,6 +288,8 @@ EngineSettings ChordpeggioProcessor::buildSettings() const
     s.melodyMode = (MelodyMode) (int) p ("melMode");
     s.bassMode = (BassMode) (int) p ("bassMode");
     s.bassDouble = (BassDouble) (int) p ("bassDouble");
+    s.chordStyle = (ChordStyle) (int) p ("chordStyle");
+    s.counterMode = (CounterMode) (int) p ("cntMode");
     for (int i = 0; i < NumSections; ++i)
     {
         auto& ss = s.section[(size_t) i];
@@ -591,7 +663,8 @@ juce::String ChordpeggioProcessor::suggestedFileName (const juce::String& suffix
 std::unique_ptr<juce::XmlElement> ChordpeggioProcessor::createStateXml (bool includeInstrument)
 {
     auto xml = std::make_unique<juce::XmlElement> ("ChordpeggioState");
-    xml->setAttribute ("version", 1);
+    xml->setAttribute ("version", 7);
+    xml->setAttribute ("savedAt", (double) juce::Time::currentTimeMillis());
     xml->setAttribute ("theme", themeIndex);
     xml->setAttribute ("editorW", editorWidth);
     xml->setAttribute ("editorH", editorHeight);
@@ -634,11 +707,14 @@ void ChordpeggioProcessor::restoreStateXml (const juce::XmlElement& xml)
     if (xml.hasAttribute ("synth"))
         setSynthParams (SynthParams::fromString (xml.getStringAttribute ("synth").toStdString()),
                         xml.getStringAttribute ("synthPreset", synthPresetName));
+    const auto sharedName = xml.getStringAttribute ("synthPreset", synthPresetName);
     for (int i = 0; i < NumSections; ++i)
         if (xml.hasAttribute ("synth" + juce::String (i)))
             setSectionSynth (i, SynthParams::fromString (xml.getStringAttribute ("synth" + juce::String (i)).toStdString()),
                              xml.getStringAttribute ("synthPreset" + juce::String (i), sectionSynthNames[(size_t) i]));
+    synthPresetName = sharedName;   // the shared sound menu shows the shared sound, not the last section's
     styleName = xml.getStringAttribute ("style", styleName);
+    bool clearCounter = false;
     if (auto* st = xml.getChildByName (apvts.state.getType()))
     {
         apvts.replaceState (juce::ValueTree::fromXml (*st));
@@ -653,15 +729,32 @@ void ChordpeggioProcessor::restoreStateXml (const juce::XmlElement& xml)
         if (! hasThru && oldFollow >= 0)
             if (auto* t = apvts.getParameter ("thru")) t->setValueNotifyingHost (t->convertTo0to1 (oldFollow ? (float) Thru::Arp : 0.0f));
         if (! hasThru)
-            for (int i : { (int) PadsSection, (int) DrumsSection })   // old sessions had no Pads / Drums
-                if (auto* e = apvts.getParameter (PID::sec (i, "enabled"))) e->setValueNotifyingHost (0.0f);
+            if (auto* e = apvts.getParameter (PID::sec (DrumsSection, "enabled"))) e->setValueNotifyingHost (0.0f);   // v5 had no Drums
+        bool hasV7 = false; int oldThru = -1;
+        for (auto* pe : st->getChildIterator())
+        {
+            auto id = pe->getStringAttribute ("id");
+            if (id == "thruSrc") hasV7 = true;
+            if (id == "thru") oldThru = juce::roundToInt (pe->getDoubleAttribute ("value"));
+        }
+        if (! hasV7)
+        {
+            // v6: Thru "All" moved one place (Chord is a target now); Pads became Counter
+            if (oldThru == 5)
+                if (auto* t = apvts.getParameter ("thru")) t->setValueNotifyingHost (t->convertTo0to1 ((float) Thru::All));
+            if (auto* e = apvts.getParameter (PID::sec (CounterSection, "enabled"))) e->setValueNotifyingHost (0.0f);
+            clearCounter = true;
+        }
     }
     for (auto* pe : xml.getChildWithTagNameIterator ("Pattern"))
     {
         int s = pe->getIntAttribute ("index", -1);
-        if (s >= 0 && s < NumSections)
+        if (s >= 0 && s < NumSections && ! (s == CounterSection && clearCounter))   // a v6 Pads pattern means nothing to Counter
             setPattern (s, Pattern::fromString (pe->getStringAttribute ("data").toStdString()));
     }
+    if (clearCounter) setPattern (CounterSection, {});
+    if (clearCounter && xml.hasAttribute ("synth" + juce::String (CounterSection)))
+        setSectionSynthByName (CounterSection, "French Horns");
     if (auto* inst = xml.getChildByName ("Instrument"))
     {
         auto copy = std::make_shared<juce::XmlElement> (*inst);
@@ -694,7 +787,12 @@ void ChordpeggioProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void ChordpeggioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    if (auto xml = getXmlFromBinary (data, sizeInBytes)) restoreStateXml (*xml);
+    if (auto xml = getXmlFromBinary (data, sizeInBytes))
+    {
+        // the stand-alone app reloads its own copy at start: keep the newer last session instead
+        if (remembersLastSession() && lastSessionTime > 0 && xml->getDoubleAttribute ("savedAt", 0.0) < lastSessionTime) return;
+        restoreStateXml (*xml);
+    }
 }
 
 juce::File ChordpeggioProcessor::getUserFolder (const juce::String& sub) const
@@ -842,7 +940,7 @@ std::vector<TimedNote> ChordpeggioProcessor::renderSectionNotes (int section)
     // harmony) and keep only this section's notes.
     // long enough for this section's whole cycle of patterns and Var loop variations
     auto& own = s.section[(size_t) section];
-    double bars = own.bars * juce::jlimit (1, 4, own.patterns) * (own.varLoop ? 2 : 1);
+    double bars = own.bars * juce::jlimit (1, 4, own.patterns) * (own.varLoop ? 1 + kVariations : 1);
     if (s.section[ChordSection].enabled && section != ChordSection)
         bars = std::max (bars, (double) s.section[ChordSection].bars);
     bars = std::min (bars, 64.0);
@@ -992,10 +1090,10 @@ double ChordpeggioProcessor::songQuarters() const
         return s.section[RecordSection].bars * qpb;
     // long enough for every section's whole cycle of patterns and Var Loop variations
     int bars = 1;
-    for (int i : { (int) ArpSection, (int) ChordSection, (int) MelodySection, (int) BassSection, (int) PadsSection, (int) DrumsSection })
+    for (int i : { (int) ArpSection, (int) ChordSection, (int) MelodySection, (int) BassSection, (int) CounterSection, (int) DrumsSection })
     {
         auto& ss = s.section[(size_t) i];
-        if (ss.enabled) bars = std::max (bars, ss.bars * juce::jlimit (1, 4, ss.patterns) * (ss.varLoop ? 2 : 1));
+        if (ss.enabled) bars = std::max (bars, ss.bars * juce::jlimit (1, 4, ss.patterns) * (ss.varLoop ? 1 + kVariations : 1));
     }
     return juce::jmin (bars, 64) * qpb;
 }
@@ -1028,7 +1126,7 @@ juce::File ChordpeggioProcessor::writeSongMidi (const juce::File& target)
     auto all = renderAllSections();
     auto s = buildSettings();
     std::vector<MidiTrack> tracks;
-    for (int sec : { (int) MelodySection, (int) ArpSection, (int) ChordSection, (int) BassSection, (int) PadsSection,
+    for (int sec : { (int) MelodySection, (int) ArpSection, (int) ChordSection, (int) BassSection, (int) CounterSection,
                      (int) DrumsSection, (int) RecordSection })
     {
         if (all[(size_t) sec].empty()) continue;
@@ -1335,7 +1433,11 @@ void ChordpeggioProcessor::pushUndoSnapshot()
 
 void ChordpeggioProcessor::captureUndoIfChanged()
 {
-    if (! applyingUndo) pushUndoSnapshot();
+    if (applyingUndo) return;
+    const int before = undoIndex;
+    const size_t n = undoHistory.size();
+    pushUndoSnapshot();
+    if (undoIndex != before || undoHistory.size() != n) lastSessionDirty = true;
 }
 
 bool ChordpeggioProcessor::undo()

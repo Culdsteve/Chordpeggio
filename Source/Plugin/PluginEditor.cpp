@@ -92,12 +92,21 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     combo (keyBox, keyLabel, "key", "Key", "Key root");
     combo (scaleBox, scaleLabel, "scale", "Scale", "Scale used for chords, Scale Steps arps and scale lock");
     combo (denBox, tsLabel, "tsDen", "Time", "Time signature denominator");
+    combo (thruSrcBox, thruLabel, "thruSrc", "Thru",
+           "Thru source: the section that plays THROUGH the Thru target. It goes silent and the target plays its notes "
+           "(Chord Thru Arp: the arp steps through the chord notes; Melody Thru Arp: the arp plays the melody's notes; "
+           "Melody Thru Chord: the chords harmonize the melody). All: every section plays through the target");
     combo (thruBox, thruLabel, "thru", "Thru",
-           "Thru: the chords play through another section's sequence instead of on their own. "
-           "Arp: the arp steps through the chord notes. Melody / Bass / Pads: that section takes the chord. All: every section does. "
-           "Off: every section plays its own notes over the held keys");
+           "Thru target: the section(s) that take their notes from the Thru source. Off: every section plays its own notes. "
+           "All: every other section takes them");
+    thruLabel.setText ("Thru", juce::dontSendNotification);
+    thruLabel.setJustificationType (juce::Justification::centred);
+    combo (followTgtBox, followLabel, "followTgt", "Follow",
+           "Follower: the section that follows (All = every other section). Melody + Follow Chord: the melody follows the chords");
     combo (followBox, followLabel, "followSrc", "Follow",
-           "Follow: every other section follows the section picked here. Off by default");
+           "Follow: the section the follower(s) follow. Off by default");
+    followLabel.setText ("Follow", juce::dontSendNotification);
+    followLabel.setJustificationType (juce::Justification::centred);
     combo (followModeBox, followLabel, "followMode", "Follow",
            "Rhythm: the others play only when the leader plays a note (their own notes, the leader's timing). "
            "Harmony: the others move to the leader's notes (transposed within the scale). Both: rhythm and harmony");
@@ -111,6 +120,11 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
         addAndMakeVisible (s);
     };
     incDec (numSlider, "tsNum", "Time signature numerator (beats per bar)", juce::Slider::IncDecButtons);
+    incDec (octaveSlider, "gOctave", "Octave: moves everything (but the drums) up or down by octaves, for playing and for every export",
+            juce::Slider::IncDecButtons);
+    octaveLabel.setText ("Oct", juce::dontSendNotification);
+    octaveLabel.setJustificationType (juce::Justification::centredRight);
+    addAndMakeVisible (octaveLabel);
     incDec (outChSlider, "outCh", "MIDI output channel", juce::Slider::IncDecButtons);
     incDec (bpmSlider, "bpm", "Internal tempo (used when Host sync is off or there is no host tempo)", juce::Slider::LinearBar);
     bpmSlider.setNumDecimalPlacesToDisplay (1);
@@ -218,9 +232,8 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
             auto name = aw->getTextEditorContents ("name").trim();
             if (r == 1 && name.isNotEmpty())
             {
-                const auto tr = saveTransport();
+                proc.stopPlayback();   // v7: saving and exporting stop playback
                 showMessage (proc.saveTemplate (name) ? "Saved template " + name : "Could not save template");
-                restoreTransport (tr);
                 rebuildTemplateBox();
             }
         }), true);
@@ -259,15 +272,13 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     savePresetButton.onClick = [this]
     {
         chooser = std::make_unique<juce::FileChooser> ("Save Preset", proc.getUserFolder ("Presets").getChildFile (proc.suggestedFileName() + ".cpgpreset"), "*.cpgpreset");
-        const auto tr = saveTransport();
-        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this, tr] (const juce::FileChooser& fc)
+        proc.stopPlayback();   // v7: saving and exporting stop playback
+        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this] (const juce::FileChooser& fc)
         {
-            restoreTransport (tr);
             auto f = fc.getResult();
             if (f == juce::File()) return;
             f = f.withFileExtension ("cpgpreset");
             showMessage (proc.savePresetFile (f) ? "Saved " + f.getFullPathName() : "Could not save preset");
-            restoreTransport (tr);
             rebuildPresetBox();
         });
     };
@@ -293,16 +304,14 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     exportAudioButton.onClick = [this]
     {
         chooser = std::make_unique<juce::FileChooser> ("Export Audio", proc.getUserFolder ("Exports").getChildFile (proc.suggestedFileName() + ".mp3"), "*.mp3;*.wav");
-        const auto tr = saveTransport();
-        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this, tr] (const juce::FileChooser& fc)
+        proc.stopPlayback();   // v7: saving and exporting stop playback
+        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this] (const juce::FileChooser& fc)
         {
-            restoreTransport (tr);
             auto f = fc.getResult();
             if (f == juce::File()) return;
             if (! f.hasFileExtension ("mp3;wav")) f = f.withFileExtension ("mp3");
             std::vector<std::unique_ptr<ChordpeggioProcessor::AudioJob>> jobs;
             jobs.push_back (proc.prepareAudioJob (f));
-            restoreTransport (tr);
             runExportJobs (std::move (jobs), 0, "Exported", f);
         });
     };
@@ -372,7 +381,7 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
         b->setClickingTogglesState (false);
         addAndMakeVisible (b);
     }
-    padsTab.setTooltip ("Pads and Drums sequencers");
+    padsTab.setTooltip ("Counter (counter melody) and Drums sequencers");
     recordTab.setTooltip ("Record: capture and play back what you play (a tab of its own, with room for the piano roll)");
     mixerTab.setTooltip ("Mixer: section volumes, pan, mute / solo and the master bus (EQ, compressor, limiter)");
     padsTab.onClick = [this] { showBottomTab (0); };
@@ -401,6 +410,8 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
 
 ChordpeggioEditor::~ChordpeggioEditor()
 {
+    proc.captureUndoIfChanged();
+    proc.saveLastSession();
     proc.instrument.knownPlugins.removeChangeListener (this);
     if (exportThread != nullptr) exportThread->stopThread (60000);   // let a render finish writing its file
     exportThread.reset();
@@ -490,7 +501,8 @@ void ChordpeggioEditor::rebuildPresetBox()
     {
         auto prefix = fp.name.upToFirstOccurrenceOf (" - ", false, false);
         juce::String g = ! fp.name.contains (" - ") ? "Factory - Scenes"
-                       : prefix == "Orchestra" ? "Full Orchestra (Pads + Drums, Patterns, Behavior)"
+                       : prefix == "Orchestra" ? "Full Orchestra (Counter + Drums, Patterns, Behavior)"
+                       : prefix == "Ensemble" ? "Ensemble (Counter melodies, Chord Styles, Thru / Follow, Octave)"
                        : prefix == "Band" ? "Full Band (Melody + Arp + Chord + Bass)"
                        : prefix == "Royal" ? "Royal Court"
                        : prefix == "Battle" ? "Battle"
@@ -635,7 +647,7 @@ bool ChordpeggioEditor::keyPressed (const juce::KeyPress& k)
 void ChordpeggioEditor::showBottomTab (int tab)
 {
     bottomTab = proc.bottomTab = tab;
-    sections[PadsSection]->setVisible (tab == 0);
+    sections[CounterSection]->setVisible (tab == 0);
     sections[DrumsSection]->setVisible (tab == 0);
     sections[RecordSection]->setVisible (tab == 1);
     mixer->setVisible (tab == 2);
@@ -643,22 +655,6 @@ void ChordpeggioEditor::showBottomTab (int tab)
     recordTab.setToggleState (tab == 1, juce::dontSendNotification);
     mixerTab.setToggleState (tab == 2, juce::dontSendNotification);
     resized();
-}
-
-ChordpeggioEditor::Transport ChordpeggioEditor::saveTransport() const
-{
-    return { proc.apvts.getRawParameterValue ("play")->load(), proc.apvts.getRawParameterValue ("latch")->load() };
-}
-
-void ChordpeggioEditor::restoreTransport (Transport t)
-{
-    auto put = [this] (const char* id, float v)
-    {
-        if (auto* prm = proc.apvts.getParameter (id))
-            if (std::abs (proc.apvts.getRawParameterValue (id)->load() - v) > 0.01f) prm->setValueNotifyingHost (prm->convertTo0to1 (v));
-    };
-    put ("play", t.play);
-    put ("latch", t.latch);
 }
 
 void ChordpeggioEditor::setExportBusy (bool busy)
@@ -694,10 +690,9 @@ void ChordpeggioEditor::exportSongMidi()
 {
     chooser = std::make_unique<juce::FileChooser> ("Export Song MIDI (all tracks)",
                                                    proc.getUserFolder ("Exports").getChildFile (proc.suggestedFileName ("Song") + ".mid"), "*.mid");
-    const auto tr = saveTransport();
-    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this, tr] (const juce::FileChooser& fc)
+    proc.stopPlayback();   // v7: saving and exporting stop playback
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this] (const juce::FileChooser& fc)
     {
-        restoreTransport (tr);
         auto f = fc.getResult();
         if (f == juce::File()) return;
         auto out = proc.writeSongMidi (f.withFileExtension ("mid"));
@@ -709,17 +704,15 @@ void ChordpeggioEditor::exportSongMidi()
 void ChordpeggioEditor::exportStems()
 {
     chooser = std::make_unique<juce::FileChooser> ("Choose a folder for the stems", proc.getUserFolder ("Exports"));
-    const auto tr = saveTransport();
-    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this, tr] (const juce::FileChooser& fc)
+    proc.stopPlayback();   // v7: saving and exporting stop playback
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this] (const juce::FileChooser& fc)
     {
-        restoreTransport (tr);
         auto dir = fc.getResult();
         if (dir == juce::File()) return;
         auto folder = dir.getChildFile (proc.suggestedFileName ("Stems"));
         juce::String err;
         int midi = 0;
         auto jobs = proc.prepareStemJobs (folder, midi, err);
-        restoreTransport (tr);
         if (jobs.empty()) { showMessage ("Stems failed: " + err); return; }
         runExportJobs (std::move (jobs), midi, "Exported stems (MIDI + WAV):", folder);
     });
@@ -771,7 +764,12 @@ void ChordpeggioEditor::timerCallback()
 
     {
         const bool following = proc.apvts.getRawParameterValue ("followSrc")->load() > 0.5f;
-        if (followModeBox.isEnabled() != following) followModeBox.setEnabled (following);
+        if (followModeBox.isEnabled() != following) { followModeBox.setEnabled (following); followTgtBox.setEnabled (following); }
+        const bool thru = proc.apvts.getRawParameterValue ("thru")->load() > 0.5f;
+        if (thruSrcBox.isEnabled() != thru) thruSrcBox.setEnabled (thru);
+    }
+    proc.saveLastSessionIfDirty();
+    {
     }
     static const char* modes[] = { "Restart", "Continue", "Host" };
     auto mode = modes[juce::jlimit (0, 2, (int) proc.apvts.getRawParameterValue ("retrig")->load())];
@@ -802,16 +800,16 @@ void ChordpeggioEditor::resized()
     auto row = r.removeFromTop (38).reduced (8, 6);
     auto place = [&] (juce::Component& c, int w, int gap = 5) { c.setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap); };
     auto placeR = [&] (juce::Component& c, int w, int gap = 5) { c.setBounds (row.removeFromRight (w)); row.removeFromRight (gap); };
-    place (logo, 150);
+    place (logo, 132);
     place (playButton, 58);
     place (keyLabel, 28, 3); place (keyBox, 56);
-    place (scaleLabel, 38, 3); place (scaleBox, 132);
-    place (lockButton, 86);
-    place (tsLabel, 34, 3); place (numSlider, 66, 2); place (denBox, 48);
-    place (bpmLabel, 32, 3); place (bpmSlider, 70); place (syncButton, 48);
-    place (retrigButton, 74); place (latchButton, 54);
-    place (thruLabel, 34, 3); place (thruBox, 76);
-    place (followLabel, 44, 3); place (followBox, 74, 2); place (followModeBox, 84);
+    place (octaveLabel, 26, 3); place (octaveSlider, 62);
+    place (scaleLabel, 38, 3); place (scaleBox, 124);
+    place (lockButton, 84);
+    place (tsLabel, 34, 3); place (numSlider, 62, 2); place (denBox, 46);
+    place (bpmLabel, 32, 3); place (bpmSlider, 66); place (syncButton, 48, 8);
+    place (thruSrcBox, 76, 2); place (thruLabel, 34, 2); place (thruBox, 76, 8);
+    place (followTgtBox, 76, 2); place (followLabel, 44, 2); place (followBox, 76, 2); place (followModeBox, 84);
     placeR (panicButton, 60);
 
     // row 2: instrument
@@ -824,7 +822,8 @@ void ChordpeggioEditor::resized()
     place (templateBox, 150);
     place (saveTemplateButton, 76, 14);
     place (undoButton, 52); place (redoButton, 52, 14);
-    place (barsLabel, 34, 3); place (barsMinusButton, 26, 2); place (barsPlusButton, 26);
+    place (barsLabel, 34, 3); place (barsMinusButton, 26, 2); place (barsPlusButton, 26, 14);
+    place (retrigButton, 74); place (latchButton, 54);
     placeR (soundButton, 64);
     placeR (outChSlider, 72, 3); placeR (outLabel, 48);
 
@@ -860,14 +859,14 @@ void ChordpeggioEditor::resized()
     sections[ChordSection]->setBounds (rowB.removeFromLeft (rowB.getWidth() / 2));
     sections[BassSection]->setBounds (rowB);
     auto tabs = r.removeFromTop (22);
-    padsTab.setBounds (tabs.removeFromLeft (120));
+    padsTab.setBounds (tabs.removeFromLeft (140));
     tabs.removeFromLeft (4);
     recordTab.setBounds (tabs.removeFromLeft (90));
     tabs.removeFromLeft (4);
     mixerTab.setBounds (tabs.removeFromLeft (90));
     r.removeFromTop (2);
     auto bottom = r;
-    sections[PadsSection]->setBounds (bottom.removeFromLeft (bottom.getWidth() / 2));
+    sections[CounterSection]->setBounds (bottom.removeFromLeft (bottom.getWidth() / 2));
     sections[DrumsSection]->setBounds (bottom);
     sections[RecordSection]->setBounds (r);
     mixer->setBounds (r);

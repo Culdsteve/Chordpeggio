@@ -36,9 +36,9 @@ const std::vector<Theme>& getThemes()
         const bool light = th.background.getPerceivedBrightness() > 0.5f;
         th.melody = th.arp.withRotatedHue (-0.16f).withMultipliedSaturation (1.05f);
         th.bass = th.chord.withRotatedHue (-0.12f);
-        th.pads = th.chord.interpolatedWith (th.arp, 0.5f).withRotatedHue (0.12f);
+        th.counter = th.chord.interpolatedWith (th.arp, 0.5f).withRotatedHue (0.12f);
         th.drums = th.record.withRotatedHue (-0.08f).withMultipliedSaturation (0.85f);
-        if (light) { th.melody = th.melody.darker (0.15f); th.bass = th.bass.darker (0.15f); th.pads = th.pads.darker (0.15f); th.drums = th.drums.darker (0.1f); }
+        if (light) { th.melody = th.melody.darker (0.15f); th.bass = th.bass.darker (0.15f); th.counter = th.counter.darker (0.15f); th.drums = th.drums.darker (0.1f); }
     }
     return v;
     }();

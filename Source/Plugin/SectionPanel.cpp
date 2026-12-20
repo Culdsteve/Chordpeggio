@@ -98,12 +98,12 @@ void DragMidiButton::mouseDrag (const juce::MouseEvent& e)
 // ---------------------------------------------------------------------------
 const std::vector<LinePreset>& SectionPanel::linePresets() const
 {
-    return section == MelodySection ? melodyPresets() : bassPresets();
+    return section == MelodySection ? melodyPresets() : section == CounterSection ? counterPresets() : bassPresets();
 }
 
 const std::vector<ArpPreset>& SectionPanel::stepPresets() const
 {
-    return section == PadsSection ? padPresets() : section == DrumsSection ? drumPresets() : arpPresets();
+    return section == DrumsSection ? drumPresets() : arpPresets();
 }
 
 SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
@@ -130,13 +130,12 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
             if (cat != a.category) { cat = a.category; presetBox.addSectionHeading (cat); }
             presetBox.addItem (a.name, id++);
         }
-        const juce::String what = section == PadsSection ? " pad presets..." : section == DrumsSection ? " drum grooves..." : " arp presets...";
+        const juce::String what = section == DrumsSection ? " drum grooves..." : " arp presets...";
         presetBox.setTextWhenNothingSelected (juce::String ((int) stepPresets().size()) + what);
-        presetBox.setTooltip (section == PadsSection ? "Load a pad pattern. Rows are tones of the current chord (root, third, fifth, then an octave up)"
-                            : section == DrumsSection ? "Load a drum groove. Rows are kit pieces (General MIDI drum notes on channel 10)"
+        presetBox.setTooltip (section == DrumsSection ? "Load a drum groove (including the battle drums and percussion). "
+                                                        "Rows are kit pieces (General MIDI drum notes on channel 10)"
                             : "Load an arpeggio pattern");
-        generateButton.setTooltip (section == PadsSection ? "Generate random held pad voicings"
-                                 : section == DrumsSection ? "Generate a random drum groove" : "Generate a random arpeggio");
+        generateButton.setTooltip (section == DrumsSection ? "Generate a random drum groove" : "Generate a random arpeggio");
     }
     else if (section == ChordSection)
     {
@@ -166,11 +165,14 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
             if (cat != lp.category) { cat = lp.category; presetBox.addSectionHeading (cat); }
             presetBox.addItem (lp.name, id++);
         }
-        const bool mel = section == MelodySection;
-        presetBox.setTextWhenNothingSelected (juce::String ((int) linePresets().size()) + (mel ? " melodies..." : " bass lines..."));
+        const bool mel = section == MelodySection, cnt = section == CounterSection;
+        presetBox.setTextWhenNothingSelected (juce::String ((int) linePresets().size())
+                                              + (mel ? " melodies..." : cnt ? " counter melodies..." : " bass lines..."));
         presetBox.setTooltip (mel ? "Load a melody. Rows are scale degrees from the key, so it fits any key and scale"
-                                  : "Load a bass line or battle-drum pattern. Rows are steps from the current chord's root");
-        generateButton.setTooltip (mel ? "Generate a random melody" : "Generate a random bass line");
+                            : cnt ? "Load a counter melody: a second line under the tune that moves where the melody holds. "
+                                    "Rows are scale degrees from the key"
+                                  : "Load a bass line. Rows are steps from the current chord's root");
+        generateButton.setTooltip (mel ? "Generate a random melody" : cnt ? "Generate a random counter melody" : "Generate a random bass line");
     }
 
     if (generates())
@@ -286,8 +288,8 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
     addAndMakeVisible (editSoundButton);
 
     // ---- v6: Var (variation after each loop), Pat (patterns), Behavior
-    varLoopButton.setTooltip ("Variation after loop: every second pass of the loop plays a variation of it "
-                              "(original, variation, original, variation...) so long sequences don't repeat");
+    varLoopButton.setTooltip ("Var: each pattern plays as written the first time, then every later pass plays a variation of it "
+                              "(3 variations take turns: A, A1, A2, A3, A1...). With several patterns each one gets its own variations");
     varLoopAtt = std::make_unique<ButtonAtt> (st, PID::sec (section, "varLoop"), varLoopButton);
     addAndMakeVisible (varLoopButton);
     patternsButton.setTooltip ("Patterns (1-4): after each loop the section moves on to its next pattern - a new sequence "
@@ -401,6 +403,14 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
         case ChordSection:
             setupCombo (extraBox1, extraLabel1, "chordType", "Type", extraAtt1, "Chord type built on each degree");
             setupCombo (extraBox2, extraLabel2, "voicing", "Voicing", extraAtt2, "Close, open (drop-2), wide or orchestral (bass doubled an octave down) voicing");
+            setupCombo (extraBox3, extraLabel3, "chordStyle", "Style", extraAtt3,
+                        "Chord Style. Chords: every note of the chord. Pad: each chord held until the next one, softer, like a string pad. "
+                        "Root / Third / Fifth / Top Note: one note of each chord. Power: root, fifth and octave");
+            break;
+        case CounterSection:
+            setupCombo (extraBox1, extraLabel1, "cntMode", "Mode", extraAtt1,
+                        "Against Melody: notes that would clash with the melody move to a 3rd or 6th from it, and the line stays under the tune. "
+                        "Scale / Chord Snap / Chord Tones: like the Melody modes");
             break;
         case MelodySection:
             setupCombo (extraBox1, extraLabel1, "melMode", "Mode", extraAtt1,
@@ -412,9 +422,8 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
                         "Follow Chord: the root moves with the Chord sequencer. Held Note: root of the held chord. Pedal Tonic: always the key's tonic");
             setupCombo (extraBox2, extraLabel2, "bassDouble", "Double", extraAtt2, "Double every bass note an octave up, a fifth up or an octave down");
             break;
-        case PadsSection:
         case DrumsSection:
-            break;   // Pads follow the chords, Drums pick their kit in the sound box
+            break;   // Drums pick their kit in the sound box
         default:
             setupCombo (extraBox1, extraLabel1, "qRate", "Q Grid", extraAtt1, "Quantize grid for recording");
             break;
@@ -427,7 +436,8 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
         addAndMakeVisible (k);
     };
     auto sid = [this] (const char* n) { return PID::sec (section, n); };
-    addKnob (sid ("bars"), "Bars", "Pattern length in bars (1-8)", true);
+    addKnob (sid ("vol"), "Volume", "This section's volume (the same fader as in the Mixer). "
+                                    "Bar lengths: the Bars + / - in the top bar, presets and the Gen button");
     addKnob (sid ("octave"), "Octave", "Transpose by octaves", true);
     if (generates())
         addKnob (sid ("range"), "Range", "Octave range: +1..+3 plays each loop pass an octave higher (up to 3), -1..-3 goes lower", true);
@@ -463,7 +473,7 @@ juce::Colour SectionPanel::accent() const
         case ChordSection: return t.chord;
         case MelodySection: return t.melody;
         case BassSection: return t.bass;
-        case PadsSection: return t.pads;
+        case CounterSection: return t.counter;
         case DrumsSection: return t.drums;
         default: return t.record;
     }
@@ -617,7 +627,7 @@ void SectionPanel::applyPreset()
         if (sel < 0)
         {
             setParam (PID::sec (section, "rate"), (float) (int) presetRate);
-            if (isLine() || section == PadsSection || section == DrumsSection) setParam (PID::sec (section, "bars"), (float) presetBars);
+            if (isLine() || section == DrumsSection) setParam (PID::sec (section, "bars"), (float) presetBars);
             proc.setPattern (section, full);
             grid.refresh();
         }
@@ -669,12 +679,12 @@ void SectionPanel::generate()
         case ChordSection:  applyToSelection (generateChords (rng, s.timeSig, ss.rate, ss.bars)); break;
         case MelodySection: applyToSelection (generateMelody (rng, s.timeSig, ss.rate, ss.bars)); break;
         case BassSection:   applyToSelection (generateBass (rng, s.timeSig, ss.rate, ss.bars)); break;
-        case PadsSection:   applyToSelection (generatePads (rng, s.timeSig, ss.rate, ss.bars)); break;
+        case CounterSection: applyToSelection (generateCounter (rng, s.timeSig, ss.rate, ss.bars)); break;
         case DrumsSection:  applyToSelection (generateDrums (rng, s.timeSig, ss.rate, ss.bars)); break;
         default: return;
     }
     presetBox.setSelectedId (0, juce::dontSendNotification);
-    static const char* what[] = { "arpeggio", "progression", "", "melody", "bass line", "pad", "drum groove" };
+    static const char* what[] = { "arpeggio", "progression", "", "melody", "bass line", "counter melody", "drum groove" };
     if (onMessage) onMessage ("Generated a new " + juce::String (what[section]) + barText (grid.selectedBar));
 }
 
@@ -847,7 +857,8 @@ void SectionPanel::resized()
     {
         comboRow (rateLabel, rateBox, &lenLabel, &lenBox);
         if (section == ChordSection || section == BassSection) comboRow (extraLabel1, extraBox1, &extraLabel2, &extraBox2);
-        else if (section != PadsSection && section != DrumsSection) comboRow (extraLabel1, extraBox1, nullptr, nullptr);
+        else if (section != DrumsSection) comboRow (extraLabel1, extraBox1, nullptr, nullptr);
+        if (section == ChordSection) comboRow (extraLabel3, extraBox3, nullptr, nullptr);
     }
     left.removeFromTop (2);
 

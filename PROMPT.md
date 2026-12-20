@@ -1,4 +1,4 @@
-# Chordpeggio v6: Build Prompt (Fantasy Orchestral Edition: Pads, Drums, Patterns, Behaviour)
+# Chordpeggio v7: Build Prompt (Fantasy Orchestral Edition: Counter Melodies, Thru / Follow Anything, Octave)
 
 > Give this prompt to an AI coding assistant, or to a developer, to build Chordpeggio
 > from scratch. The code in this repository is one implementation of it.
@@ -26,6 +26,12 @@
 > **templates that bring back every section's VST and preset**, a **Record tab**,
 > background exports, and a fix for the VST scanner window. See
 > [v6 additions](#v6-additions): where it differs from anything above, v6 wins.
+> v7 replaces Pads with a **Counter** melody section, gives Chords **single-note and pad
+> styles**, makes **Var** play three variations after the original, adds a **Bass**
+> behaviour, lets **any section play Thru or Follow any other**, adds a global **Octave**,
+> moves the old battle-drum presets to the **Drums** section, shows the playing pattern
+> and variation in the grid, stops playback on save / export and reopens the last
+> session. See [v7 additions](#v7-additions): where it differs from anything above, v7 wins.
 
 ---
 
@@ -813,3 +819,131 @@ is already the active window.
   presets and ROLL ALL use Pads and Drums.
 - Demos: replace the old audio with full-orchestra demos (Pads and Drums on), Thru, Follow,
   patterns, Var on/off and Behavior on/off pairs, a drum kit and an ambient pad demo.
+
+## v7 additions
+
+The user's v7 request, as given:
+
+> Chordpeggio update
+>
+> Patterns and variations appear in the sequencer when they are playing.
+> Stop playback when saving and exporting
+> Replace pads with counter which is counter melody
+> Chords can behave like pads, giving them single note options too
+> Variation adds variations to every pattern after the first original generation now.
+> New behavior, bass that makes an instrument behave like a bass.
+> Program opens with the last settings when it closed.
+> The old battle drums and percussion presets use the bass, they should not use the drums section
+> Create more presets utilizing the new sections and features like patterns.
+> Add a dropdown in front of follow. It has all the instruments plus an All option. Makes it where you can have the melody for example follow the chords, this affects the notes of the patterns too.
+> Do the same for Thru so you can make other sections play through each other, not just chords.
+> For the play option at the top, add octave after Key so you can play and export everything in different octaves.
+> The bars knob in every section can be made into volume instead
+> Delete old audio examples
+> Add new audio examples and download link when finish
+
+(The battle-drum line is read as "they should **now** use the Drums section".)
+
+### 1. Counter replaces Pads
+
+- Section 5 is now **Counter**: a second melody that answers and harmonizes the Melody.
+  Tab: **COUNTER + DRUMS**. Its rows are scale degrees like Melody (20 rows, starting a
+  little lower), default sound French Horns, default pattern "Rising Answer".
+- **Mode** menu on the section:
+  - **Scale**: plays the drawn scale degrees.
+  - **Chord Snap**: moves each note to the nearest tone of the current chord.
+  - **Chord Tones**: rows are chord tones.
+  - **Against Melody** (default): plays below the melody and moves any note that would
+    clash with the melody note sounding at that moment (unison, a second, a tritone, a
+    seventh) to the nearest scale note that doesn't, within a third.
+- 34 counter presets: Heroic Counterlines, Royal & Noble, Battle Counterlines, Elven &
+  Mystic, Tavern & Village, Dungeon & Dark, Ambient & Cutscene, Sorrow & Lament, Wonder &
+  Adventure. Gen writes a new counterline.
+- Old sessions: the Pads section loads switched off with an empty pattern, so they sound
+  as before; Thru "Pads" becomes Thru "All".
+
+### 2. Chord Style: pads and single notes
+
+A **Style** menu on the Chord section: **Chords** (as before), **Pad** (each chord held
+until the next one, softer, for sustained pads), and single-note options **Root**,
+**Third**, **Fifth**, **Top Note**, plus **Power** (root, fifth, octave). Single notes
+stay near the register of the voiced chord.
+
+### 3. Var: three variations after the original
+
+With Var on, the loop plays the **original once, then variation 1, 2, 3, 1, 2, 3...**
+With several patterns, each pattern plays as written the first time round and then cycles
+through its own three variations: P1 P2 P1V1 P2V1 P1V2 P2V2... Variations change the end
+of the loop differently each time (another bar, the arp varied twice, a drum fill or
+ghost notes).
+
+### 4. The grid shows what plays
+
+While a section plays a later pattern or a variation, its grid draws **those notes**
+(not pattern 1), with a badge "Pattern 2/3  Variation 1". Hovering or editing the grid
+shows pattern 1 again ("editing Pattern 1").
+
+### 5. Bass behaviour
+
+Behavior gets **Bass**: notes fold into the bass register (E1-G3), only one note sounds
+at a time (the lowest of a stack wins, a new note ends the last), downbeats are accented.
+It turns any section, an arp for example, into a bass line.
+
+### 6. Thru and Follow between any sections
+
+- A **source dropdown in front of Thru**: Chord, Melody, Arp, Bass, Counter or All. The
+  source goes silent and plays through the Thru target (Arp, Melody, Bass, Counter,
+  Chord or All):
+  - Arp: steps through the source's sounding notes. A one- or two-note source (a melody)
+    gets the current chord's tones added in the octave above it, so the arp does not just
+    climb in octaves.
+  - Melody / Counter: snap to the source's notes.
+  - Bass: follows the source's lowest note.
+  - Chord: harmonizes the source's top note with a chord from the scale.
+  - **All** as source: every other section plays through the target.
+- A **target dropdown in front of Follow**: All, Melody, Arp, Chord, Bass, Counter or
+  Drums. Only the picked section follows the leader; for example Melody follows Chord.
+  Harmony following moves **every pattern and variation** of that section.
+
+### 7. Octave after Key
+
+An **Oct** control (-3 to +3) next to Key moves everything Chordpeggio plays (and every
+export, song MIDI and stems) by octaves. Drums and played-through input are not moved.
+
+### 8. Volume knob instead of Bars
+
+The first knob on every section is now **Volume** (the section's mixer fader). Bars is
+still set with the bar - / + buttons.
+
+### 9. Saving and exporting stop playback
+
+Save preset, Save template, Export MP3, Song MIDI and Stems now **stop PLAY** and send
+all-notes-off first (this replaces v6's "keep playing").
+
+### 10. Opens with the last session
+
+The standalone app saves its whole state (every section, pattern, sound, VST and mixer)
+to `Session/LastSession.xml` in the user folder a couple of seconds after each change and
+on exit, and loads it on start, with PLAY off. If loading crashed last time it is skipped.
+The VST3 keeps using the host's saved state.
+
+### 11. Battle drums use the Drums section
+
+The 20 "Battle Drums" / "Percussion" arp presets and 25 bass presets are gone from Arp
+and Bass and are now **Drums grooves** (kit pieces mapped by name: taiko, timpani, gong,
+frame drum, tambourine, anvil...), 50 in the Battle Drums and Percussion categories.
+Factory scenes that used them now use the Drums section.
+
+### 12. Presets, tests, demos
+
+- 18 new **Ensemble** scenes: Hero's Duet, Knight's Descant, Melody Thru Arp, Chords
+  Harmonize the Melody, Counter Thru Bass, Melody Follows the Chords, Bass Follows the
+  Drums, Low Octave Siege, High Fairy Court, Tavern Fiddles, Crypt Canon, All Thru the
+  Arp, Requiem Pads, Cavalry Variations, Victory Power Chords, Desert Answer, Everyone
+  Follows the Bass, Cello Bass Behavior (221 factory presets).
+- Dice roll Counter and Chord Style.
+- Tests: counter plays in key and under the melody with no clashes, every Thru pairing,
+  Follow target, Var order, Chord Styles, Bass behaviour, Octave, stop on save / export,
+  last-session restore, migration, moved drum grooves, a stuck-note fuzz over all the new
+  options.
+- Demos: replace the old audio with v7 demos.

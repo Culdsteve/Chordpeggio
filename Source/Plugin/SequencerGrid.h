@@ -48,7 +48,10 @@ private:
     ChordpeggioProcessor& proc;
     const int section;
 
-    cp::Pattern pattern;
+    cp::Pattern pattern;            // what the grid shows (Pattern 1, or the pattern / variation playing)
+    cp::Engine::SectionVariants variants;
+    juce::String variantsSig;
+    int shownVariant = 0;           // pattern * 4 + variation on screen (0 = Pattern 1, editable)
     cp::EngineSettings settings;
     std::vector<cp::PreviewNote> preview;   // how each note will actually play (knob effects)
     std::vector<int> pool;
