@@ -88,6 +88,10 @@ private:
                      exportButton { "Export" }, recButton { "REC" }, fitButton { "Fit" };
     juce::ToggleButton paintButton { "Paint" }, notesButton { "Notes" }, quantizeButton { "Quantize" }, overdubButton { "Overdub" };
     juce::TextButton muteButton { "M" }, soloButton { "S" }, editSoundButton { "Edit" };
+    // v6: variation after each loop, 1-4 patterns that take turns, instrument behaviour
+    juce::ToggleButton varLoopButton { "Var" };
+    juce::TextButton patternsButton { "Pat 1" };
+    juce::ComboBox behaviorBox;
     juce::Label timerLabel;
     juce::Array<juce::PluginDescription> vstChoices;
     DragMidiButton dragButton;
@@ -98,10 +102,15 @@ private:
     using ButtonAtt = juce::AudioProcessorValueTreeState::ButtonAttachment;
     using ComboAtt = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     std::unique_ptr<ButtonAtt> enableAtt, quantizeAtt, overdubAtt, muteAtt, soloAtt;
-    std::unique_ptr<ComboAtt> rateAtt, lenAtt, extraAtt1, extraAtt2;
+    std::unique_ptr<ComboAtt> rateAtt, lenAtt, extraAtt1, extraAtt2, behaviorAtt;
+    std::unique_ptr<ButtonAtt> varLoopAtt;
     std::unique_ptr<juce::FileChooser> chooser;
 
     bool isLine() const { return section == cp::MelodySection || section == cp::BassSection; }
+    /** Arp, Pads and Drums: step presets (ArpPreset format). */
+    bool isStep() const { return section == cp::ArpSection || section == cp::PadsSection || section == cp::DrumsSection; }
+    const std::vector<cp::ArpPreset>& stepPresets() const;
+    int stepRows() const { return section == cp::PadsSection ? cp::kPadRows : section == cp::DrumsSection ? cp::kDrumRows : cp::kArpRows; }
     bool generates() const { return section != cp::RecordSection; }
     int lineRows() const { return section == cp::MelodySection ? cp::kMelodyRows : cp::kBassRows; }
     int lineOffset() const { return section == cp::MelodySection ? cp::kMelodyRowOffset : cp::kBassRowOffset; }

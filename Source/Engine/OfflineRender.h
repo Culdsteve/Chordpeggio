@@ -29,13 +29,14 @@ void renderAudioMulti (const EngineSettings& settings, const std::array<Pattern,
                        const std::array<SynthParams, NumSections>& synths, const std::vector<int>& heldNotes,
                        double quarters, double sampleRate, double tailSeconds,
                        std::vector<float>& left, std::vector<float>& right, bool recordOnly = false,
-                       const MixerSettings* mixer = nullptr);
+                       const MixerSettings* mixer = nullptr, int drumKit = 0);
 
 /** Renders per-section synths for a block of tagged events (helper shared with the plugin). */
 void renderSections (std::array<HybridSynth, NumSections>& synths, const std::vector<MidiEvent>& events,
                      float* left, float* right, int numSamples, std::vector<MidiEvent>& scratch,
                      std::vector<float>& tmpL, std::vector<float>& tmpR, int passThroughSection = ArpSection,
-                     const MixerSettings* mixer = nullptr, MixerMeters* meters = nullptr);
+                     const MixerSettings* mixer = nullptr, MixerMeters* meters = nullptr,
+                     DrumKitSynth* drums = nullptr);
 
 /** One track of a multi-track MIDI file. Notes keep their own channels. */
 struct MidiTrack { std::string name; std::vector<TimedNote> notes; };

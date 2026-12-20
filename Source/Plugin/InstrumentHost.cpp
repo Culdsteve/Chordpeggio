@@ -94,6 +94,7 @@ InstrumentHost::InstrumentHost() : InstrumentSlot (formatManager)
     o.osxLibrarySubFolder = "Application Support";
     props = std::make_unique<juce::PropertiesFile> (o);
 
+    knownList = &knownPlugins;
     if (auto xml = props->getXmlValue ("knownPlugins"))
         knownPlugins.recreateFromXml (*xml);
     knownPlugins.setCustomScanner (std::make_unique<HelperScanner>());
@@ -227,6 +228,7 @@ std::unique_ptr<juce::XmlElement> InstrumentSlot::toXml() const
     if (instance != nullptr)
     {
         xml->addChildElement (currentDesc.createXml().release());
+        xml->setAttribute ("name", currentDesc.name);
         xml->setAttribute ("state", getState().toBase64Encoding());
     }
     return xml;
@@ -240,7 +242,13 @@ void InstrumentSlot::fromXml (const juce::XmlElement& xml)
         if (desc.loadFromXml (*d))
         {
             juce::String err;
-            if (load (desc, err))
+            bool ok = load (desc, err);
+            // the file may have moved since the session or template was saved: try the scanned copy
+            if (! ok && knownList != nullptr)
+                for (auto& k : knownList->getTypes())
+                    if (k.name == desc.name && k.pluginFormatName == desc.pluginFormatName
+                        && k.fileOrIdentifier != desc.fileOrIdentifier && load (k, err)) { ok = true; break; }
+            if (ok)
             {
                 juce::MemoryBlock mb;
                 mb.fromBase64Encoding (xml.getStringAttribute ("state"));

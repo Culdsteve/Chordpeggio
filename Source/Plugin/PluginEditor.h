@@ -33,7 +33,15 @@ private:
     void openSectionSoundEditor (int section);
     void closeSectionWindow (int section);
     void doUndo (bool redo);
-    void showBottomTab (int tab);   // 0 = Record, 1 = Mixer
+    void showBottomTab (int tab);   // 0 = Pads + Drums, 1 = Record, 2 = Mixer
+    /** Runs prepared audio exports on a background thread; playback and the UI keep going. */
+    void runExportJobs (std::vector<std::unique_ptr<ChordpeggioProcessor::AudioJob>> jobs, int alreadyWritten,
+                        const juce::String& doneText, const juce::File& shownPath);
+    void setExportBusy (bool busy);
+    /** Saving or exporting never changes PLAY / Latch: remember them and put them back. */
+    struct Transport { float play = 0, latch = 0; };
+    Transport saveTransport() const;
+    void restoreTransport (Transport t);
     void exportSongMidi();
     void exportStems();
     void closeInstrumentWindows();
@@ -46,8 +54,9 @@ private:
     // top bar
     juce::Label logo;
     juce::ToggleButton playButton { "PLAY" }, lockButton { "Lock Scale" }, syncButton { "Host" },
-                       latchButton { "Latch" }, followButton { "Follow" }, soundButton { "Sound" };
-    juce::ComboBox keyBox, scaleBox, denBox, themeBox;
+                       latchButton { "Latch" }, soundButton { "Sound" };
+    juce::ComboBox keyBox, scaleBox, denBox, themeBox, thruBox, followBox, followModeBox;
+    juce::Label thruLabel, followLabel;
     juce::Slider numSlider, bpmSlider, outChSlider;
     juce::Label keyLabel, scaleLabel, tsLabel, bpmLabel, outLabel, themeLabel;
     juce::TextButton retrigButton, panicButton { "Panic" }, maximizeButton { "Maximize" };
@@ -59,9 +68,9 @@ private:
                      exportSongButton { "Song MIDI" }, exportStemsButton { "Stems" };
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" }, barsMinusButton { "-" }, barsPlusButton { "+" };
     juce::Label barsLabel;
-    juce::TextButton recordTab { "RECORD" }, mixerTab { "MIXER" };
+    juce::TextButton padsTab { "PADS + DRUMS" }, recordTab { "RECORD" }, mixerTab { "MIXER" };
     std::unique_ptr<MixerPanel> mixer;
-    int bottomTab = 0;
+    int bottomTab = 0;   // 0 Pads + Drums, 1 Record, 2 Mixer
     int undoTicks = 0;
     std::array<std::unique_ptr<juce::DocumentWindow>, cp::NumSections> sectionWindows;
     juce::Label instrumentLabel, presetLabel;
@@ -83,6 +92,8 @@ private:
     std::vector<std::unique_ptr<SA>> sliderAtts;
 
     std::unique_ptr<juce::FileChooser> chooser;
+    class ExportThread;
+    std::unique_ptr<ExportThread> exportThread;
     std::unique_ptr<juce::DocumentWindow> instrumentWindow, scannerWindow;
     juce::Array<juce::PluginDescription> instrumentList;
     juce::Rectangle<int> restoreBounds;

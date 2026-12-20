@@ -1,18 +1,74 @@
 # Chordpeggio
 
-**A fantasy orchestral melody, arpeggio, chord and bass sequencer for Windows (VST3 + Standalone).**
+**A fantasy orchestral melody, arpeggio, chord, bass, pad and drum sequencer for Windows (VST3 + Standalone).**
 It is made for symphonic, medieval and RPG video-game music: overworlds, taverns, elven
 forests, royal courts, dungeons, battles and final bosses.
 
 Hold a note or chord and Chordpeggio plays it back as a harp glissando, a lute pattern, a
 string ostinato or a brass fanfare. It can play a modal chord progression too, or both
-together: with **Follow** on, the chords play through the arp. It has a built-in
+together: with **Thru** set, the chords play through the arp (or any other section). It has a built-in
 orchestral hybrid synth (plucked strings, choirs, brass, woodwinds, bells), can host your
 own VST3 orchestral libraries, and records everything you hear.
 
 The full build spec is in [`PROMPT.md`](PROMPT.md).
 
-![Chordpeggio v5 - Melody | Arp, Chord | Bass, with the new Mixer tab](docs/screenshot-v5-mixer.png)
+![Chordpeggio v6 - Melody | Arp, Chord | Bass, and the new Pads | Drums row](docs/screenshot-v6-pads-drums.png)
+
+## What's new in v6: Pads, Drums, Patterns, Var, Behavior, Thru and Follow
+
+- **Pads and Drums sections** take Record's old place (the **PADS + DRUMS** tab).
+  - **Pads**: the rows are tones of the current chord (root, third, fifth, then the same
+    an octave up), so a pad follows the progression. 31 pad presets: Sustained, Swells,
+    Pulsing, Rhythmic, Royal & Battle, Ambient & Dungeon.
+  - **Drums**: 12 kit rows (Kick, Stick, Snare, Clap, three Toms, Closed / Open Hat,
+    Tambourine, Crash, Ride) sent as General MIDI drum notes on **channel 10**. 39 grooves
+    in Battle & War, Marching & Royal, Tavern & Folk, Adventure, Dungeon & Undead,
+    Cinematic and Percussion. There are 5 built-in kits: Orchestral Battle Kit, Taiko
+    Ensemble, Medieval Folk Kit, Marching Army Kit and Dungeon Percussion. A drum VST works
+    too.
+- **RECORD is a tab** like MIXER, with more room for the piano roll.
+- **Thru** (this was *Follow*): the chords play **through** another section instead of
+  on their own. The choices are Arp, Melody, Bass, Pads or All. Thru is off by default.
+  Older presets and sessions that had Follow on open with Thru Arp, so they sound the
+  same.
+- **Follow** (new; **off by default**): every section follows the section picked in the
+  dropdown.
+  - **Rhythm**: the others play only on the leader's notes.
+  - **Harmony**: the others move with the leader's notes, within the scale.
+  - **Both**: rhythm and harmony together.
+- **Var** on every section: the loop plays **original, variation, original, variation…**
+  The variation changes the end of the loop: the last bar of a line, the last chord, or a
+  drum fill. It is the same variation every time, so long sequences don't get repetitive.
+- **Pat 1-4** on every section: after each loop the section moves on to its next
+  pattern, then wraps back to the first.
+  - Patterns 2-4 are new sequences built from pattern 1. They move to other notes of the
+    scale and fit the pattern before.
+  - Drums get new grooves instead.
+  - Var and Pat combine, and the grid shows what is playing ("Pattern 2/3  Variation").
+- **Behavior** menu on every section: **Strings**, **Brass**, **Woodwinds** or
+  **Drums / Perc**.
+  - It shapes the MIDI the way real players play:
+    - Strings: legato and late swells.
+    - Brass: accented phrase starts and tongued short notes.
+    - Woodwinds: one breath at a time, with breathy long notes.
+    - Drums / Perc: accented downbeats, short hits and flams.
+  - It keeps notes in the instrument's range and sends **CC1 / CC11 expression** to your
+    VST.
+  - The built-in synth responds too: attack, vibrato, breath and a brass scoop.
+- **Templates bring back every VST.** *Save Tpl* stores the shared VST and **every
+  section's own VST with its full state**, so the preset it was using comes back. It also
+  stores the built-in sounds and the drum kit, and *loading* restores all of them.
+- **Saving and exporting no longer stop playback.**
+  - Audio and stem exports render on a background thread while you keep playing.
+  - Saving or exporting never touches PLAY or Latch.
+- **VST scanner window fixed**: it no longer disappears behind the main window when you
+  move the mouse.
+- **13 new Orchestra scenes** with Pads, Drums, patterns, Var and behaviours (203 factory
+  presets in all). The dice and ROLL ALL roll Pads and Drums too.
+- **New audio examples** (below). The v5 ones were replaced.
+
+![The Record tab](docs/screenshot-v6-record-tab.png)
+![The Mixer, with a strip for every section](docs/screenshot-v6-mixer.png)
 
 ## What's new in v5: Mixer, a VST per section, Undo and no more stuck notes
 
@@ -215,7 +271,7 @@ factory presets**.
 | **Bar select** | A strip above each grid: work on all bars, or on just one |
 | **Record section** | Records the plugin's final output. Waits for the first note, then records 1–16 bars. Each note keeps its section, so playback uses each section's instrument. A `current / total` timer. Auto-quantize, lock to scale, overdub, loop playback, editable piano roll |
 | **Per-section controls** | Enable, **Mute / Solo**, bars, rate (1/4 … 1/32, with triplets for jigs and gallops), **Length** (fixed or random), octave, **Range**, velocity, gate, **Density 0–200 %**, **Rests**, **Accents**, **Seed**, **MIDI channel**, own **sound** |
-| **Global** | Key, 17 scales/modes, lock to scale, time signature, BPM with Host/Internal sync, Follow, Latch, Retrigger (Restart / Continue / Host), Play, MIDI out channel |
+| **Global** | Key, 17 scales/modes, lock to scale, time signature, BPM with Host/Internal sync, Thru, Follow, Latch, Retrigger (Restart / Continue / Host), Play, MIDI out channel |
 | **Editing** | Draw mode or Paint mode, right-click to erase, mouse wheel for velocity, **Shift + wheel** for a chord's inversion. Every note shows its name |
 | **MIDI** | MIDI in and out, **drag-and-drop to the DAW**, drop `.mid` files onto a grid, MIDI import/export per section, **Panic** |
 | **Sound** | Built-in **Orchestral Hybrid Synth**: VA, wavetable, FM, Karplus-Strong pluck, formant filter, pitch envelope, 2 envelopes, LFO with vibrato delay, chorus, delay and hall reverb. 186 level-matched presets, including ambient and dungeon pads, magic, monster, undead, treasure and spell sound effects, battle drums and percussion. Each section plays its own instance. Plus **VST3 hosting** (one shared VST, or a different VST in each section), **instrument templates**, and **Sound off** for MIDI-only use |
@@ -226,13 +282,18 @@ factory presets**.
 
 ## How Arp and Chord work together
 
-| Arp | Chord | Follow | Result |
-|-----|-------|--------|--------|
-| on  | off   | –      | Arpeggiates the notes you hold |
-| off | on    | –      | Plays the chord progression, rooted on the lowest held key |
-| on  | on    | **on** (default) | Each chord becomes the arp's note pool: **the chord plays through the arp pattern** |
-| on  | on    | off    | Chords and arp play separately |
-| off | off   | –      | Held notes pass straight through (scale lock still applies) |
+| Arp | Chord | Thru | Result |
+|-----|-------|------|--------|
+| on  | off   | –    | Arpeggiates the notes you hold |
+| off | on    | –    | Plays the chord progression, rooted on the lowest held key |
+| on  | on    | **Arp** | Each chord becomes the arp's note pool: **the chord plays through the arp pattern** |
+| on  | on    | Off (default) | Chords and arp play separately |
+| –   | on    | Melody / Bass / Pads / All | The chords stop playing on their own and play through those sections |
+| off | off   | –    | Held notes pass straight through (scale lock still applies) |
+
+**Pads** always voice the current chord. **Follow** (off by default) makes every section
+follow one leader: in *Rhythm* mode they play only on the leader's notes, in *Harmony*
+mode they move with its notes, and *Both* does both.
 
 **Melody** and **Bass** play along with all of the above. Their rows are relative: Melody
 to the key's tonic and the current chord (Chord Snap), Bass to the current chord's root.
@@ -258,37 +319,36 @@ With the Chord section off, they follow the chord you hold.
 
 ## Audio examples
 
-All of these are new for v5. Each one was rendered by `chordpeggio_render` with the
-built-in Orchestral Hybrid Synth, every section through its own sound, through the
-default mix (section faders, master EQ, compressor and limiter). Each has a multi-track
-`.mid` file next to it in [`docs/audio`](docs/audio), one track per section, like the new
-**Song MIDI** export.
+All of these are new for v6. Each was rendered by `chordpeggio_render` with the built-in
+Orchestral Hybrid Synth and drum kits, every section on its own sound, through the default
+mix. Each has a multi-track `.mid` file next to it in [`docs/audio`](docs/audio), with one
+track per section (Drums on channel 10), like the **Song MIDI** export.
 
 | File | What it shows |
 |------|---------------|
-| `01_band_paladins_vow.mp3` | Melody *Paladin's Vow* (Heroic Lead), *Harp Moonlight* arp, *Oath of the Paladin*, *Royal Steps* bass (Tuba Section) |
-| `02_band_wings_of_valor.mp3` | *Wings of Valor* on Horn Section Warm, *Pulsing Eighths* spiccato, *Grand Stairs* bass |
-| `03_band_inn_by_the_river.mp3` | Tavern: *Inn by the River* fiddle, *Troubadour Picking* on Elven Lute, *Folk Two-Step* pizzicato bass |
-| `04_band_silverwood_elves.mp3` | *Silverwood* on Elven Flute, *Moonwell* on Kantele, *Fifth Below Pedal* harp bass |
-| `05_royal_coronation_trumpets.mp3` | *Coronation Trumpets* on Victory Brass, *Herald's Call*, *Crown Jewels*, Tuba Section |
-| `06_royal_throne_room_waltz.mp3` | 3/4 *Royal Procession* violins, *Throne Room Waltz* harpsichords, *Minuet Bass* |
-| `07_battle_rally_the_troops.mp3` | *Rally the Troops*, *Cavalry Charge* spiccato, *Charge of the Knights*, *Thundering Hooves* |
-| `08_battle_final_boss.mp3` | *War Cry* on Heroic Lead, *Final Boss Run* tremolo strings, *The Dark Lord Rises*, *Boss Phase Two* |
-| `09_drums_legion_march.mp3` | Battle drums: *Legion March* on Frame Drum Deep with *Doom Drums* on Taiko |
-| `10_drums_orc_war_band.mp3` | *Orc War Drums* on War Toms with *Ritual War Drums* on Big Bass Drum |
-| `11_dungeon_labyrinth.mp3` | *Labyrinth Turn* on Bassoon Reedy, *Torch-Lit Stair* pizzicato, *Crawling Dread* bass |
-| `12_undead_lichs_phylactery.mp3` | *Necromancer's Litany* on Monks Low Chant, *Crypt Lantern* bone chimes, *Deep Below* drone |
-| `13_undead_graveyard_waltz.mp3` | 3/4 *Graveyard Waltz* on glass harmonica, *Rattling Bones* marimba, *Zombie Shuffle* |
-| `14_monster_spider_queen.mp3` | *Spider Queen* solo violin, *Creeping Shadow* pizzicato, *Lurking Horror* bass |
-| `15_monster_troll_bridge.mp3` | *Ogre Stomp* bassoon, *Beast Awakens* war toms, *Giant's Footfall* on Tuba Section |
-| `16_treasure_level_up.mp3` | *Level Up* on Victory Brass, *Chest Opens* on Crystal Chimes, *Gleaming Hoard* |
-| `17_cutscene_the_prophecy.mp3` | Cutscene: *The Prophecy* boy soprano, *Slow Revelation* harp, *Slow Tide* choir bass |
-| `18_cutscene_farewell_at_the_docks.mp3` | *Reunion* on Solo Cello Expressive, *Memories* music box, *Heartbeat Bass* |
-| `19_ambient_echoing_abyss.mp3` | Dungeon ambience: *Dripping Cave* water drops, Aurora Veil, *Distant Thunder* sub drone |
-| `20_fx_healing_glow.mp3` … `23_fx_skeleton_clatter.mp3` | New sound effects: Healing Glow, Secret Passage, Lightning Crack, Skeleton Clatter |
-| `24_record_playback_each_section_its_own_instrument.mp3` | Example 1 recorded, then played back from the **Record section alone**: each note still plays on its own section's instrument |
-| `25_mixer_before_master_bypassed.mp3` | Example 7 with the master section bypassed |
-| `26_mixer_after_master_tamed.mp3` | The same with the master on (rumble cut, mud cut, hiss filter, compressor, limiter) |
+| `01_orchestra_kingdom_rises.mp3` | Full orchestra: *Herald of the Crown* horn (3 patterns, Var, Brass behaviour), harp arp, *Crown Jewels*, string pads, *Royal Snare March* on the Marching Army Kit |
+| `02_orchestra_battle_at_the_gates.mp3` | *Blades Drawn* war horns with 4 patterns and Var, *Steel Clash Ostinato*, *Battle Stabs* choir pads, *Battle Drive* drums with 3 grooves |
+| `03_orchestra_taiko_siege.mp3` | *War Cry* brass over *Siege of the Citadel*, *War Chant Hits* pads, *Taiko Thunder* on the Taiko Ensemble kit (4 grooves) |
+| `04_orchestra_tavern_night_chords_thru_pads.mp3` | Tavern band, **Thru Pads**: the chords play through the hurdy-gurdy pads, *Bodhran Reel* on the Medieval Folk Kit, Woodwinds tin whistle |
+| `05_orchestra_dungeon_depths.mp3` | *Labyrinth Turn* bassoon (3 patterns, Var), *Dungeon Drone* pads, *Dungeon Heartbeat* on Dungeon Percussion |
+| `06_orchestra_undead_procession.mp3` | *Necromancer's Litany*, *Haunted Fifths* undead-choir pads, *Crypt Ritual* drums |
+| `07_orchestra_airship_voyage.mp3` | *Sea Shanty Chorus* fiddle with 4 patterns, *Half-Note Pulse* strings, *Airship Deck* folk drums |
+| `08_orchestra_final_boss.mp3` | *War Cry* heroic lead (4 patterns + Var), *Final Boss Run*, brass swell pads, *Boss Battle* drums with 4 grooves |
+| `09_orchestra_prophecy_cutscene.mp3` | Cutscene: *The Prophecy* boy soprano, *Cathedral Wash* celestial choir pads, *Cinematic Build* taiko |
+| `10_orchestra_overworld_journey.mp3` | *Silverwood* elven flute (4 patterns, Var, Woodwinds), *Overworld* arp, *Rising Voicing* pads, *Overworld Groove* |
+| `11_thru_all_chords_through_every_section.mp3` | 3/4 royal waltz with **Thru All**: the chords play through the melody, arp, bass and pads |
+| `12_follow_drums_rhythm.mp3` | **Follow Drums (Rhythm)**: arp, bass and pads play only on the *Orc War Band* drum hits |
+| `13_follow_melody_harmony.mp3` | **Follow Melody (Both)**: the other sections move with the *Graveyard Waltz* melody |
+| `14_patterns_melody_4_patterns.mp3` | **4 patterns**: *Inn by the River* moves through four related melodies, one per loop |
+| `15_var_loop_off_same_loop.mp3` | **Var off**: the same loop over and over… |
+| `16_var_loop_on_variation_every_other_loop.mp3` | …**Var on**: every second loop plays the variation (melody, arp and a drum fill) |
+| `17_behavior_off_plain_midi.mp3` | **Behavior off**: *Reunion* cello, strings and pads as plain MIDI… |
+| `18_behavior_on_strings.mp3` | …**Behavior Strings**: legato, late swells and expression |
+| `19_behavior_off_brass_and_drums.mp3` | **Behavior off**: *Rally the Troops* brass and *Charge!* drums… |
+| `20_behavior_on_brass_and_percussion.mp3` | …**Behavior Brass / Percussion**: accented phrase starts, tongued notes, accented downbeats and flams |
+| `21_drum_kits_taiko_ensemble.mp3` | Drums alone: *Epic Toms* on the Taiko Ensemble kit with 3 grooves and a fill every other loop |
+| `22_pads_ambient_starfield.mp3` | Ambient: *Starfield* celestial choir pads with the chords through the Pads |
+| `23_record_playback_each_section_its_own_instrument.mp3` | Example 1 recorded, then played back from the Record section alone: each note on its own section's instrument |
 
 ## Install (Windows)
 
@@ -310,10 +370,10 @@ User files are kept in `Documents\Chordpeggio\` (`Presets`, `Templates`, `MIDI`,
 
 Each sequencer has a **MIDI Ch** knob (*Main* = the **Out Ch** setting).
 
-1. Give Melody, Arp, Chord and Bass different channels.
-2. Turn **Follow** off if you want the Chord section to play its own chords. With
-   Follow on, the chords play *through* the arp, so all of those notes leave on the Arp's
-   channel.
+1. Give Melody, Arp, Chord, Bass and Pads different channels. Drums send on channel 10
+   by default (General MIDI drums).
+2. Leave **Thru** off if you want the Chord section to play its own chords. With Thru
+   set, the chords play *through* that section, so those notes leave on its channel.
 
 In **FL Studio** (not tested here; these are FL's standard MIDI-out steps):
 

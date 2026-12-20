@@ -26,8 +26,20 @@ struct MidiEvent
 };
 
 // Section indices keep the original Arp/Chord/Record numbers so older presets still load;
-// Melody and Bass were added later. On screen the order is Melody | Arp, Chord | Bass, Record.
-enum Section { ArpSection = 0, ChordSection = 1, RecordSection = 2, MelodySection = 3, BassSection = 4, NumSections = 5 };
+// Melody and Bass came in v4, Pads and Drums in v6. On screen: Melody | Arp, Chord | Bass,
+// Pads | Drums, with Record and the Mixer as tabs below.
+enum Section { ArpSection = 0, ChordSection = 1, RecordSection = 2, MelodySection = 3, BassSection = 4,
+               PadsSection = 5, DrumsSection = 6, NumSections = 7 };
+/** Where the chords play through (the old Follow switch). The Chord section itself stays silent
+    and the target section(s) take their notes from the chord. */
+enum class Thru { Off, Arp, Melody, Bass, Pads, All };
+/** What the new Follow does: followers play on the leader's rhythm, take its harmony, or both. */
+enum class FollowMode { Rhythm, Harmony, Both };
+/** Makes a section's MIDI behave like a real instrument family. */
+enum class Behavior { Off, Strings, Brass, Woodwinds, Percussion };
+std::vector<std::string> thruNames();
+std::vector<std::string> followModeNames();
+std::vector<std::string> behaviorNames();
 enum class Retrigger { Restart, Continue, Host };
 enum class ArpMode { ChordTones, ScaleSteps };
 /** How Melody rows (scale degrees) become pitches. */
@@ -45,6 +57,16 @@ std::vector<std::string> noteLengthNames();
 // tonic / chord root is not the bottom row.
 constexpr int kMelodyRowOffset = 4, kMelodyRows = 20;   // degrees -4 .. +15 from the tonic
 constexpr int kBassRowOffset = 7, kBassRows = 18;       // degrees -7 .. +10 from the chord root
+constexpr int kArpRows = 12, kChordRows = 14;
+constexpr int kPadRows = 12;      // tones of the current chord, climbing through octaves
+constexpr int kDrumRows = 12;     // kit pieces (General MIDI drum notes)
+/** General MIDI note of a Drums row, and the rows' names. */
+int drumRowNote (int row);
+const std::vector<std::string>& drumRowNames();
+/** Rows a section's grid has (Record = 128 MIDI pitches). */
+int sectionRows (int section);
+/** Moves a pitch by `degrees` scale steps inside the key (snapping it to the scale first). */
+int shiftDiatonic (int note, int degrees, int key, int scale);
 
 struct SectionSettings
 {
@@ -63,6 +85,9 @@ struct SectionSettings
     int seed = 1;          // picks which notes rest / accent / get random lengths
     bool mute = false;     // section keeps its place in time but sends no notes
     bool solo = false;     // when any section is soloed, only soloed sections sound
+    bool varLoop = false;  // every second loop plays a variation (A, A', A, A' ...)
+    int patterns = 1;      // 1..4 patterns played one after another, one per loop
+    Behavior behavior = Behavior::Off;
 };
 
 /** How one pattern note will actually play once the section's knobs are applied
@@ -86,7 +111,23 @@ struct EngineSettings
     double bpm = 120.0;
     bool syncToHost = true;
 
-    bool follow = true;
+    Thru thru = Thru::Arp;          // chords through the arp (the plug-in's own default is Off)
+    int followSource = -1;          // -1 = Follow off, else the section everything follows
+    FollowMode followMode = FollowMode::Rhythm;
+    /** True when the chords play through section `s` (Thru set and the Chord section on). */
+    bool thruTo (int s) const
+    {
+        if (thru == Thru::Off || ! section[ChordSection].enabled) return false;
+        if (thru == Thru::All) return s == ArpSection || s == MelodySection || s == BassSection || s == PadsSection;
+        return (thru == Thru::Arp && s == ArpSection) || (thru == Thru::Melody && s == MelodySection)
+            || (thru == Thru::Bass && s == BassSection) || (thru == Thru::Pads && s == PadsSection);
+    }
+    /** Chord section silent because its chords play through enabled target sections. */
+    bool chordsSilent() const
+    {
+        for (int s : { 0, 3, 4, 5 }) if (thruTo (s) && section[(size_t) s].enabled) return true;
+        return false;
+    }
     bool latch = false;
     bool play = false;      // preview: holds the key's root triad
     Retrigger retrigger = Retrigger::Restart;
@@ -123,6 +164,12 @@ struct EngineSettings
         section[BassSection].rate = Rate::Eighth;
         section[BassSection].bars = 4;
         section[BassSection].gate = 0.9f;
+        section[PadsSection].rate = Rate::Quarter;
+        section[PadsSection].bars = 4;
+        section[PadsSection].gate = 1.0f;
+        section[DrumsSection].rate = Rate::Sixteenth;
+        section[DrumsSection].bars = 1;
+        section[DrumsSection].gate = 0.5f;
     }
 };
 
@@ -194,6 +241,25 @@ public:
 
     double getSampleRate() const { return sampleRate; }
 
+    // --- Var Loop and Patterns ---
+    struct SectionVariants
+    {
+        std::array<Pattern, 4> pattern;     // [0] = the drawn pattern
+        std::array<Pattern, 4> variation;   // the Var Loop variation of each pattern
+        int count = 1;
+        bool varLoop = false;
+        uint64_t signature = 0;
+    };
+    /** Rebuilds the patterns 2..4 and variations of any section whose pattern or settings changed. */
+    void refreshVariants();
+    /** Builds the patterns and variations of one section (pure: used by the grid too). */
+    static void buildVariants (const EngineSettings& s, const Pattern& base, int section, SectionVariants& out);
+    /** Which pattern / variation loop number `cycle` plays. */
+    static void variantFor (const SectionSettings& ss, long long cycle, int& patternIndex, bool& variation);
+    const SectionVariants& getVariants (int section) const { return variants[(size_t) section]; }
+    /** Pattern index (0..3) * 2 + 1 if the variation is playing, or -1. */
+    int getPlayingVariant (int section) const { return playingVariant[(size_t) section].load(); }
+
 private:
     struct Voice
     {
@@ -209,6 +275,13 @@ private:
     void advance (int segStart, int segLen, double bpm, std::vector<MidiEvent>& out);
     void handleInput (const MidiEvent& e, std::vector<MidiEvent>& out);
     void fireStep (int section, long long k, double clockAt);
+    const Pattern& patternFor (int section, long long cycle);
+    void soundNote (int s, const SeqNote& n, double on, double len, int vel, long long cycle, bool sound = true);
+    void playFollowers (double on, double len);
+    void play (int s, int note, int vel, double on, double off, bool chordMember, int route = -1);
+    void scheduleCC (int s, int cc, int value, double at);
+    int followerHarmonyShift (int s) const;
+    bool isRhythmFollower (int s) const;
     void schedule (int note, int vel, double on, double off, int source, int route = -1);
     void emitOn (Voice& v, int offset, std::vector<MidiEvent>& out);
     void emitOff (Voice& v, int offset, std::vector<MidiEvent>& out);
@@ -243,6 +316,14 @@ private:
     std::vector<std::pair<int, int>> lastChordRows; // (row, inversion)
     std::vector<Voice> voices;
     std::mt19937 rng { 1234 };
+    struct PendingCC { double clock; int section; int cc; int value; };
+    std::vector<PendingCC> pendingCC;
+    std::array<double, NumSections> lastCCOn {}, lastOff {};
+    std::array<SectionVariants, NumSections> variants;
+    std::array<std::atomic<int>, NumSections> playingVariant;
+    double segE0 = 0;              // engine clock at the start of the segment being advanced
+    int followDegree = 0;          // Harmony follow: scale degree of the leader's latest note
+    double lastLeaderOn = -1;
 
     RecState recState = RecState::Idle;
     double recStart = 0;

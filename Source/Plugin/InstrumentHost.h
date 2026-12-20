@@ -30,6 +30,8 @@ public:
 
     std::unique_ptr<juce::XmlElement> toXml() const;
     void fromXml (const juce::XmlElement& xml);
+    /** Scanned plug-ins, used to find a VST whose file moved. Set by the owner. */
+    const juce::KnownPluginList* knownList = nullptr;
 
 private:
     juce::AudioPluginFormatManager& formats;

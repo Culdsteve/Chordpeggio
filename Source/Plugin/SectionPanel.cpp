@@ -101,6 +101,11 @@ const std::vector<LinePreset>& SectionPanel::linePresets() const
     return section == MelodySection ? melodyPresets() : bassPresets();
 }
 
+const std::vector<ArpPreset>& SectionPanel::stepPresets() const
+{
+    return section == PadsSection ? padPresets() : section == DrumsSection ? drumPresets() : arpPresets();
+}
+
 SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
     : grid (p, s), proc (p), section (s), dragButton (p, s)
 {
@@ -116,18 +121,22 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
     grid.onMessage = [this] (const juce::String& m) { if (onMessage) onMessage (m); };
 
     // ---- presets
-    if (section == ArpSection)
+    if (isStep())
     {
         int id = 1;
         juce::String cat;
-        for (auto& a : arpPresets())
+        for (auto& a : stepPresets())
         {
             if (cat != a.category) { cat = a.category; presetBox.addSectionHeading (cat); }
             presetBox.addItem (a.name, id++);
         }
-        presetBox.setTextWhenNothingSelected (juce::String ((int) arpPresets().size()) + " arp presets...");
-        presetBox.setTooltip ("Load an arpeggio pattern");
-        generateButton.setTooltip ("Generate a random arpeggio");
+        const juce::String what = section == PadsSection ? " pad presets..." : section == DrumsSection ? " drum grooves..." : " arp presets...";
+        presetBox.setTextWhenNothingSelected (juce::String ((int) stepPresets().size()) + what);
+        presetBox.setTooltip (section == PadsSection ? "Load a pad pattern. Rows are tones of the current chord (root, third, fifth, then an octave up)"
+                            : section == DrumsSection ? "Load a drum groove. Rows are kit pieces (General MIDI drum notes on channel 10)"
+                            : "Load an arpeggio pattern");
+        generateButton.setTooltip (section == PadsSection ? "Generate random held pad voicings"
+                                 : section == DrumsSection ? "Generate a random drum groove" : "Generate a random arpeggio");
     }
     else if (section == ChordSection)
     {
@@ -183,7 +192,7 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
             ? "Invert: keeps the first chord and picks random smooth-voice-leading inversions for the others (or the selected bar). Shift+wheel on a chord sets its inversion"
             : "Invert: bar 1 becomes the motif, other bars (or the selected bar) get random inversions of it");
         invertButton.onClick = [this] { invert(); };
-        addAndMakeVisible (invertButton);
+        if (section != DrumsSection) addAndMakeVisible (invertButton);   // inverting kit pieces makes no sense
         varyButton.setTooltip ("Vary: makes a variation of the current sequence (or only the selected bar)");
         varyButton.onClick = [this] { vary(); };
         addAndMakeVisible (varyButton);
@@ -243,6 +252,20 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
             return;
         }
         int i = id - 1;
+        if (section == DrumsSection)
+        {
+            if (i < 0 || i >= (int) drumKits().size()) return;
+            if (proc.sectionInstrument (section).isLoaded()) { if (onBeforeVstChange) onBeforeVstChange (section); proc.sectionInstrument (section).unload(); }
+            const bool hadShared = proc.instrument.isLoaded();
+            if (hadShared) proc.instrument.unload();
+            proc.setSectionSynthByName (section, drumKits()[(size_t) i].name);
+            shownSound = {};
+            syncSoundBox();
+            if (onSoundChanged) onSoundChanged();
+            if (onMessage) onMessage ("Drums kit: " + juce::String (drumKits()[(size_t) i].name)
+                                      + (hadShared ? "  (the shared VST was removed)" : juce::String()));
+            return;
+        }
         if (i < 0 || i >= (int) synthPresets().size()) return;
         const bool hadOwn = proc.sectionInstrument (section).isLoaded();
         if (hadOwn) { if (onBeforeVstChange) onBeforeVstChange (section); proc.sectionInstrument (section).unload(); }
@@ -261,6 +284,32 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
     editSoundButton.setTooltip ("Open this section's sound: its VST's window, or the built-in synth editor");
     editSoundButton.onClick = [this] { if (onEditSound) onEditSound (section); };
     addAndMakeVisible (editSoundButton);
+
+    // ---- v6: Var (variation after each loop), Pat (patterns), Behavior
+    varLoopButton.setTooltip ("Variation after loop: every second pass of the loop plays a variation of it "
+                              "(original, variation, original, variation...) so long sequences don't repeat");
+    varLoopAtt = std::make_unique<ButtonAtt> (st, PID::sec (section, "varLoop"), varLoopButton);
+    addAndMakeVisible (varLoopButton);
+    patternsButton.setTooltip ("Patterns (1-4): after each loop the section moves on to its next pattern - a new sequence "
+                               "in other notes of the scale that fits the one before - then back to the first. Click to cycle 1-4");
+    patternsButton.onClick = [this]
+    {
+        const int cur = (int) proc.apvts.getRawParameterValue (PID::sec (section, "patterns"))->load();
+        const int next = cur % 4 + 1;
+        setParam (PID::sec (section, "patterns"), (float) next);
+        if (onMessage) onMessage (sectionName (section) + (next == 1 ? juce::String (": 1 pattern (just the loop)")
+                                                                    : ": " + juce::String (next) + " patterns take turns, one per loop"));
+    };
+    addAndMakeVisible (patternsButton);
+    if (auto* prm = dynamic_cast<juce::AudioParameterChoice*> (st.getParameter (PID::sec (section, "behavior"))))
+        for (int i = 0; i < prm->choices.size(); ++i)
+            behaviorBox.addItem (i == 0 ? juce::String ("Behavior: Off") : "Behave: " + prm->choices[i], i + 1);
+    behaviorAtt = std::make_unique<ComboAtt> (st, PID::sec (section, "behavior"), behaviorBox);
+    behaviorBox.setTooltip ("Behavior: plays the MIDI the way real players would. Strings: legato, slightly late swells. "
+                            "Brass: accented phrase starts, tongued short notes. Woodwinds: one breath at a time, breathy long notes. "
+                            "Drums/Percussion: accented downbeats, short hits, flams on loud notes. Each keeps notes in the instrument's range "
+                            "and sends expression (CC1/CC11) to your VST");
+    addAndMakeVisible (behaviorBox);
 
     // ---- mute / solo
     muteButton.setClickingTogglesState (true);
@@ -363,6 +412,9 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
                         "Follow Chord: the root moves with the Chord sequencer. Held Note: root of the held chord. Pedal Tonic: always the key's tonic");
             setupCombo (extraBox2, extraLabel2, "bassDouble", "Double", extraAtt2, "Double every bass note an octave up, a fifth up or an octave down");
             break;
+        case PadsSection:
+        case DrumsSection:
+            break;   // Pads follow the chords, Drums pick their kit in the sound box
         default:
             setupCombo (extraBox1, extraLabel1, "qRate", "Q Grid", extraAtt1, "Quantize grid for recording");
             break;
@@ -411,6 +463,8 @@ juce::Colour SectionPanel::accent() const
         case ChordSection: return t.chord;
         case MelodySection: return t.melody;
         case BassSection: return t.bass;
+        case PadsSection: return t.pads;
+        case DrumsSection: return t.drums;
         default: return t.record;
     }
 }
@@ -419,7 +473,7 @@ void SectionPanel::themeChanged()
 {
     auto c = accent();
     for (auto* k : knobs) k->setAccent (c);
-    for (juce::Button* b : std::initializer_list<juce::Button*> { &enableButton, &paintButton, &notesButton, &quantizeButton, &overdubButton })
+    for (juce::Button* b : std::initializer_list<juce::Button*> { &enableButton, &paintButton, &notesButton, &quantizeButton, &overdubButton, &varLoopButton })
         b->setColour (juce::ToggleButton::tickColourId, c);
     recButton.setColour (juce::TextButton::buttonOnColourId, c);
     muteButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffd04040));
@@ -448,11 +502,20 @@ void SectionPanel::rebuildSoundBox()
         soundBox.setItemEnabled (4998, false);
     }
     int sid = 1;
-    juce::String cat;
-    for (auto& sp : synthPresets())
+    if (section == DrumsSection)
     {
-        if (cat != sp.category) { cat = sp.category; soundBox.addSectionHeading (juce::String ("Built-in: ") + cat); }
-        soundBox.addItem (sp.name, sid++);
+        // the Drums section plays a whole kit (one sound per row), or a drum VST
+        soundBox.addSectionHeading ("Built-in drum kits");
+        for (auto& k : drumKits()) soundBox.addItem (k.name, sid++);
+    }
+    else
+    {
+        juce::String cat;
+        for (auto& sp : synthPresets())
+        {
+            if (cat != sp.category) { cat = sp.category; soundBox.addSectionHeading (juce::String ("Built-in: ") + cat); }
+            soundBox.addItem (sp.name, sid++);
+        }
     }
     shownSound = {};
     syncSoundBox();
@@ -467,15 +530,21 @@ void SectionPanel::syncSoundBox()
     if (! proc.sectionUsesVst (section))
     {
         int idx = 0;
-        for (auto& sp : synthPresets())
+        if (section == DrumsSection)
         {
-            ++idx;
-            if (name.trimCharactersAtEnd ("*") == sp.name) sel = idx;
+            for (auto& k : drumKits()) { ++idx; if (name == k.name) sel = idx; }
         }
+        else
+            for (auto& sp : synthPresets())
+            {
+                ++idx;
+                if (name.trimCharactersAtEnd ("*") == sp.name) sel = idx;
+            }
     }
     soundBox.setSelectedId (sel, juce::dontSendNotification);
     if (sel == 0) soundBox.setText (name, juce::dontSendNotification);
     editSoundButton.setButtonText (proc.sectionUsesVst (section) ? "VST" : "Edit");
+    editSoundButton.setEnabled (section != DrumsSection || proc.sectionUsesVst (section));   // kits have no synth editor
 }
 
 void SectionPanel::setParam (const juce::String& id, float value)
@@ -519,7 +588,7 @@ void SectionPanel::applyPreset()
 {
     auto s = proc.buildSettings();
     const int sel = grid.selectedBar;
-    if (section == ArpSection || isLine())
+    if (isStep() || isLine())
     {
         int i = presetBox.getSelectedId() - 1;
         if (i < 0) return;
@@ -527,12 +596,13 @@ void SectionPanel::applyPreset()
         Rate presetRate;
         juce::String name;
         int presetBars = s.section[(size_t) section].bars;
-        if (section == ArpSection)
+        if (isStep())
         {
-            auto pr = arpPresets()[(size_t) i];
+            auto pr = stepPresets()[(size_t) i];
             presetRate = pr.rate;
-            if (sel >= 0) pr.rate = s.section[ArpSection].rate;   // keep the section's grid when editing one bar
-            full = makeArpPattern (pr, s.timeSig, s.section[ArpSection].bars);
+            if (sel >= 0) pr.rate = s.section[(size_t) section].rate;   // keep the section's grid when editing one bar
+            else if (section != ArpSection) presetBars = juce::jlimit (1, kMaxBars, juce::jmax (presetBars, cp::presetBars (pr, s.timeSig)));
+            full = makeArpPattern (pr, s.timeSig, section == ArpSection ? s.section[ArpSection].bars : presetBars);
             name = pr.name;
         }
         else
@@ -547,7 +617,7 @@ void SectionPanel::applyPreset()
         if (sel < 0)
         {
             setParam (PID::sec (section, "rate"), (float) (int) presetRate);
-            if (isLine()) setParam (PID::sec (section, "bars"), (float) presetBars);
+            if (isLine() || section == PadsSection || section == DrumsSection) setParam (PID::sec (section, "bars"), (float) presetBars);
             proc.setPattern (section, full);
             grid.refresh();
         }
@@ -599,10 +669,12 @@ void SectionPanel::generate()
         case ChordSection:  applyToSelection (generateChords (rng, s.timeSig, ss.rate, ss.bars)); break;
         case MelodySection: applyToSelection (generateMelody (rng, s.timeSig, ss.rate, ss.bars)); break;
         case BassSection:   applyToSelection (generateBass (rng, s.timeSig, ss.rate, ss.bars)); break;
+        case PadsSection:   applyToSelection (generatePads (rng, s.timeSig, ss.rate, ss.bars)); break;
+        case DrumsSection:  applyToSelection (generateDrums (rng, s.timeSig, ss.rate, ss.bars)); break;
         default: return;
     }
     presetBox.setSelectedId (0, juce::dontSendNotification);
-    static const char* what[] = { "arpeggio", "progression", "", "melody", "bass line" };
+    static const char* what[] = { "arpeggio", "progression", "", "melody", "bass line", "pad", "drum groove" };
     if (onMessage) onMessage ("Generated a new " + juce::String (what[section]) + barText (grid.selectedBar));
 }
 
@@ -620,7 +692,7 @@ void SectionPanel::invert()
                             s.chordType, s.voicing, s.inversion, perBar(), bars(), grid.selectedBar);
     }
     else
-        out = invertArp (cur, rng, perBar(), bars(), grid.selectedBar, section == ArpSection ? 11 : lineRows() - 1);
+        out = invertArp (cur, rng, perBar(), bars(), grid.selectedBar, isStep() ? stepRows() - 1 : lineRows() - 1);
     proc.setPattern (section, out);
     grid.refresh();
     if (onMessage) onMessage (juce::String (section == ChordSection ? "Chords re-voiced with random inversions from the first chord"
@@ -633,7 +705,7 @@ void SectionPanel::vary()
     auto cur = proc.getPattern (section);
     if (cur.empty()) { if (onMessage) onMessage ("Nothing to vary - load a preset or draw some notes first"); return; }
     Pattern out = section == ChordSection ? varyChords (cur, rng, perBar(), bars(), grid.selectedBar, 13, st.scale)
-                                          : varyArp (cur, rng, perBar(), bars(), grid.selectedBar, section == ArpSection ? 11 : lineRows() - 1);
+                                          : varyArp (cur, rng, perBar(), bars(), grid.selectedBar, isStep() ? stepRows() - 1 : lineRows() - 1);
     proc.setPattern (section, out);
     grid.refresh();
     if (onMessage) onMessage ("Variation" + barText (grid.selectedBar));
@@ -651,6 +723,10 @@ void SectionPanel::refresh()
 {
     grid.refresh();
     syncSoundBox();
+    {
+        const auto pt = "Pat " + juce::String ((int) proc.apvts.getRawParameterValue (PID::sec (section, "patterns"))->load());
+        if (patternsButton.getButtonText() != pt) patternsButton.setButtonText (pt);
+    }
     if (section == RecordSection)
     {
         const double bpm = juce::jmax (1.0, proc.getCurrentBpm());
@@ -717,10 +793,14 @@ void SectionPanel::resized()
         place (header2, paintButton, 60);
         if (section == ChordSection) place (header2, notesButton, 64);
         place (header2, editSoundButton, 42);
+        header2.removeFromLeft (4);
+        place (header2, varLoopButton, 48);
+        place (header2, patternsButton, 46);
         placeR (header2, dragButton, 46);
         placeR (header2, exportButton, 56);
         placeR (header2, importButton, 56);
         placeR (header2, clearButton, 48);
+        behaviorBox.setBounds (header2.removeFromLeft (juce::jmin (150, header2.getWidth())));
     }
     else
     {
@@ -734,6 +814,9 @@ void SectionPanel::resized()
         place (header, overdubButton, 78);
         place (header, fitButton, 40);
         place (header, paintButton, 60);
+        place (header, varLoopButton, 48);
+        place (header, patternsButton, 46);
+        place (header, behaviorBox, 150);
         placeR (header, dragButton, 46);
         placeR (header, exportButton, 56);
         placeR (header, importButton, 56);
@@ -764,7 +847,7 @@ void SectionPanel::resized()
     {
         comboRow (rateLabel, rateBox, &lenLabel, &lenBox);
         if (section == ChordSection || section == BassSection) comboRow (extraLabel1, extraBox1, &extraLabel2, &extraBox2);
-        else comboRow (extraLabel1, extraBox1, nullptr, nullptr);
+        else if (section != PadsSection && section != DrumsSection) comboRow (extraLabel1, extraBox1, nullptr, nullptr);
     }
     left.removeFromTop (2);
 

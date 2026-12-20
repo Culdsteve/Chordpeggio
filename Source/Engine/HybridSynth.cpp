@@ -436,6 +436,7 @@ void HybridSynth::reset()
 {
     const size_t ksSize = (size_t) (sr / 20.0) + 8;          // lowest plucked pitch ~20 Hz
     for (auto& v : voices) { v = Voice(); v.ks.assign (ksSize, 0.f); }
+    dynTarget = -1; dynCur = 0.78f; exprTarget = exprCur = 1;
     std::fill (chorusBuf.begin(), chorusBuf.end(), 0.f);
     std::fill (delayL.begin(), delayL.end(), 0.f);
     std::fill (delayR.begin(), delayR.end(), 0.f);
@@ -465,6 +466,19 @@ void HybridSynth::noteOn (int note, int vel)
     v.note = note; v.velocity = vel / 127.0f; v.held = true; v.age = ++ageCounter;
     v.amp.stage = Env::Attack; v.filt.stage = Env::Attack;
     v.t = 0;
+    {
+        // instrument behaviour: soft bows start slower, loud brass is brighter and scoops into pitch...
+        const float vl = v.velocity;
+        v.attackScale = 1; v.releaseScale = 1; v.scoop = 0; v.scoopTime = 0.05f; v.bright = 0;
+        switch (behavior)
+        {
+            case 1: v.attackScale = 1.0f + (1.0f - vl) * 1.4f; v.releaseScale = 1.15f; v.bright = (vl - 0.6f) * 0.12f; break;
+            case 2: v.attackScale = 1.3f - vl * 0.6f; v.scoop = -(0.25f + (1.0f - vl) * 0.5f); v.scoopTime = 0.045f; v.bright = (vl - 0.55f) * 0.35f; break;
+            case 3: v.attackScale = 1.0f + (1.0f - vl) * 0.6f; v.scoop = -0.12f; v.scoopTime = 0.03f; v.bright = (vl - 0.6f) * 0.18f; break;
+            case 4: v.attackScale = 0.5f; v.releaseScale = 0.6f; v.bright = (vl - 0.5f) * 0.3f; break;
+            default: break;
+        }
+    }
     if (params.waveA == (int) Wave::Pluck || params.waveB == (int) Wave::Pluck)
     {
         // Karplus-Strong excitation: a noise burst, low-passed by the tone control
@@ -551,7 +565,7 @@ void HybridSynth::renderVoice (Voice& v, float* L, float* R, int n)
     for (int i = 0; i < n; ++i)
     {
         double lfo = std::sin (kTwoPi * (lfoPhase + i * p.lfoRate / sr));
-        float ampEnv = v.amp.next (p.aA, p.aD, p.aS, p.aR, (float) sr);
+        float ampEnv = v.amp.next (p.aA * v.attackScale, p.aD, p.aS, p.aR * v.releaseScale, (float) sr);
         float fEnv = v.filt.next (p.fA, p.fD, p.fS, p.fR, (float) sr);
         if (v.amp.stage == Env::Off) { v.note = -1; return; }
 
@@ -559,6 +573,14 @@ void HybridSynth::renderVoice (Voice& v, float* L, float* R, int n)
         double pEnv = 0.0;
         if (std::abs (p.pitchEnv) > 0.01f)
             pEnv = p.pitchEnv * std::exp (-4.6 * (double) v.t / (std::max (0.005f, p.pitchTime) * sr));
+        if (v.scoop != 0.0f) pEnv += v.scoop * std::exp (-(double) v.t / (v.scoopTime * sr));
+        if ((behavior == 1 || behavior == 3) && p.lfoPitch < 0.05f)
+        {
+            // bowed / blown: a gentle vibrato grows in after the note has settled
+            const double secs = (double) v.t / sr, start = behavior == 1 ? 0.35 : 0.25;
+            const double depth = (behavior == 1 ? 0.11 : 0.08) * std::clamp ((secs - start) / 0.5, 0.0, 1.0);
+            if (depth > 0) pEnv += depth * std::sin (kTwoPi * (behavior == 1 ? 5.6 : 5.0) * secs);
+        }
         ++v.t;
         double baseNote = v.note + p.lfoPitch * vibAmt * lfo + pEnv;
 
@@ -602,12 +624,14 @@ void HybridSynth::renderVoice (Voice& v, float* L, float* R, int n)
         float sub = (v.phaseSub < 0.5 ? 1.f : -1.f) * p.sub;
         v.phaseSub += fSub / sr; if (v.phaseSub >= 1.0) v.phaseSub -= 1.0;
         float nz = p.noise > 0 ? osc ((int) Wave::Noise, 0, 0, 0, 0) * p.noise : 0.f;
+        if (behavior == 3) nz += osc ((int) Wave::Noise, 0, 0, 0, 0) * 0.025f * ampEnv;   // breath
 
         float mono = 0.5f * (sumL + sumR) + sub + nz;
         float side = 0.5f * (sumL - sumR);
 
         // filter (TPT state-variable)
-        float c = p.cutoff + p.filterEnv * fEnv + p.keyTrack * (v.note - 60) / 120.f + p.lfoFilter * 0.3f * (float) lfo;
+        float c = p.cutoff + p.filterEnv * fEnv + p.keyTrack * (v.note - 60) / 120.f + p.lfoFilter * 0.3f * (float) lfo
+                + v.bright + (dynTarget >= 0 ? (dynCur - 0.75f) * 0.2f : 0.0f);
         double hz = std::clamp (20.0 * std::pow (1000.0, (double) std::clamp (c, 0.f, 1.f)), 20.0, std::min (18000.0, sr * 0.45));
         float g = (float) std::tan (3.14159265 * hz / sr);
         float a1 = 1.f / (1.f + g * (g + k)), a2 = g * a1, a3 = g * a2;
@@ -621,7 +645,8 @@ void HybridSynth::renderVoice (Voice& v, float* L, float* R, int n)
                 : x - k * v1 - v2;
 
         // keep a touch of stereo width from the unison (filtered roughly by scaling)
-        float amp = ampEnv * (0.25f + 0.75f * v.velocity) * 0.5f;
+        float amp = ampEnv * (0.25f + 0.75f * v.velocity) * 0.5f * exprCur
+                  * (dynTarget >= 0 ? (0.4f + 0.6f * dynCur) / (0.4f + 0.6f * 0.78f) : 1.0f);
         float wide = side * std::min (1.f, (float) hz / 4000.f);
         L[i] += (y + wide) * amp;
         R[i] += (y - wide) * amp;
@@ -644,10 +669,18 @@ void HybridSynth::render (const std::vector<MidiEvent>& events, float* left, flo
             if (e.isNoteOn()) noteOn (e.data1, e.data2);
             else if (e.isNoteOff()) noteOff (e.data1);
             else if ((e.status & 0xF0) == 0xB0 && (e.data1 == 123 || e.data1 == 120)) allNotesOff();
+            else if ((e.status & 0xF0) == 0xB0 && e.data1 == 1) dynTarget = e.data2 / 127.0f;
+            else if ((e.status & 0xF0) == 0xB0 && e.data1 == 11) exprTarget = e.data2 / 127.0f;
+            else if ((e.status & 0xF0) == 0xB0 && e.data1 == 121) { dynTarget = -1; exprTarget = 1; }
         }
         int end = numSamples;
         if (ei < events.size()) end = std::min (numSamples, std::max (pos + 1, events[ei].sampleOffset));
         int n = end - pos;
+        {
+            const float k = 1.0f - std::exp (-(float) n / (0.03f * (float) sr));
+            if (dynTarget >= 0) dynCur += (dynTarget - dynCur) * k;
+            exprCur += (exprTarget - exprCur) * k;
+        }
         for (auto& v : voices)
             if (v.amp.stage != Env::Off) renderVoice (v, left + pos, right + pos, n);
         lfoPhase += n * params.lfoRate / sr;
@@ -754,6 +787,127 @@ void HybridSynth::render (const std::vector<MidiEvent>& events, float* left, flo
 
         left[i] = std::tanh (l * p.gain * 1.4f);
         right[i] = std::tanh (r * p.gain * 1.4f);
+    }
+}
+} // namespace cp
+
+namespace cp
+{
+const SynthParams* findSynthPreset (const std::string& name)
+{
+    for (auto& p : synthPresets()) if (name == p.name) return &p.params;
+    return nullptr;
+}
+
+const std::vector<DrumKitDef>& drumKits()
+{
+    // rows: Kick, Stick, Snare, Clap, Lo Tom, Mid Tom, Hi Tom, Cl Hat, Op Hat, Tamb, Crash, Ride
+    static const std::vector<DrumKitDef> kits = {
+        { "Orchestral Battle Kit", {{ { "Big Bass Drum", 36, 1.0f }, { "Woodblock", 72, 0.8f }, { "Battle Snare", 50, 1.0f },
+            { "Anvil Strike", 72, 0.7f }, { "War Toms", 43, 1.0f }, { "War Toms", 48, 1.0f }, { "War Toms", 53, 1.0f },
+            { "Tambourine", 84, 0.5f }, { "Crash Cymbal", 72, 0.5f }, { "Tambourine", 72, 0.8f },
+            { "Crash Cymbal", 60, 0.9f }, { "Tam-Tam Gong", 43, 0.9f } }} },
+        { "Taiko Ensemble", {{ { "Taiko War Drum", 36, 1.0f }, { "Woodblock", 76, 0.8f }, { "Taiko War Drum", 50, 0.9f },
+            { "Anvil Forge Hit", 72, 0.7f }, { "Taiko War Drum", 41, 1.0f }, { "Taiko War Drum", 45, 1.0f }, { "Taiko War Drum", 48, 1.0f },
+            { "Castanets", 79, 0.6f }, { "Tambourine", 76, 0.6f }, { "Tambourine", 72, 0.8f },
+            { "Tam-Tam Gong", 48, 0.9f }, { "Thunder Drum Ensemble", 36, 0.9f } }} },
+        { "Medieval Folk Kit", {{ { "Bodhran", 40, 1.0f }, { "Castanets", 72, 0.8f }, { "Frame Drum", 55, 1.0f },
+            { "Castanets", 67, 0.8f }, { "Frame Drum Deep", 43, 1.0f }, { "Frame Drum Deep", 48, 1.0f }, { "Frame Drum Deep", 52, 1.0f },
+            { "Tambourine", 84, 0.45f }, { "Tambourine", 72, 0.6f }, { "Tambourine", 76, 0.8f },
+            { "Crash Cymbal", 60, 0.8f }, { "Woodblock", 67, 0.8f } }} },
+        { "Marching Army Kit", {{ { "Big Bass Drum", 38, 1.0f }, { "Woodblock", 72, 0.8f }, { "Marching Snare", 55, 1.0f },
+            { "Battle Snare", 60, 0.8f }, { "Timpani", 41, 1.0f }, { "Timpani", 45, 1.0f }, { "Timpani", 48, 1.0f },
+            { "Castanets", 84, 0.5f }, { "Crash Cymbal", 76, 0.5f }, { "Tambourine", 72, 0.8f },
+            { "Crash Cymbal", 60, 0.9f }, { "Timpani Roll", 40, 0.9f } }} },
+        { "Dungeon Percussion", {{ { "Thunder Drum Ensemble", 36, 1.0f }, { "Woodblock", 67, 0.8f }, { "Anvil Strike", 60, 0.8f },
+            { "Anvil Forge Hit", 64, 0.7f }, { "War Toms", 38, 1.0f }, { "War Toms", 43, 1.0f }, { "War Toms", 48, 1.0f },
+            { "Castanets", 76, 0.5f }, { "Bone Chimes", 84, 0.5f }, { "Tambourine", 72, 0.7f },
+            { "Tam-Tam Gong", 40, 0.9f }, { "Tam-Tam Gong", 48, 0.8f } }} },
+    };
+    return kits;
+}
+
+int findDrumKit (const std::string& name)
+{
+    auto& k = drumKits();
+    for (size_t i = 0; i < k.size(); ++i) if (name == k[i].name) return (int) i;
+    return -1;
+}
+
+void DrumKitSynth::prepare (double sampleRate, int maxBlock)
+{
+    sr = sampleRate; block = std::max (16, maxBlock);
+    tl.assign ((size_t) block, 0.f); tr.assign ((size_t) block, 0.f);
+    int k = kit; kit = -1;
+    setKit (k < 0 ? 0 : k);
+}
+
+void DrumKitSynth::setKit (int index)
+{
+    index = std::clamp (index, 0, (int) drumKits().size() - 1);
+    if (index == kit && ! synths.empty()) return;
+    kit = index;
+    synths.clear();
+    std::vector<std::string> names;
+    auto& def = drumKits()[(size_t) index];
+    for (int r = 0; r < kDrumRows; ++r)
+    {
+        std::string nm = def.pieces[(size_t) r].sound;
+        auto it = std::find (names.begin(), names.end(), nm);
+        if (it == names.end())
+        {
+            names.push_back (nm);
+            auto sy = std::make_unique<HybridSynth>();
+            sy->prepare (sr, block);
+            if (auto* p = findSynthPreset (nm)) sy->params = *p;
+            synths.push_back (std::move (sy));
+            synthOfRow[(size_t) r] = (int) synths.size() - 1;
+        }
+        else synthOfRow[(size_t) r] = (int) (it - names.begin());
+    }
+    evs.assign (synths.size(), {});
+}
+
+void DrumKitSynth::allNotesOff() { for (auto& s : synths) s->allNotesOff(); }
+
+static int drumRowForNote (int note)
+{
+    for (int r = 0; r < kDrumRows; ++r) if (drumRowNote (r) == note) return r;
+    switch (note)
+    {
+        case 35: return 0;  case 40: return 2;  case 43: return 4;  case 47: return 5;  case 50: return 6;
+        case 44: return 7;  case 52: case 55: case 57: return 10;   case 53: case 59: return 11;
+        default: return -1;
+    }
+}
+
+void DrumKitSynth::render (const std::vector<MidiEvent>& events, float* left, float* right, int numSamples)
+{
+    std::fill (left, left + numSamples, 0.f);
+    std::fill (right, right + numSamples, 0.f);
+    if (synths.empty()) return;
+    if ((int) tl.size() < numSamples) { tl.resize ((size_t) numSamples); tr.resize ((size_t) numSamples); }
+    for (auto& e : evs) e.clear();
+    auto& def = drumKits()[(size_t) kit];
+    for (auto& e : events)
+    {
+        if (e.isNoteOn() || e.isNoteOff())
+        {
+            int r = drumRowForNote (e.data1);
+            if (r < 0) continue;
+            auto& pc = def.pieces[(size_t) r];
+            MidiEvent x = e;
+            x.data1 = (uint8_t) pc.note;
+            if (e.isNoteOn()) x.data2 = (uint8_t) std::clamp ((int) std::lround (e.data2 * pc.gain), 1, 127);
+            evs[(size_t) synthOfRow[(size_t) r]].push_back (x);
+        }
+        else for (auto& v : evs) v.push_back (e);
+    }
+    for (size_t i = 0; i < synths.size(); ++i)
+    {
+        synths[i]->behavior = behavior;
+        synths[i]->render (evs[i], tl.data(), tr.data(), numSamples);
+        for (int n = 0; n < numSamples; ++n) { left[n] += tl[(size_t) n]; right[n] += tr[(size_t) n]; }
     }
 }
 } // namespace cp

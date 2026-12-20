@@ -47,8 +47,13 @@ void SequencerGrid::setZoom (float z, float anchorX)
 
 void SequencerGrid::mouseEnter (const juce::MouseEvent&)
 {
-    // so + / - zoom the sequencer under the mouse
-    if (isShowing() && ! hasKeyboardFocus (false)) grabKeyboardFocus();
+    // so + / - zoom the sequencer under the mouse. Never when another of our windows is in front
+    // (the VST scanner, a plug-in editor): taking focus would pull the main window over it.
+    if (! isShowing() || hasKeyboardFocus (false)) return;
+    auto* active = juce::TopLevelWindow::getActiveTopLevelWindow();
+    if (active != nullptr && active != getTopLevelComponent()) return;
+    if (auto* peer = getPeer(); peer == nullptr || ! peer->isFocused()) return;
+    grabKeyboardFocus();
 }
 
 bool SequencerGrid::keyPressed (const juce::KeyPress& k)
@@ -130,7 +135,7 @@ juce::Colour SequencerGrid::accent() const
     auto* lf = dynamic_cast<ChordpeggioLookAndFeel*> (&getLookAndFeel());
     auto& t = lf != nullptr ? lf->getTheme() : getThemes().front();
     return section == ArpSection ? t.arp : section == ChordSection ? t.chord : section == MelodySection ? t.melody
-         : section == BassSection ? t.bass : t.record;
+         : section == BassSection ? t.bass : section == PadsSection ? t.pads : section == DrumsSection ? t.drums : t.record;
 }
 
 int SequencerGrid::numRows() const
@@ -141,6 +146,8 @@ int SequencerGrid::numRows() const
         case ChordSection: return notesView ? notesRowsN : 14;
         case MelodySection: return kMelodyRows;
         case BassSection: return kBassRows;
+        case PadsSection: return kPadRows;
+        case DrumsSection: return kDrumRows;
         default: return 25;
     }
 }
@@ -242,6 +249,19 @@ juce::String SequencerGrid::rowLabel (int row) const
         n += 12 * settings.section[ArpSection].octave;
         return juce::String (row + 1) + "  " + juce::String (noteNameInKey (juce::jlimit (0, 127, n), settings.key, settings.scale));
     }
+    if (section == DrumsSection)
+        return drumRowNames()[(size_t) juce::jlimit (0, kDrumRows - 1, row)];
+    if (section == PadsSection)
+    {
+        // rows climb through the chord's tones: R 3 5, then the same an octave up...
+        static const char* tones3[] = { "R", "3", "5" };
+        static const char* tones4[] = { "R", "3", "5", "7" };
+        const int size = juce::jmax (1, (int) pool.size());
+        juce::String name = size == 3 ? tones3[row % 3] : size == 4 ? tones4[row % 4] : juce::String (row % size + 1);
+        for (int o = row / size; o > 0; --o) name << "+";
+        int n = Engine::arpRowToNote (pool, row, ArpMode::ChordTones, settings.key, settings.scale) + 12 * settings.section[PadsSection].octave;
+        return name + "  " + juce::String (noteNameInKey (juce::jlimit (0, 127, n), settings.key, settings.scale));
+    }
     if (section == ChordSection && ! notesView)
         return juce::String (romanNumeral (settings.scale, row + degreeOffset)) + "  "
              + juce::String (chordName (tonic, settings.scale, row + degreeOffset, settings.chordType));
@@ -275,8 +295,9 @@ juce::String SequencerGrid::noteLabel (const SeqNote& n) const
     if (section == ChordSection)
         return chordNameWithBass (tonic, settings.scale, n.row + degreeOffset, settings.chordType,
                                   n.inversion >= 0 ? n.inversion : settings.inversion, settings.voicing);
-    if (section == MelodySection || section == BassSection)
+    if (section == MelodySection || section == BassSection || section == PadsSection)
         return rowLabel (n.row).fromFirstOccurrenceOf ("  ", false, false);
+    if (section == DrumsSection) return {};
     return noteNameInKey (juce::jlimit (0, 127, n.row + 12 * settings.section[RecordSection].octave), settings.key, settings.scale);
 }
 
@@ -603,6 +624,24 @@ void SequencerGrid::paint (juce::Graphics& g)
         juce::String why = ! settings.section[(size_t) section].enabled && section != RecordSection ? juce::String ("OFF")
                          : settings.section[(size_t) section].mute ? juce::String ("MUTED") : juce::String ("SILENCED BY SOLO");
         g.drawText (why, area, juce::Justification::centred);
+    }
+    {
+        // which of the section's patterns / loop variations is playing now
+        auto& ss = settings.section[(size_t) section];
+        const int pv = proc.engine.getPlayingVariant (section);
+        if ((ss.patterns > 1 || ss.varLoop) && pv >= 0)
+        {
+            juce::String badge;
+            if (ss.patterns > 1) badge << "Pattern " << (pv / 2 + 1) << "/" << ss.patterns;
+            if (ss.varLoop) badge << (badge.isEmpty() ? "" : "  ") << ((pv % 2) ? "Variation" : "Original");
+            g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
+            const float bw = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), badge) + 12.0f;
+            auto br = juce::Rectangle<float> (area.getRight() - bw - 4, area.getY() + 4, bw, 16);
+            g.setColour (col.withAlpha (pv % 2 ? 0.9f : 0.55f));
+            g.fillRoundedRectangle (br, 4.0f);
+            g.setColour (col.getPerceivedBrightness() > 0.6f ? juce::Colours::black : juce::Colours::white);
+            g.drawText (badge, br, juce::Justification::centred, false);
+        }
     }
     if (pattern.empty())
     {

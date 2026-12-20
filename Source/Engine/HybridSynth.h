@@ -6,6 +6,7 @@
 #include <array>
 #include <string>
 #include <vector>
+#include <memory>
 
 namespace cp
 {
@@ -60,6 +61,7 @@ struct SynthParams
 struct SynthPreset { const char* name; SynthParams params; const char* category = ""; };
 /** Factory sounds. `normalized` applies the loudness trims (only the measuring tool turns it off). */
 const std::vector<SynthPreset>& synthPresets (bool normalized = true);
+const SynthParams* findSynthPreset (const std::string& name);
 
 class HybridSynth
 {
@@ -73,6 +75,9 @@ public:
     void render (const std::vector<MidiEvent>& events, float* left, float* right, int numSamples);
 
     SynthParams params;
+    /** Instrument behaviour of the section playing this synth (0 Off, 1 Strings, 2 Brass,
+        3 Woodwinds, 4 Percussion): shapes attacks, vibrato, breath and brightness. */
+    int behavior = 0;
 
 private:
     struct Env
@@ -93,6 +98,7 @@ private:
         long long t = 0;             // samples since note-on (vibrato delay)
         std::vector<float> ks;       // Karplus-Strong string
         int ksW = 0; float ksLp = 0; double ksD = 100;
+        float attackScale = 1, releaseScale = 1, scoop = 0, scoopTime = 0.05f, bright = 0;
     };
 
     void noteOn (int note, int vel);
@@ -104,6 +110,8 @@ private:
     std::array<Voice, 24> voices;
     long long ageCounter = 0;
     double lfoPhase = 0;
+    float dynTarget = -1, dynCur = 0.78f;       // CC1 (dynamics); -1 = never received
+    float exprTarget = 1, exprCur = 1;          // CC11 (expression)
     unsigned int noiseSeed = 22222;
 
     // fx state
@@ -116,5 +124,39 @@ private:
     std::vector<float> tmpL, tmpR;
     struct Svf { float ic1 = 0, ic2 = 0; };
     std::array<Svf, 6> formantState;
+};
+} // namespace cp
+
+namespace cp
+{
+/** A drum kit for the Drums section: each kit piece (row) is played by a built-in sound at its
+    own pitch. Pieces that share a sound share one synth. */
+struct DrumKitDef
+{
+    const char* name;
+    struct Piece { const char* sound; int note; float gain; };
+    std::array<Piece, kDrumRows> pieces;   // indexed by Drums row
+};
+const std::vector<DrumKitDef>& drumKits();
+int findDrumKit (const std::string& name);   // -1 if none
+
+class DrumKitSynth
+{
+public:
+    void prepare (double sampleRate, int maxBlock);
+    void setKit (int index);
+    int getKit() const { return kit; }
+    void allNotesOff();
+    /** Same contract as HybridSynth::render: incoming notes are General MIDI drum notes. */
+    void render (const std::vector<MidiEvent>& events, float* left, float* right, int numSamples);
+    int behavior = 0;
+
+private:
+    int kit = -1;
+    double sr = 44100; int block = 512;
+    std::vector<std::unique_ptr<HybridSynth>> synths;
+    std::array<int, kDrumRows> synthOfRow {};
+    std::vector<std::vector<MidiEvent>> evs;
+    std::vector<float> tl, tr;
 };
 } // namespace cp

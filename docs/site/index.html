@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chordpeggio v5: Fantasy Orchestral Edition</title>
-<meta name="claude:search" content="Showcase page for Chordpeggio v5, a fantasy orchestral melody, arpeggio, chord and bass sequencer VST3 for RPG game music on Windows, now with a mixer, a VST per section, undo and stuck-note fixes. Visitors listen to 26 new audio examples (full band, royal, battle, drums, dungeon, undead, monsters, treasure, cutscenes, sound effects, record playback and a mixer before/after) rendered by its built-in orchestral synth, read what is new, and find the Windows download link. Dark arcane plugin-style page with a screenshot and audio players.">
+<title>Chordpeggio v6: Fantasy Orchestral Edition</title>
+<meta name="claude:search" content="Showcase page for Chordpeggio v6, a fantasy orchestral melody, arpeggio, chord, bass, pad and drum sequencer VST3 for RPG game music on Windows. v6 adds Pads and Drums sections, Thru and Follow, a variation after each loop, up to 4 patterns per section, a Behavior menu that plays MIDI like real strings, brass, woodwinds and percussion, and templates that restore every VST. Visitors listen to 23 new audio examples rendered by its built-in orchestral synth and drum kits, read what is new, and find the Windows download link.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0f1220;--panel:#181c2e;--line:#2a3150;--ink:#e2e8f0;--dim:#9aa3c2;--arp:#4fd1c5;--chord:#b794f4;--rec:#fee440;--mel:#4cf08a;--bass:#c46cf5}
+:root{color-scheme:dark;--bg:#0f1220;--panel:#181c2e;--line:#2a3150;--ink:#e2e8f0;--dim:#9aa3c2;--arp:#4fd1c5;--chord:#b794f4;--rec:#fee440;--mel:#4cf08a;--bass:#c46cf5;--pads:#8f9cf5;--drums:#ff9a52}
 :root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -32,7 +32,7 @@ p{margin:0 0 14px;max-width:68ch}
 .track p{margin:0;color:var(--dim);font-size:15px}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{font-size:13px;padding:2px 8px;border-radius:999px;border:1px solid currentColor}
-.t-mel{color:var(--mel)}.t-bass{color:var(--bass)}.t-arp{color:var(--arp)}.t-chord{color:var(--chord)}.t-rec{color:var(--rec)}.t-syn{color:var(--dim)}
+.t-mel{color:var(--mel)}.t-bass{color:var(--bass)}.t-arp{color:var(--arp)}.t-chord{color:var(--chord)}.t-rec{color:var(--rec)}.t-pads{color:var(--pads)}.t-drums{color:var(--drums)}.t-syn{color:var(--dim)}
 audio{width:100%;height:40px}
 .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
 .mode{border-top:4px solid var(--c);padding-top:12px}
@@ -49,30 +49,41 @@ footer{border-top:1px solid var(--line)}
   <div class="wrap hero">
     <div>
       <h1>Chordpeggio</h1>
-      <p class="small" style="letter-spacing:.12em;text-transform:uppercase;color:var(--chord)">v5 · Mixer · A VST per section · Undo · No stuck notes</p>
-      <p class="lede">A melody, arpeggio, chord and bass sequencer for symphonic, medieval and RPG game music. Hold one key and a whole little orchestra plays: a horn theme, a harp arpeggio, string chords and a cello bass, each on its own sound and MIDI channel. v5 fixes stuck notes and adds mute and solo, a mixer with a master section that tames rumble, mud, hiss and uneven levels, a different VST in each section, song and stem export, undo and redo, and up to 16 bars.</p>
+      <p class="small" style="letter-spacing:.12em;text-transform:uppercase;color:var(--chord)">v6 · Pads &amp; Drums · Patterns · Var · Behavior · Thru &amp; Follow</p>
+      <p class="lede">A melody, arpeggio, chord, bass, pad and drum sequencer for symphonic, medieval and RPG game music. Hold one key and a whole little orchestra plays: a horn theme, a harp arpeggio, string chords, a cello bass, soft pads and a battle drum kit, each on its own sound and MIDI channel. v6 adds Pads and Drums, patterns that take turns, a variation after every other loop, behaviours that play MIDI like real players, Thru and Follow, and templates that bring back every VST with its preset.</p>
       <p class="small">VST3 + Standalone · Windows x64 · 127 melodies · 296 arps · 248 progressions · 107 bass &amp; drum patterns · 186 level-matched sounds · 190 factory presets</p>
       <div class="cta">
-        <a class="btn" href="https://github.com/Culdsteve/Chordpeggio/raw/claude/peaceful-cannon-vi6dvc/release/Chordpeggio-Windows-x64.zip">Download for Windows (zip, 23 MB)</a>
+        <a class="btn" href="https://github.com/Culdsteve/Chordpeggio/raw/claude/peaceful-cannon-vi6dvc/release/Chordpeggio-Windows-x64.zip">Download for Windows (zip, 29 MB)</a>
         <a class="btn alt" href="https://github.com/Culdsteve/Chordpeggio/tree/claude/peaceful-cannon-vi6dvc">Source on GitHub</a>
       </div>
       <p class="small" style="margin-top:12px">The zip also contains these MP3s.</p>
     </div>
-    <img src="screenshot.png" alt="Chordpeggio v5 window: Melody and Arp on the top row, Chord and Bass below, each with M and S buttons; the Arp grid shows dropped notes as dashed ghosts; the Mixer tab at the bottom has five channel strips and a master section with EQ, compressor and limiter">
+    <img src="screenshot.png" alt="Chordpeggio v6 window: Melody and Arp on the top row, Chord and Bass below, and the new Pads and Drums sequencers in the bottom tab; each section has Var, Pat and Behavior controls; the top bar has the new Thru and Follow menus">
   </div>
 </section>
 
 <section class="band" style="background:#131729">
   <div class="wrap">
     <h2>Audio examples</h2>
-    <p class="small">All new for v5. Rendered offline by the plugin's engine and its built-in Orchestral Hybrid Synth, every section on its own sound, through the default mix and master section. Each has a multi-track MIDI file (one track per section) in <code>docs/audio</code>.</p>
+    <p class="small">All new for v6. Rendered offline by the plugin's engine, its built-in Orchestral Hybrid Synth and drum kits, every section on its own sound, through the default mix and master section. Each has a multi-track MIDI file (one track per section) in <code>docs/audio</code>.</p>
     <div class="tracks" id="tracks"></div>
   </div>
 </section>
 
 <section class="band">
   <div class="wrap">
-    <h2>New in v5: mixer, a VST per section, undo</h2>
+    <h2>New in v6: pads, drums, patterns and real-player behaviour</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--pads)"><b>Pads</b>Rows are tones of the current chord (root, third, fifth and up), so pads follow the progression. 31 presets: sustained, swells, pulsing, rhythmic, royal, battle, ambient.</div>
+      <div class="mode" style="--c:var(--drums)"><b>Drums</b>Kick, snare, toms, hats, tambourine, crash and ride as General MIDI drums on channel 10. 39 grooves and 5 built-in kits: Orchestral Battle, Taiko, Medieval Folk, Marching Army, Dungeon.</div>
+      <div class="mode" style="--c:var(--mel)"><b>Pat 1–4</b>Each loop moves on to the next pattern: new sequences in the scale that fit the first one. Drums get new grooves. Longer melodic lines from one idea.</div>
+      <div class="mode" style="--c:var(--arp)"><b>Var</b>Original, variation, original, variation… A new ending every other loop (or a drum fill), so loops stop sounding repetitive.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Behavior</b>Strings, Brass, Woodwinds or Drums/Perc: legato swells, tongued accents, one breath at a time, flams. Notes stay in range, and CC1/CC11 expression goes to your VST.</div>
+      <div class="mode" style="--c:var(--bass)"><b>Thru &amp; Follow</b>Thru sends the chords through the Arp, Melody, Bass, Pads or all of them. Follow makes every section follow a leader's rhythm, harmony or both. Both are off by default.</div>
+      <div class="mode" style="--c:var(--rec)"><b>Record tab, templates</b>Record is a tab with more room. Templates bring back every section's VST with its preset. Exports render in the background, so playback never stops.</div>
+      <div class="mode" style="--c:var(--drums)"><b>Orchestra scenes</b>13 new factory scenes with Pads, Drums, patterns and behaviours, including Follow the Drums and Chords Thru Everything. ROLL ALL rolls Pads and Drums too.</div>
+    </div>
+    <h2 style="margin-top:36px">New in v5: mixer, a VST per section, undo</h2>
     <div class="modes">
       <div class="mode" style="--c:var(--rec)"><b>No more stuck notes</b>Note-offs always leave on the channel the note started on, and same-time events keep their order. Releasing the key stops everything it started, with Latch off. A fuzz test checks thousands of random blocks.</div>
       <div class="mode" style="--c:var(--chord)"><b>Mixer &amp; master</b>A fader, pan, mute, solo and meter for every section. The master section has Rumble and Hiss filters, Low, Mud, Presence and Air EQ, Width, a compressor and a look-ahead limiter, plus presets.</div>
@@ -110,7 +121,8 @@ footer{border-top:1px solid var(--line)}
     <div class="modes">
       <div class="mode" style="--c:var(--arp)"><b>Arp only</b>Arpeggiates the notes you hold.</div>
       <div class="mode" style="--c:var(--chord)"><b>Chord only</b>Plays the progression in its mode, rooted on the lowest key you hold.</div>
-      <div class="mode" style="--c:var(--chord)"><b>Both, Follow on</b>Each chord becomes the arp's notes, so the progression plays through the arp.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Both, Thru Arp</b>Each chord becomes the arp's notes, so the progression plays through the arp. Thru can send it through Melody, Bass, Pads or all of them instead.</div>
+      <div class="mode" style="--c:var(--drums)"><b>Follow</b>Pick a leader: the others play on its rhythm, move with its harmony, or both.</div>
       <div class="mode" style="--c:var(--rec)"><b>Record</b>Captures what you hear, quantized and in key, ready to drag into your DAW.</div>
     </div>
   </div>
@@ -125,44 +137,41 @@ footer{border-top:1px solid var(--line)}
       <li>Rescan plug-ins in your DAW and add Chordpeggio to an instrument track. Or run <code>Chordpeggio.exe</code> on its own.</li>
       <li>Hold a chord, or press <b>PLAY</b> in the top bar to hear it without a keyboard.</li>
     </ol>
-    <p class="small" style="margin-top:14px">Separate MIDI channels in FL Studio: set each section's MIDI Ch, turn Follow off for separate chords, set a MIDI output port in the wrapper settings, and the same input port on the instruments that should play.</p>
+    <p class="small" style="margin-top:14px">Separate MIDI channels in FL Studio: set each section's MIDI Ch, leave Thru off for separate chords, Drums are on channel 10, set a MIDI output port in the wrapper settings, and the same input port on the instruments that should play.</p>
     <p class="small" style="margin-top:14px">The files are not code-signed, so Windows SmartScreen may ask you to confirm (More info → Run anyway).</p>
   </div>
 </section>
 
-<footer class="band"><div class="wrap small">Chordpeggio v5 · JUCE 8 · built from the spec in PROMPT.md</div></footer>
+<footer class="band"><div class="wrap small">Chordpeggio v6 · JUCE 8 · built from the spec in PROMPT.md</div></footer>
 
 <script>
 {
   const tracks = [
-    ["01_band_paladins_vow", "Band: Paladin's Vow", "Heroic lead theme over a moonlit harp, soft hall strings and a tuba bass.", ["mel", "arp", "bass"], "Heroic Lead + Harp + Tuba Section"],
-    ["02_band_wings_of_valor", "Band: Wings of Valor", "Warm horns soaring over pulsing spiccato and a stair-step bass.", ["mel", "arp", "bass"], "Horn Section Warm + Spiccato"],
-    ["03_band_inn_by_the_river", "Band: Inn by the River", "Tavern fiddle with a troubadour lute and a folk two-step bass.", ["mel", "arp", "bass"], "Bard's Fiddle + Elven Lute"],
-    ["04_band_silverwood_elves", "Band: Silverwood", "Elven flute over a shimmering kantele and a pedal harp bass.", ["mel", "arp", "bass"], "Elven Flute + Kantele"],
-    ["05_royal_coronation_trumpets", "Royal: Coronation Trumpets", "Victory brass and a herald's call over a tuba section.", ["mel", "arp", "bass"], "Victory Brass + Royal Trumpets"],
-    ["06_royal_throne_room_waltz", "Royal: Throne Room Waltz", "A 3/4 royal procession for violins and harpsichords.", ["mel", "arp", "bass"], "Violins + Harpsichord Duo"],
-    ["07_battle_rally_the_troops", "Battle: Rally the Troops", "A cavalry charge of spiccato strings, brass and thundering hooves.", ["mel", "arp", "bass"], "Victory Brass + Spiccato"],
-    ["08_battle_final_boss", "Battle: Final Boss", "War cry on the heroic lead over a tremolo boss run.", ["mel", "arp", "bass"], "Heroic Lead + Tremolo Strings"],
-    ["09_drums_legion_march", "Battle drums: Legion March", "Frame drums marching over doom drums on taiko.", ["arp", "bass"], "Frame Drum Deep + Taiko"],
-    ["10_drums_orc_war_band", "Battle drums: Orc War Band", "War toms and ritual war drums.", ["arp", "bass"], "War Toms + Big Bass Drum"],
-    ["11_dungeon_labyrinth", "Dungeon: Labyrinth", "A reedy bassoon turning corners over torch-lit pizzicato.", ["mel", "arp", "bass"], "Bassoon Reedy + Pizzicato"],
-    ["12_undead_lichs_phylactery", "Undead: Lich's Phylactery", "Monks' litany, crypt-lantern bone chimes and a deep drone.", ["mel", "arp", "bass"], "Monks Low Chant + Bone Chimes"],
-    ["13_undead_graveyard_waltz", "Undead: Graveyard Waltz", "A 3/4 waltz of glass harmonica and rattling marimba bones.", ["mel", "arp", "bass"], "Glass Harmonica + Marimba"],
-    ["14_monster_spider_queen", "Monster: Spider Queen", "Creeping solo violin over skittering pizzicato.", ["mel", "arp", "bass"], "Solo Violin + Pizzicato"],
-    ["15_monster_troll_bridge", "Monster: Troll Bridge", "Ogre stomp on bassoon with war toms and a giant's footfall.", ["mel", "arp", "bass"], "Bassoon + War Toms + Tuba"],
-    ["16_treasure_level_up", "Treasure: Level Up", "Victory brass and crystal chimes as the chest opens.", ["mel", "arp", "bass"], "Victory Brass + Crystal Chimes"],
-    ["17_cutscene_the_prophecy", "Cutscene: The Prophecy", "Boy soprano over a slow harp revelation and a choir bass.", ["mel", "arp", "bass"], "Boy Soprano + Harp"],
-    ["18_cutscene_farewell_at_the_docks", "Cutscene: Farewell at the Docks", "An expressive cello reunion theme over a music box.", ["mel", "arp", "bass"], "Solo Cello Expressive + Music Box"],
-    ["19_ambient_echoing_abyss", "Ambient: Echoing Abyss", "Water drips in a cave over a sub drone and distant thunder.", ["arp", "bass"], "FX Water Drip + Sub Drone Bass"],
-    ["20_fx_healing_glow", "Magic FX: Healing Glow", "A soft healing shimmer.", ["arp"], "FX Healing Glow"],
-    ["21_fx_secret_passage", "Dungeon FX: Secret Passage", "A hidden wall grinding open.", ["arp"], "FX Secret Passage"],
-    ["22_fx_lightning_crack", "Spell FX: Lightning Crack", "Cracks of lightning.", ["arp"], "FX Lightning Crack"],
-    ["23_fx_skeleton_clatter", "Dungeon FX: Skeleton Clatter", "Clattering bones.", ["arp"], "FX Skeleton Clatter"],
-    ["24_record_playback_each_section_its_own_instrument", "Record playback, per section", "Paladin's Vow recorded, then played from the Record section alone: each note still plays on its own section's instrument.", ["rec"], "Heroic Lead + Harp + Tuba Section"],
-    ["25_mixer_before_master_bypassed", "Mixer: before", "Rally the Troops with the master section bypassed.", ["mel", "arp", "bass"], "Master FX off"],
-    ["26_mixer_after_master_tamed", "Mixer: after", "The same with the master on: rumble and mud cut, hiss filtered, compressed and limited.", ["mel", "arp", "bass"], "Master FX on"]
+    ["01_orchestra_kingdom_rises", "Orchestra: Kingdom Rises", "A horn theme in 3 patterns with a loop variation (Brass behaviour), harp, court strings, string pads and a royal snare march.", ["mel", "arp", "chord", "bass", "pads", "drums"], "Marching Army Kit"],
+    ["02_orchestra_battle_at_the_gates", "Orchestra: Battle at the Gates", "War horns in 4 patterns over a steel-clash ostinato, choir stabs and battle drums with 3 grooves.", ["mel", "arp", "chord", "bass", "pads", "drums"], "Orchestral Battle Kit"],
+    ["03_orchestra_taiko_siege", "Orchestra: Taiko Siege", "Brass war cry, chanting choir hits and thundering taiko in 4 grooves.", ["mel", "chord", "bass", "pads", "drums"], "Taiko Ensemble"],
+    ["04_orchestra_tavern_night_chords_thru_pads", "Thru Pads: Tavern Night", "The chords play through hurdy-gurdy pads; tin whistle (Woodwinds), mandolin and a bodhran reel.", ["mel", "arp", "pads", "drums"], "Medieval Folk Kit"],
+    ["05_orchestra_dungeon_depths", "Orchestra: Dungeon Depths", "A bassoon turning corners in 3 patterns, catacomb drones and a dungeon heartbeat.", ["mel", "arp", "chord", "bass", "pads", "drums"], "Dungeon Percussion"],
+    ["06_orchestra_undead_procession", "Orchestra: Undead Procession", "Monks' litany, bone chimes, haunted fifths and a crypt ritual.", ["mel", "arp", "chord", "bass", "pads", "drums"], "Dungeon Percussion"],
+    ["07_orchestra_airship_voyage", "Orchestra: Airship Voyage", "A sea-shanty fiddle in 4 patterns (Strings), pulsing strings and airship-deck drums.", ["mel", "arp", "chord", "bass", "pads", "drums"], "Medieval Folk Kit"],
+    ["08_orchestra_final_boss", "Orchestra: Final Boss", "Heroic lead in 4 patterns with variations, a boss run, brass swells and boss drums in 4 grooves.", ["mel", "arp", "chord", "bass", "pads", "drums"], "Orchestral Battle Kit"],
+    ["09_orchestra_prophecy_cutscene", "Cutscene: The Prophecy", "Boy soprano, cathedral choir pads, a slow harp and a cinematic taiko build.", ["mel", "arp", "chord", "bass", "pads", "drums"], "Taiko Ensemble"],
+    ["10_orchestra_overworld_journey", "Orchestra: Overworld Journey", "Elven flute in 4 patterns (Woodwinds), lute arp, rising string pads and the overworld groove.", ["mel", "arp", "chord", "bass", "pads", "drums"], "Orchestral Battle Kit"],
+    ["11_thru_all_chords_through_every_section", "Thru All", "A 3/4 royal waltz where the chords play through the melody, arp, bass and pads.", ["mel", "arp", "bass", "pads", "drums"], "Thru: All"],
+    ["12_follow_drums_rhythm", "Follow Drums (Rhythm)", "Arp, bass and pads play only on the orc war-band drum hits.", ["arp", "chord", "bass", "pads", "drums"], "Follow: Drums"],
+    ["13_follow_melody_harmony", "Follow Melody (Both)", "Every section moves with the graveyard-waltz melody.", ["mel", "arp", "chord", "bass", "pads", "drums"], "Follow: Melody"],
+    ["14_patterns_melody_4_patterns", "4 Patterns", "Inn by the River moves through four related melodies, one per loop.", ["mel", "chord", "pads", "drums"], "Pat 4"],
+    ["15_var_loop_off_same_loop", "Var off", "The same loop over and over…", ["mel", "arp", "chord", "pads", "drums"], "Var off"],
+    ["16_var_loop_on_variation_every_other_loop", "Var on", "…every second loop plays the variation: new melody and arp endings and a drum fill.", ["mel", "arp", "chord", "pads", "drums"], "Var on"],
+    ["17_behavior_off_plain_midi", "Behavior off", "Cello, strings and pads as plain MIDI…", ["mel", "chord", "bass", "pads"], "Behavior: Off"],
+    ["18_behavior_on_strings", "Behavior: Strings", "…the same with Strings behaviour: legato, late swells, expression.", ["mel", "chord", "bass", "pads"], "Behavior: Strings"],
+    ["19_behavior_off_brass_and_drums", "Behavior off", "Rally the Troops brass and Charge! drums as plain MIDI…", ["mel", "chord", "bass", "drums"], "Behavior: Off"],
+    ["20_behavior_on_brass_and_percussion", "Behavior: Brass + Percussion", "…accented phrase starts, tongued notes, accented downbeats and flams.", ["mel", "chord", "bass", "drums"], "Brass + Percussion"],
+    ["21_drum_kits_taiko_ensemble", "Drums: Taiko Ensemble", "Epic toms on the taiko kit in 3 grooves, with a fill every other loop.", ["drums"], "Taiko Ensemble"],
+    ["22_pads_ambient_starfield", "Pads: Starfield", "Celestial choir pads with the chords playing through them.", ["pads"], "Celestial Choir Pad"],
+    ["23_record_playback_each_section_its_own_instrument", "Record playback, per section", "Kingdom Rises recorded, then played from the Record section alone: each note on its own section's instrument.", ["rec"], "Record"]
   ];
-  const label = { mel: "Melody", arp: "Arp", chord: "Chord", bass: "Bass", rec: "Record" };
+  const label = { mel: "Melody", arp: "Arp", chord: "Chord", bass: "Bass", rec: "Record", pads: "Pads", drums: "Drums" };
   document.getElementById("tracks").innerHTML = tracks.map(([file, title, desc, tags, synth]) => `
     <article class="track">
       <h3>${title}</h3>

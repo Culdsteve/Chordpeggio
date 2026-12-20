@@ -1,5 +1,5 @@
-CHORDPEGGIO v5 (Fantasy Orchestral: Mixer, VST per Section, Undo) - Windows install
-===================================================================================
+CHORDPEGGIO v6 (Fantasy Orchestral: Pads, Drums, Patterns, Behavior) - Windows install
+======================================================================================
 
 VST3 plug-in
   1. Copy the whole "Chordpeggio.vst3" folder to:
@@ -14,6 +14,25 @@ VST3 plug-in
 Standalone app
   Double-click Chordpeggio.exe (keep ChordpeggioScanner.exe next to it).
   Use "Options" (top-left) to pick your audio device and MIDI input.
+
+New in v6
+  - Pads and Drums sections (the PADS + DRUMS tab). Pads voice the current
+    chord. Drums send General MIDI drum notes on channel 10 and play one of 5
+    built-in kits, or your drum VST.
+  - RECORD is now a tab like MIXER, with more room.
+  - Thru (this was "Follow"): the chords play through the Arp, Melody, Bass,
+    Pads or All of them. Off by default.
+  - Follow (new, off by default): every section follows the section you pick
+    in the dropdown, by Rhythm, Harmony or Both.
+  - Var on every section: original, variation, original, variation...
+  - Pat 1-4 on every section: each loop moves on to the next pattern (new
+    sequences in the scale that fit the first one), then wraps around.
+  - Behavior menu on every section: Strings, Brass, Woodwinds or Drums/Perc
+    play the MIDI like real players and send CC1/CC11 expression.
+  - Templates now bring back every section's VST and its preset.
+  - Saving and exporting no longer stop playback (exports render in the
+    background).
+  - The VST scanner window no longer disappears behind the main window.
 
 New in v5
   - Stuck notes fixed: releasing the key always stops its notes.
@@ -33,16 +52,18 @@ New in v5
     ghosts, Density fills show as dashed "+" notes, accents get a ">".
 
 Quick tips
-  - Layout: Melody | Arp on top, Chord | Bass below, Record / Mixer at the bottom.
+  - Layout: Melody | Arp on top, Chord | Bass below, then the PADS + DRUMS,
+    RECORD and MIXER tabs.
   - Roll the dice: the small die on a sequencer randomizes that section
     (preset, sound and settings); ROLL ALL randomizes the key, the tempo and
     every section.
   - Try the factory presets: "Band - ...", "Dungeon - ...", "Undead - ...",
     "Monster - ...", "Treasure - ...", "Royal - ...", "Battle - ...",
-    "Drums - ...", "Ambient - ..." and the "Dungeon FX" / "Spell FX" /
-    "Magic FX" sound effects (hold one key to fire them).
+    "Drums - ...", "Ambient - ...", the new "Orchestra - ..." scenes and
+    the "Dungeon FX" / "Spell FX" / "Magic FX" sound effects (hold one key
+    to fire them).
   - Every section has its own sound menu and MIDI channel (MIDI Ch knob).
-    For separate Arp and Chord output, turn Follow off.
+    For separate Arp and Chord output, leave Thru off.
   - Length sets every note to one length (or Random lengths). Rests and
     Accents add random rests / accents. Range climbs or falls an octave on
     each loop pass. Density above 100% adds notes.

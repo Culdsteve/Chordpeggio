@@ -11,7 +11,7 @@ namespace PID
 {
 inline juce::String sec (int section, const char* name)
 {
-    static const char* prefixes[] = { "arp", "chd", "rec", "mel", "bas" };
+    static const char* prefixes[] = { "arp", "chd", "rec", "mel", "bas", "pad", "drm" };
     return juce::String (prefixes[section]) + "_" + name;
 }
 }
@@ -19,8 +19,8 @@ inline juce::String sec (int section, const char* name)
 /** Display name of a section ("Melody", "Arp", ...). */
 inline juce::String sectionName (int section)
 {
-    static const char* names[] = { "Arp", "Chord", "Record", "Melody", "Bass" };
-    return names[juce::jlimit (0, 4, section)];
+    static const char* names[] = { "Arp", "Chord", "Record", "Melody", "Bass", "Pads", "Drums" };
+    return names[juce::jlimit (0, cp::NumSections - 1, section)];
 }
 
 class ChordpeggioProcessor : public juce::AudioProcessor
@@ -122,8 +122,35 @@ public:
     bool importMidi (int section, const juce::File& file, juce::String& error);
 
     /** Renders the Record clip (or current sequence) to MP3/WAV, through the mixer.
-        `onlySection` >= 0 renders just that section (a stem). */
+        `onlySection` >= 0 renders just that section (a stem). Blocks until written. */
     juce::File exportAudio (const juce::File& target, juce::String& error, int onlySection = -1);
+
+    /** An audio export prepared on the message thread (notes, sounds, offline VST copies) and
+        rendered on a background thread, so playback and the UI keep running. */
+    struct AudioJob
+    {
+        juce::File target;
+        int onlySection = -1;
+        bool empty = false;
+        double quarters = 0, bpm = 120;
+        std::array<std::vector<cp::TimedNote>, cp::NumSections> notes;
+        std::array<cp::SynthParams, cp::NumSections> synth;
+        std::array<int, cp::NumSections> behavior {};
+        int drumKit = 0;
+        cp::MixerSettings mix;
+        std::unique_ptr<juce::AudioPluginInstance> shared;
+        std::array<std::unique_ptr<juce::AudioPluginInstance>, cp::NumSections> own;
+        juce::String prepError;
+        /** Renders and writes the file (any thread). Returns the file written, or {} and `error`. */
+        juce::File run (juce::String& error);
+    };
+    std::unique_ptr<AudioJob> prepareAudioJob (const juce::File& target, int onlySection = -1);
+    /** Song MIDI + stems as jobs: MIDI files are written now, audio jobs are returned. */
+    std::vector<std::unique_ptr<AudioJob>> prepareStemJobs (const juce::File& folder, int& midiWritten, juce::String& error);
+    std::atomic<bool> exportBusy { false };
+
+    /** Drums: built-in kit (by name) for the Drums section. */
+    juce::String getDrumKitName() const { return sectionSynthNames[cp::DrumsSection]; }
 
     // Bars: + / - on every section at once. + repeats the loop into the new bar.
     void changeAllBars (int delta);
@@ -140,6 +167,7 @@ public:
     // UI state
     int themeIndex = 1;   // Obsidian Rune
     int editorWidth = 1580, editorHeight = 1010;
+    int bottomTab = -1;   // -1 hidden, 0 Record, 1 Mixer
     std::atomic<bool> stateChanged { false };   // tells the editor to refresh after a preset load
 
     double getCurrentBpm() const { return lastBpm.load(); }
@@ -162,6 +190,8 @@ private:
 
     juce::SpinLock engineLock, synthLock;
     std::unique_ptr<std::array<cp::HybridSynth, cp::NumSections>> synths;
+    cp::DrumKitSynth drumKit;
+    std::atomic<int> pendingKit { 0 };
     std::array<cp::SynthParams, cp::NumSections> pendingSynth;
     std::array<juce::String, cp::NumSections> sectionSynthNames;
     bool synthDirty = true;

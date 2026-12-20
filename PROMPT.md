@@ -1,4 +1,4 @@
-# Chordpeggio v5: Build Prompt (Fantasy Orchestral Edition: Mixer, Per-Section VSTs, Undo)
+# Chordpeggio v6: Build Prompt (Fantasy Orchestral Edition: Pads, Drums, Patterns, Behaviour)
 
 > Give this prompt to an AI coding assistant, or to a developer, to build Chordpeggio
 > from scratch. The code in this repository is one implementation of it.
@@ -19,6 +19,13 @@
 > **record timer**, knobs that **show their effect in the grid**, level-matched sounds
 > and more presets everywhere. See [v5 additions](#v5-additions): where it differs from
 > anything above, v5 wins.
+> v6 adds **Pads** and **Drums** sequencers, turns Follow into **Thru** (chords through
+> any section) plus a new **Follow** (every section follows a leader), a **Var** (variation
+> after each loop) and **Pat 1-4** (patterns that take turns) on every section, a
+> **Behavior** menu that plays the MIDI like real strings, brass, woodwinds or drums,
+> **templates that bring back every section's VST and preset**, a **Record tab**,
+> background exports, and a fix for the VST scanner window. See
+> [v6 additions](#v6-additions): where it differs from anything above, v6 wins.
 
 ---
 
@@ -663,3 +670,146 @@ grouped by category, and every name is unique.
 - Demos: replace the old audio. Add new full-band demos through the default mix, one
   record-playback demo (each section on its own instrument) and a mixer before/after
   pair.
+
+
+---
+
+## v6 additions
+
+The user's v6 request, as given:
+
+> Scan vst window disappears when you move the mouse now
+> Follow gets renamed to Thru and chords can also play thru the other sections.
+> The new Follow button behaves differently now, it can make everything follow whatever section is selected in the dropdown now.
+> Add a variation after loop button to each section. It creates a variation at the end after a loop is completed. Then it returns to the original state, then back to the same variation that was created after another loop and this process repeats. Useful for making non repetitive sequences.
+> Add pads and drums sections
+> Record section can becomes a tab like mixer, this gives it more room.
+> Pads and Drums take it's spot.
+> When I loaded a template it didn't load any of the vsts I had on each section. It needs to load the vst and the current state of the vst, which would include the preset it was using when the template was saved.
+> Follow is off by default
+> Saving and exporting stops the playback
+> Add behavior dropdown to each section.
+> This makes the midi behave like strings, brass, woodwinds, or drums/percussion so it sounds and behaves the same way the real instruments do. This should make the instruments sound more like the real thing when enabled on the section.
+> Each section has a pattern button. A pattern plays a new MIDI sequence that often plays in a different note while staying in scale. Patterns should fit well with the previous sequence. After one loop there sequence moves to the next pattern, then the next, until it loops to the beginning. Max of 4 patterns. This makes longer melodic sequences.
+> Add new audio examples and download link when finish
+
+### 1. Layout: Pads and Drums take Record's place
+
+- Seven sections: Arp, Chord, Record, Melody, Bass, **Pads**, **Drums** (keep the old
+  indices so old sessions load; Pads = 5, Drums = 6).
+- Rows: Melody | Arp, Chord | Bass, then a tab bar: **PADS + DRUMS** (default) shows
+  Pads | Drums; **RECORD** shows the Record roll; **MIXER** shows the mixer. Record and
+  Mixer get more height than a sequencer row. The chosen tab is remembered.
+- The Mixer has a strip for every section (7).
+
+### 2. Pads section
+
+- Rows are **tones of the current chord** climbing through octaves (R, 3, 5, R+, 3+, ...,
+  labelled with the note that sounds). Pads always take the chord from the Chord section
+  when it is on, else the held notes.
+- About 30 pad presets: Sustained, Swells, Pulsing, Rhythmic, Royal & Battle, Ambient &
+  Dungeon. Gen makes random held voicings. Default: "Sustained Triad", 4 bars, quarter
+  rate, gate 100 %, a soft string sound.
+
+### 3. Drums section
+
+- 12 rows, one per kit piece, sent as **General MIDI drum notes on channel 10**: Kick 36,
+  Stick 37, Snare 38, Clap 39, Lo Tom 41, Mid Tom 45, Hi Tom 48, Closed Hat 42, Open Hat
+  46, Tambourine 54, Crash 49, Ride 51. No transpose, no scale.
+- About 40 grooves: Battle & War, Marching & Royal, Tavern & Folk, Adventure, Dungeon &
+  Undead, Cinematic, Percussion. Gen makes a random groove with a fill.
+- The sound menu lists **built-in drum kits** (Orchestral Battle Kit, Taiko Ensemble,
+  Medieval Folk Kit, Marching Army Kit, Dungeon Percussion: each row is played by a
+  built-in sound at its own pitch and level) or a VST for the section.
+
+### 4. Thru (was Follow)
+
+- **Thru** menu: Off, Arp, Melody, Bass, Pads, All. The chords stop playing on their own
+  and play through the chosen section(s): the Arp steps through the chord notes; Melody
+  snaps to chord tones; Bass follows the chord root; Pads voice the chord; All does all.
+- **Off is the default.** Presets and sessions from before v6 open with Thru Arp when
+  their old Follow switch was on (it was on by default), so they sound the same.
+
+### 5. Follow (new)
+
+- **Follow** menu: Off (default), Melody, Arp, Chord, Bass, Pads, Drums, plus a mode:
+  - **Rhythm**: the other sections play only when the leader plays a note. They keep
+    their own notes but take the leader's timing.
+  - **Harmony**: the others move with the leader's notes: the leader's scale degree
+    (the chord degree for Chord) transposes them within the scale.
+  - **Both**.
+- Drums never transpose. The mode menu is disabled while Follow is Off.
+
+### 6. Var: variation after each loop
+
+- A **Var** toggle on every section. When on, the loop plays **original, variation,
+  original, variation...**: the same variation each time (it only changes when the
+  pattern or settings change).
+- The variation changes the end of the loop: the last bar of a melody, arp or bass, the
+  last chord, a drum fill (tom roll and a crash) for Drums. It stays in the scale.
+
+### 7. Pat 1-4: patterns that take turns
+
+- A **Pat** button on every section cycles 1-4. With N patterns, each loop plays the next
+  pattern, then wraps to the first. Pattern 1 is the one you edit.
+- Patterns 2-4 are new sequences made from pattern 1 that fit it: moved to other scale
+  degrees (for example up a third, down a step, up a fifth for a melody; root moves for
+  bass; other inversions for chords), with some re-phrasing, always in scale. Drums get
+  new grooves instead (extra kicks and open hats, eighth hats and tambourine, half-time).
+- Var and Pat combine: each pattern gets its own loop variation.
+- The grid shows a badge while playing: "Pattern 2/3  Variation".
+- Song MIDI, stems and audio exports are long enough for every section's whole cycle (up
+  to 64 bars).
+
+### 8. Behavior menu
+
+On every section: Off, Strings, Brass, Woodwinds, Drums / Perc. It shapes the MIDI the
+way real players do, and the built-in synth plays it that way too:
+
+- **Strings**: slightly late, soft attacks; legato overlap; swells (CC1 and CC11) on long
+  notes; delayed vibrato; range kept to E1-G7.
+- **Brass**: accented phrase starts, short notes tongued shorter, a little timing spread,
+  a brighter attack with a small pitch scoop; range kept to a brass range.
+- **Woodwinds**: one note at a time (a new note ends the last), breath on long notes,
+  delayed vibrato, a little breath noise in the synth; woodwind range.
+- **Drums / Perc**: accented downbeats, softer off-beats, short hits, a flam on very
+  loud notes; no CCs.
+- Expression goes to VSTs as CC1 (dynamics) and CC11 (expression), only to that section.
+
+### 9. Templates bring back every VST and its preset
+
+- **Save Tpl** stores the shared VST, **every section's own VST with its full state** (so
+  the preset it was using comes back), and every built-in sound, including the drum kit.
+- Loading a template loads all of them; a section with no VST in the template goes back
+  to its built-in sound. If a VST's file moved, it is found again in the scanned list by
+  name. A VST that cannot be loaded is named in the message.
+
+### 10. Saving and exporting never stop playback
+
+- Audio exports (Export MP3, Stems) are prepared on the message thread (notes, sounds,
+  offline copies of the VSTs) and **rendered on a background thread**. The UI and the
+  audio thread keep running; the export buttons are disabled until it finishes.
+- Saving or exporting never touches PLAY or Latch (they are put back if anything changed
+  them), and the top toggle buttons never take keyboard focus, so Enter or Space closing
+  a dialog cannot switch PLAY off.
+
+### 11. VST scanner window stays in front
+
+The sequencer grids took keyboard focus when the mouse entered them, which brought the
+main window in front of the scanner. A grid now only takes focus when the main window
+is already the active window.
+
+### 12. Presets, dice, tests, demos
+
+- 13 new **Orchestra** scenes with Pads, Drums, patterns, Var and behaviours, including
+  "Chords Thru Everything", "Follow the Drums" and "Follow the Melody".
+- Section dice and ROLL ALL roll Pads (pad presets and sounds) and Drums (grooves and a
+  matching kit), and sometimes switch on Var and 2-4 patterns.
+- Plugin self-test: Follow and Thru off by default, Drums on channel 10 with GM notes,
+  Pads play, Thru Pads / Melody, Follow rhythm and harmony, Var alternates A V A V,
+  3 patterns cycle 1 2 3 1, patterns stay in scale, Strings send CCs, Percussion
+  shortens notes, templates restore sounds and kits, v5 sessions migrate, an export on
+  another thread while playback continues, PLAY survives save and export, Orchestra
+  presets and ROLL ALL use Pads and Drums.
+- Demos: replace the old audio with full-orchestra demos (Pads and Drums on), Thru, Follow,
+  patterns, Var on/off and Behavior on/off pairs, a drum kit and an ambient pad demo.

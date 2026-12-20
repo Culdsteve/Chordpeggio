@@ -109,7 +109,7 @@ void renderAudio (const EngineSettings& settings, const std::array<Pattern, NumS
 void renderSections (std::array<HybridSynth, NumSections>& synths, const std::vector<MidiEvent>& events,
                      float* left, float* right, int n, std::vector<MidiEvent>& scratch,
                      std::vector<float>& tmpL, std::vector<float>& tmpR, int passThroughSection,
-                     const MixerSettings* mixer, MixerMeters* meters)
+                     const MixerSettings* mixer, MixerMeters* meters, DrumKitSynth* drums)
 {
     if ((int) tmpL.size() < n) { tmpL.resize ((size_t) n); tmpR.resize ((size_t) n); }
     std::fill (left, left + n, 0.0f);
@@ -121,9 +121,11 @@ void renderSections (std::array<HybridSynth, NumSections>& synths, const std::ve
         {
             bool isNote = e.isNoteOn() || e.isNoteOff();
             int src = e.source >= 0 ? e.source : passThroughSection;
-            if (! isNote || src == sec) scratch.push_back (e);
+            // notes and a section's own CCs (behaviour expression) go to that section; host CCs to all
+            if ((! isNote && e.source < 0) || src == sec) scratch.push_back (e);
         }
-        synths[(size_t) sec].render (scratch, tmpL.data(), tmpR.data(), n);
+        if (sec == DrumsSection && drums != nullptr) drums->render (scratch, tmpL.data(), tmpR.data(), n);
+        else synths[(size_t) sec].render (scratch, tmpL.data(), tmpR.data(), n);
         float gl = 1, gr = 1;
         if (mixer != nullptr) sectionGains (*mixer, sec, gl, gr);
         float pk = 0;
@@ -142,7 +144,7 @@ void renderAudioMulti (const EngineSettings& settings, const std::array<Pattern,
                        const std::array<SynthParams, NumSections>& params, const std::vector<int>& held,
                        double quarters, double sr, double tailSeconds,
                        std::vector<float>& left, std::vector<float>& right, bool recordOnly,
-                       const MixerSettings* mixer)
+                       const MixerSettings* mixer, int drumKit)
 {
     MasterBus master;
     master.prepare (sr);
@@ -151,13 +153,18 @@ void renderAudioMulti (const EngineSettings& settings, const std::array<Pattern,
     {
         (*synths)[(size_t) i].prepare (sr, 256);
         (*synths)[(size_t) i].params = params[(size_t) i];
+        (*synths)[(size_t) i].behavior = (int) settings.section[(size_t) i].behavior;
     }
+    auto drums = std::make_unique<DrumKitSynth>();
+    drums->prepare (sr, 256);
+    drums->setKit (drumKit);
+    drums->behavior = (int) settings.section[DrumsSection].behavior;
     left.clear(); right.clear();
     std::vector<float> l (256), r (256), tl, tr;
     std::vector<MidiEvent> scratch;
     runEngine (settings, patterns, held, quarters, sr, tailSeconds, recordOnly, [&] (long long, int n, const std::vector<MidiEvent>& out)
     {
-        renderSections (*synths, out, l.data(), r.data(), n, scratch, tl, tr, ArpSection, mixer);
+        renderSections (*synths, out, l.data(), r.data(), n, scratch, tl, tr, ArpSection, mixer, nullptr, drums.get());
         if (mixer != nullptr) master.process (*mixer, l.data(), r.data(), n);
         left.insert (left.end(), l.begin(), l.begin() + n);
         right.insert (right.end(), r.begin(), r.begin() + n);

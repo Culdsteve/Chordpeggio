@@ -18,8 +18,18 @@ struct ArpPreset
 const std::vector<ArpPreset>& arpPresets();
 std::vector<std::string> arpPresetNames();
 
+/** v6: Pads (rows = chord tones) and Drums (rows = kit pieces) use the same step format. */
+const std::vector<ArpPreset>& padPresets();
+const std::vector<ArpPreset>& drumPresets();
+/** Bars a step preset spans at its rate (1..kMaxBars). */
+int presetBars (const ArpPreset& p, TimeSig ts);
+
 /** Builds a pattern from a preset, repeated to fill `bars`. */
 Pattern makeArpPattern (const ArpPreset& p, TimeSig ts, int bars);
+
+/** v6: random held pad voicings (rows = chord tones) and a random drum groove (rows = kit pieces). */
+Pattern generatePads (std::mt19937& rng, TimeSig ts, Rate rate, int bars);
+Pattern generateDrums (std::mt19937& rng, TimeSig ts, Rate rate, int bars);
 
 /** Random but musical arpeggio filling bars at the given rate. */
 Pattern generateArp (std::mt19937& rng, TimeSig ts, Rate rate, int bars);

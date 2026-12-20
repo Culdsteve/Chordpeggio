@@ -27,6 +27,33 @@ private:
 };
 }
 
+// ---------------------------------------------------------------------------
+// Audio exports render on this thread: the message thread (UI) and the audio thread keep running.
+class ChordpeggioEditor::ExportThread : public juce::Thread
+{
+public:
+    ExportThread (std::vector<std::unique_ptr<ChordpeggioProcessor::AudioJob>> j, std::function<void (int, juce::String)> done)
+        : juce::Thread ("Chordpeggio export"), jobs (std::move (j)), onDone (std::move (done)) {}
+    void run() override
+    {
+        int written = 0;
+        juce::String error;
+        for (auto& j : jobs)
+        {
+            if (threadShouldExit()) break;
+            juce::String err;
+            if (j->run (err).existsAsFile()) ++written;
+            else if (error.isEmpty()) error = err;
+        }
+        jobs.clear();   // offline plug-in copies go away here, off the message thread's critical path
+        auto fn = onDone;
+        juce::MessageManager::callAsync ([fn, written, error] { fn (written, error); });
+    }
+private:
+    std::vector<std::unique_ptr<ChordpeggioProcessor::AudioJob>> jobs;
+    std::function<void (int, juce::String)> onDone;
+};
+
 ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     : AudioProcessorEditor (&p), proc (p),
       keyboard (p.keyboardState, juce::MidiKeyboardComponent::horizontalKeyboard)
@@ -48,8 +75,9 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     toggle (lockButton, "scaleLock", "Lock to scale: incoming notes snap to the key/scale, chords stay in key");
     toggle (syncButton, "sync", "Follow the host tempo (off = use the BPM box)");
     toggle (latchButton, "latch", "Keep playing after you release the keys");
-    toggle (followButton, "follow", "On: chords play through the arp sequence. Off: chords and arp play separately");
     toggle (soundButton, "sound", "Turn audio on/off (off = MIDI out only)");
+    // these never take keyboard focus: Enter / Space closing a save dialog must not toggle PLAY
+    for (auto* b : { &playButton, &lockButton, &syncButton, &latchButton, &soundButton }) b->setWantsKeyboardFocus (false);
 
     auto combo = [&] (juce::ComboBox& b, juce::Label& l, const juce::String& id, const juce::String& text, const juce::String& tip)
     {
@@ -64,6 +92,15 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     combo (keyBox, keyLabel, "key", "Key", "Key root");
     combo (scaleBox, scaleLabel, "scale", "Scale", "Scale used for chords, Scale Steps arps and scale lock");
     combo (denBox, tsLabel, "tsDen", "Time", "Time signature denominator");
+    combo (thruBox, thruLabel, "thru", "Thru",
+           "Thru: the chords play through another section's sequence instead of on their own. "
+           "Arp: the arp steps through the chord notes. Melody / Bass / Pads: that section takes the chord. All: every section does. "
+           "Off: every section plays its own notes over the held keys");
+    combo (followBox, followLabel, "followSrc", "Follow",
+           "Follow: every other section follows the section picked here. Off by default");
+    combo (followModeBox, followLabel, "followMode", "Follow",
+           "Rhythm: the others play only when the leader plays a note (their own notes, the leader's timing). "
+           "Harmony: the others move to the leader's notes (transposed within the scale). Both: rhythm and harmony");
 
     auto incDec = [&] (juce::Slider& s, const juce::String& id, const juce::String& tip, juce::Slider::SliderStyle style)
     {
@@ -153,7 +190,7 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     };
     addAndMakeVisible (synthPresetBox);
 
-    templateBox.setTooltip ("Instrument templates: saved states of the internal synth or a VST");
+    templateBox.setTooltip ("Sound templates: the shared VST, every section's own VST with its current preset, and the built-in sounds");
     templateBox.setTextWhenNothingSelected ("Templates...");
     templateBox.onChange = [this]
     {
@@ -167,7 +204,7 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     };
     addAndMakeVisible (templateBox);
 
-    saveTemplateButton.setTooltip ("Save the current instrument state as a template");
+    saveTemplateButton.setTooltip ("Save every section's sound (VSTs with their presets, built-in sounds) as a template");
     saveTemplateButton.onClick = [this]
     {
         auto* aw = new juce::AlertWindow ("Save Instrument Template", "Name for this template:", juce::MessageBoxIconType::NoIcon, this);
@@ -181,7 +218,9 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
             auto name = aw->getTextEditorContents ("name").trim();
             if (r == 1 && name.isNotEmpty())
             {
+                const auto tr = saveTransport();
                 showMessage (proc.saveTemplate (name) ? "Saved template " + name : "Could not save template");
+                restoreTransport (tr);
                 rebuildTemplateBox();
             }
         }), true);
@@ -220,12 +259,15 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     savePresetButton.onClick = [this]
     {
         chooser = std::make_unique<juce::FileChooser> ("Save Preset", proc.getUserFolder ("Presets").getChildFile (proc.suggestedFileName() + ".cpgpreset"), "*.cpgpreset");
-        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this] (const juce::FileChooser& fc)
+        const auto tr = saveTransport();
+        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this, tr] (const juce::FileChooser& fc)
         {
+            restoreTransport (tr);
             auto f = fc.getResult();
             if (f == juce::File()) return;
             f = f.withFileExtension ("cpgpreset");
             showMessage (proc.savePresetFile (f) ? "Saved " + f.getFullPathName() : "Could not save preset");
+            restoreTransport (tr);
             rebuildPresetBox();
         });
     };
@@ -251,16 +293,17 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     exportAudioButton.onClick = [this]
     {
         chooser = std::make_unique<juce::FileChooser> ("Export Audio", proc.getUserFolder ("Exports").getChildFile (proc.suggestedFileName() + ".mp3"), "*.mp3;*.wav");
-        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this] (const juce::FileChooser& fc)
+        const auto tr = saveTransport();
+        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this, tr] (const juce::FileChooser& fc)
         {
+            restoreTransport (tr);
             auto f = fc.getResult();
             if (f == juce::File()) return;
             if (! f.hasFileExtension ("mp3;wav")) f = f.withFileExtension ("mp3");
-            showMessage ("Rendering...");
-            juce::String err;
-            auto out = proc.exportAudio (f, err);
-            if (out.existsAsFile()) showMessage ("Exported " + out.getFullPathName() + (err.isNotEmpty() ? "  (" + err + ")" : juce::String()));
-            else showMessage ("Export failed: " + err);
+            std::vector<std::unique_ptr<ChordpeggioProcessor::AudioJob>> jobs;
+            jobs.push_back (proc.prepareAudioJob (f));
+            restoreTransport (tr);
+            runExportJobs (std::move (jobs), 0, "Exported", f);
         });
     };
     addAndMakeVisible (exportAudioButton);
@@ -324,15 +367,17 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     mixer = std::make_unique<MixerPanel> (proc);
     mixer->onMessage = [this] (const juce::String& m) { showMessage (m); };
     addChildComponent (*mixer);
-    for (auto* b : { &recordTab, &mixerTab })
+    for (auto* b : { &padsTab, &recordTab, &mixerTab })
     {
         b->setClickingTogglesState (false);
         addAndMakeVisible (b);
     }
-    recordTab.setTooltip ("Record: capture and play back what you play");
+    padsTab.setTooltip ("Pads and Drums sequencers");
+    recordTab.setTooltip ("Record: capture and play back what you play (a tab of its own, with room for the piano roll)");
     mixerTab.setTooltip ("Mixer: section volumes, pan, mute / solo and the master bus (EQ, compressor, limiter)");
-    recordTab.onClick = [this] { showBottomTab (0); };
-    mixerTab.onClick = [this] { showBottomTab (1); };
+    padsTab.onClick = [this] { showBottomTab (0); };
+    recordTab.onClick = [this] { showBottomTab (1); };
+    mixerTab.onClick = [this] { showBottomTab (2); };
     keyboard.setAvailableRange (36, 96);
     keyboard.setLowestVisibleKey (36);
     addAndMakeVisible (keyboard);
@@ -348,7 +393,7 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     setResizable (true, true);
     setResizeLimits (1300, 860, 4096, 2400);
     setSize (proc.editorWidth, proc.editorHeight);
-    showBottomTab (0);
+    showBottomTab (juce::jlimit (0, 2, proc.bottomTab));
     proc.pushUndoSnapshot();
     setWantsKeyboardFocus (true);
     startTimerHz (30);
@@ -357,6 +402,8 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
 ChordpeggioEditor::~ChordpeggioEditor()
 {
     proc.instrument.knownPlugins.removeChangeListener (this);
+    if (exportThread != nullptr) exportThread->stopThread (60000);   // let a render finish writing its file
+    exportThread.reset();
     closeInstrumentWindows();
     for (int i = 0; i < NumSections; ++i) closeSectionWindow (i);
     scannerWindow.reset();
@@ -372,9 +419,8 @@ void ChordpeggioEditor::applyTheme (int index)
     auto& t = lnf.getTheme();
     logo.setColour (juce::Label::textColourId, t.arp);
     rollAllButton.setAccent (t.record);
-    for (auto* b : { &playButton, &lockButton, &syncButton, &latchButton, &followButton, &soundButton })
+    for (auto* b : { &playButton, &lockButton, &syncButton, &latchButton, &soundButton })
         b->setColour (juce::ToggleButton::tickColourId, t.arp);
-    followButton.setColour (juce::ToggleButton::tickColourId, t.chord);
     status.setColour (juce::Label::textColourId, t.textDim);
     bpmSlider.setColour (juce::Slider::trackColourId, t.control.brighter (0.25f));
     keyboard.setColour (juce::MidiKeyboardComponent::keyDownOverlayColourId, t.arp.withAlpha (0.7f));
@@ -386,7 +432,7 @@ void ChordpeggioEditor::applyTheme (int index)
     for (auto& s : sections) if (s) s->themeChanged();
     sendLookAndFeelChange();
     if (mixer) mixer->themeChanged();
-    for (auto* b : { &recordTab, &mixerTab }) b->setColour (juce::TextButton::buttonOnColourId, t.record);
+    for (auto* b : { &padsTab, &recordTab, &mixerTab }) b->setColour (juce::TextButton::buttonOnColourId, t.record);
     repaint();
 }
 
@@ -444,6 +490,7 @@ void ChordpeggioEditor::rebuildPresetBox()
     {
         auto prefix = fp.name.upToFirstOccurrenceOf (" - ", false, false);
         juce::String g = ! fp.name.contains (" - ") ? "Factory - Scenes"
+                       : prefix == "Orchestra" ? "Full Orchestra (Pads + Drums, Patterns, Behavior)"
                        : prefix == "Band" ? "Full Band (Melody + Arp + Chord + Bass)"
                        : prefix == "Royal" ? "Royal Court"
                        : prefix == "Battle" ? "Battle"
@@ -587,20 +634,70 @@ bool ChordpeggioEditor::keyPressed (const juce::KeyPress& k)
 
 void ChordpeggioEditor::showBottomTab (int tab)
 {
-    bottomTab = tab;
-    sections[RecordSection]->setVisible (tab == 0);
-    mixer->setVisible (tab == 1);
-    recordTab.setToggleState (tab == 0, juce::dontSendNotification);
-    mixerTab.setToggleState (tab == 1, juce::dontSendNotification);
+    bottomTab = proc.bottomTab = tab;
+    sections[PadsSection]->setVisible (tab == 0);
+    sections[DrumsSection]->setVisible (tab == 0);
+    sections[RecordSection]->setVisible (tab == 1);
+    mixer->setVisible (tab == 2);
+    padsTab.setToggleState (tab == 0, juce::dontSendNotification);
+    recordTab.setToggleState (tab == 1, juce::dontSendNotification);
+    mixerTab.setToggleState (tab == 2, juce::dontSendNotification);
     resized();
+}
+
+ChordpeggioEditor::Transport ChordpeggioEditor::saveTransport() const
+{
+    return { proc.apvts.getRawParameterValue ("play")->load(), proc.apvts.getRawParameterValue ("latch")->load() };
+}
+
+void ChordpeggioEditor::restoreTransport (Transport t)
+{
+    auto put = [this] (const char* id, float v)
+    {
+        if (auto* prm = proc.apvts.getParameter (id))
+            if (std::abs (proc.apvts.getRawParameterValue (id)->load() - v) > 0.01f) prm->setValueNotifyingHost (prm->convertTo0to1 (v));
+    };
+    put ("play", t.play);
+    put ("latch", t.latch);
+}
+
+void ChordpeggioEditor::setExportBusy (bool busy)
+{
+    proc.exportBusy = busy;
+    for (auto* b : { &exportAudioButton, &exportStemsButton }) b->setEnabled (! busy);
+}
+
+void ChordpeggioEditor::runExportJobs (std::vector<std::unique_ptr<ChordpeggioProcessor::AudioJob>> jobs, int alreadyWritten,
+                                       const juce::String& doneText, const juce::File& shownPath)
+{
+    if (jobs.empty()) return;
+    if (jobs.size() == 1 && jobs.front()->empty) { showMessage ("Nothing to export: record something or enable a section."); return; }
+    if (exportThread != nullptr) exportThread->stopThread (60000);
+    setExportBusy (true);
+    showMessage ("Rendering in the background - keep playing...");
+    juce::Component::SafePointer<ChordpeggioEditor> safe (this);
+    exportThread = std::make_unique<ExportThread> (std::move (jobs), [safe, alreadyWritten, doneText, shownPath] (int written, juce::String err)
+    {
+        if (safe == nullptr) return;
+        safe->setExportBusy (false);
+        const int total = written + alreadyWritten;
+        if (written > 0)
+            safe->showMessage (doneText + " " + (total > 1 ? juce::String (total) + " files to " : juce::String())
+                               + shownPath.getFullPathName() + (err.isNotEmpty() ? "  (" + err + ")" : juce::String()));
+        else
+            safe->showMessage ("Export failed: " + err);
+    });
+    exportThread->startThread();
 }
 
 void ChordpeggioEditor::exportSongMidi()
 {
     chooser = std::make_unique<juce::FileChooser> ("Export Song MIDI (all tracks)",
                                                    proc.getUserFolder ("Exports").getChildFile (proc.suggestedFileName ("Song") + ".mid"), "*.mid");
-    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this] (const juce::FileChooser& fc)
+    const auto tr = saveTransport();
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this, tr] (const juce::FileChooser& fc)
     {
+        restoreTransport (tr);
         auto f = fc.getResult();
         if (f == juce::File()) return;
         auto out = proc.writeSongMidi (f.withFileExtension ("mid"));
@@ -612,16 +709,19 @@ void ChordpeggioEditor::exportSongMidi()
 void ChordpeggioEditor::exportStems()
 {
     chooser = std::make_unique<juce::FileChooser> ("Choose a folder for the stems", proc.getUserFolder ("Exports"));
-    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this] (const juce::FileChooser& fc)
+    const auto tr = saveTransport();
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this, tr] (const juce::FileChooser& fc)
     {
+        restoreTransport (tr);
         auto dir = fc.getResult();
         if (dir == juce::File()) return;
         auto folder = dir.getChildFile (proc.suggestedFileName ("Stems"));
-        showMessage ("Rendering stems...");
         juce::String err;
-        int n = proc.exportStems (folder, true, err);
-        showMessage (n > 0 ? "Exported " + juce::String (n) + " stem files (MIDI + WAV) to " + folder.getFullPathName()
-                           : "Stems failed: " + err);
+        int midi = 0;
+        auto jobs = proc.prepareStemJobs (folder, midi, err);
+        restoreTransport (tr);
+        if (jobs.empty()) { showMessage ("Stems failed: " + err); return; }
+        runExportJobs (std::move (jobs), midi, "Exported stems (MIDI + WAV):", folder);
     });
 }
 
@@ -669,6 +769,10 @@ void ChordpeggioEditor::timerCallback()
         redoButton.setEnabled (proc.canRedo());
     }
 
+    {
+        const bool following = proc.apvts.getRawParameterValue ("followSrc")->load() > 0.5f;
+        if (followModeBox.isEnabled() != following) followModeBox.setEnabled (following);
+    }
     static const char* modes[] = { "Restart", "Continue", "Host" };
     auto mode = modes[juce::jlimit (0, 2, (int) proc.apvts.getRawParameterValue ("retrig")->load())];
     if (retrigButton.getButtonText() != mode) retrigButton.setButtonText (mode);
@@ -705,7 +809,9 @@ void ChordpeggioEditor::resized()
     place (lockButton, 86);
     place (tsLabel, 34, 3); place (numSlider, 66, 2); place (denBox, 48);
     place (bpmLabel, 32, 3); place (bpmSlider, 70); place (syncButton, 48);
-    place (retrigButton, 74); place (latchButton, 54); place (followButton, 62);
+    place (retrigButton, 74); place (latchButton, 54);
+    place (thruLabel, 34, 3); place (thruBox, 76);
+    place (followLabel, 44, 3); place (followBox, 74, 2); place (followModeBox, 84);
     placeR (panicButton, 60);
 
     // row 2: instrument
@@ -743,10 +849,10 @@ void ChordpeggioEditor::resized()
     keyboard.setKeyWidth (kb.getWidth() / 36.0f);
 
     r.reduce (6, 4);
-    // two rows of two sequencers (Melody | Arp, Chord | Bass), Record below
-    const int h = r.getHeight();
-    // the Mixer needs more height than the Record roll: the sequencer rows give a little up
-    const float rowShare = bottomTab == 1 ? 0.335f : 0.39f;
+    // Melody | Arp and Chord | Bass on top; below the tabs: Pads | Drums, or the Record roll, or the Mixer
+    const int h = r.getHeight() - 24;
+    // Record and Mixer get more room than a sequencer row: the rows above give a little up
+    const float rowShare = bottomTab == 0 ? 1.0f / 3.0f : bottomTab == 1 ? 0.3f : 0.29f;
     auto rowA = r.removeFromTop ((int) (h * rowShare));
     auto rowB = r.removeFromTop ((int) (h * rowShare));
     sections[MelodySection]->setBounds (rowA.removeFromLeft (rowA.getWidth() / 2));
@@ -754,10 +860,15 @@ void ChordpeggioEditor::resized()
     sections[ChordSection]->setBounds (rowB.removeFromLeft (rowB.getWidth() / 2));
     sections[BassSection]->setBounds (rowB);
     auto tabs = r.removeFromTop (22);
+    padsTab.setBounds (tabs.removeFromLeft (120));
+    tabs.removeFromLeft (4);
     recordTab.setBounds (tabs.removeFromLeft (90));
     tabs.removeFromLeft (4);
     mixerTab.setBounds (tabs.removeFromLeft (90));
     r.removeFromTop (2);
+    auto bottom = r;
+    sections[PadsSection]->setBounds (bottom.removeFromLeft (bottom.getWidth() / 2));
+    sections[DrumsSection]->setBounds (bottom);
     sections[RecordSection]->setBounds (r);
     mixer->setBounds (r);
 }

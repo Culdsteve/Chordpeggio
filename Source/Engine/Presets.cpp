@@ -554,6 +554,8 @@ const std::vector<ChordProgression>& chordProgressions()
 }
 
 // ---------------------------------------------------------------------------
+#include "PadDrumPresets.inc"
+
 Pattern makeArpPattern (const ArpPreset& p, TimeSig ts, int bars)
 {
     std::vector<std::string> tokens;

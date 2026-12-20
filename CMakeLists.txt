@@ -19,7 +19,8 @@ add_library (chordpeggio_engine STATIC
     Source/Engine/Engine.cpp
     Source/Engine/HybridSynth.cpp
     Source/Engine/OfflineRender.cpp
-    Source/Engine/Mixer.cpp)
+    Source/Engine/Mixer.cpp
+    Source/Engine/Variation.cpp)
 target_include_directories (chordpeggio_engine PUBLIC Source/Engine)
 set_target_properties (chordpeggio_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
 

@@ -16,6 +16,8 @@ static juce::Colour sectionColour (const Theme& t, int s)
         case ChordSection: return t.chord;
         case MelodySection: return t.melody;
         case BassSection: return t.bass;
+        case PadsSection: return t.pads;
+        case DrumsSection: return t.drums;
         default: return t.record;
     }
 }
@@ -53,7 +55,7 @@ void LevelMeter::paint (juce::Graphics& g)
 MixerPanel::MixerPanel (ChordpeggioProcessor& p) : proc (p)
 {
     auto& st = proc.apvts;
-    for (int s : { (int) MelodySection, (int) ArpSection, (int) ChordSection, (int) BassSection, (int) RecordSection })
+    for (int s : { (int) MelodySection, (int) ArpSection, (int) ChordSection, (int) BassSection, (int) PadsSection, (int) DrumsSection, (int) RecordSection })
     {
         auto* sp = strips.add (new Strip());
         sp->section = s;
@@ -220,7 +222,7 @@ void MixerPanel::resized()
 {
     auto r = getLocalBounds().reduced (10, 8);
     // section strips on the left (about half), master on the right
-    auto stripArea = r.removeFromLeft (juce::jmin (r.getWidth() * 50 / 100, 5 * 150));
+    auto stripArea = r.removeFromLeft (juce::jmin (r.getWidth() * 58 / 100, strips.size() * 130));
     r.removeFromLeft (14);
     const int sw = stripArea.getWidth() / juce::jmax (1, strips.size());
     for (auto* sp : strips)
