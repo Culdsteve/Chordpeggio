@@ -31,6 +31,16 @@ Standalone app
   - You can submit the zip as a false positive at
     https://www.microsoft.com/wdsi/filesubmission
 
+New in v13
+  - Bells, plucked strings (harp, lute, dulcimer, harpsichord, pizzicato),
+    mallets and bright percussion now play on the modal synth everywhere:
+    presets, the dice and the sound menus. Switch "Modal Bells & Plucks" off
+    (top bar) for the older sounds.
+  - A Style menu beside ROLL ALL: Undead, Dungeon FX, Monster Lair, Royal
+    Court, Battle, Boss Fight, Tavern, Elven, Magic, Relaxing Ambient and more
+    (19 styles), or Random. Both dice roll in that style.
+  - 50 new themes for every style, and 49 new audio examples.
+
 New in v12
   - Two new kinds of synthesis in the built-in synth: Modal (struck bells,
     marimba, kalimba, music box, gongs, timpani) and Granular (cloud pads).

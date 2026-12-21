@@ -151,6 +151,8 @@ public:
     /** Sets every section's sound. */
     void setSynthParams (const cp::SynthParams& p, const juce::String& presetName = {});
     void setSectionSynth (int section, const cp::SynthParams& p, const juce::String& presetName = {});
+    /** v13: with "Modal Bells & Plucks" on, the modal version of a bell / pluck / bright percussion sound. */
+    juce::String preferredSound (const juce::String& name) const;
     /** Loads a synth preset by name into one section (-1 = every section). */
     bool setSectionSynthByName (int section, const juce::String& presetName);
     juce::String getSectionSynthName (int section) const { return sectionSynthNames[(size_t) juce::jlimit (0, cp::NumSections - 1, section)]; }

@@ -12,8 +12,8 @@ void set (ChordpeggioProcessor& p, const juce::String& id, float v)
 
 void synth (ChordpeggioProcessor& p, const char* name)
 {
-    for (auto& sp : synthPresets())
-        if (juce::String (sp.name) == name) { p.instrument.unload(); p.setSynthParams (sp.params, name); }
+    p.instrument.unload();
+    p.setSectionSynthByName (-1, name);   // v13: maps bells and plucks to the modal synth
 }
 
 int arpIndex (const char* name)
@@ -143,7 +143,8 @@ void resetToDefaults (ChordpeggioProcessor& p)
     // PLAY and LATCH are transport state, not part of a sound: changing preset keeps them as they are.
     for (auto* prm : p.getParameters())
         if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (prm))
-            if (r->getParameterID() != "play" && r->getParameterID() != "latch")
+            if (r->getParameterID() != "play" && r->getParameterID() != "latch"
+                && r->getParameterID() != "preferModal" && r->getParameterID() != "diceStyle")   // v13: preferences, not part of a sound
                 r->setValueNotifyingHost (r->getDefaultValue());
     p.setPattern (RecordSection, {});
     p.clearPatternExtras();   // v9: patterns 2..4 follow the new pattern 1 again, plain 1 2 3 4 order
@@ -683,7 +684,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { "Band - Silverwood", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 4); mel (p, "Silverwood"); arp (p, "Moonwell"); chords (p, "Silver Leaves");
             bass (p, "Fifth Below Pedal"); band (p, "Elven Flute", "Concert Harp", "Aurora Veil", "Harp Bass"); set (p, "bpm", 76); } },
-        { "Band - Sea Shanty", [] (ChordpeggioProcessor& p)
+        { "Band - Sea Shanty Crew", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "Sea Shanty Chorus"); arp (p, "Sails at Dawn"); chords (p, "Sky Pirates");
             bass (p, "Dotted March"); band (p, "Bard's Fiddle", "Lute", "Hurdy-Gurdy", "Tuba"); set (p, "bpm", 116); } },
         { "Royal - Coronation Trumpets", [] (ChordpeggioProcessor& p)
@@ -713,7 +714,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { "Percussion - Frame Drum Dance", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "Shepherd's Pipe"); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Sultan's Courtyard");
             drums (p, "Hand Drum Groove", "Medieval Folk Kit"); band (p, "Shepherd's Pipe", "Frame Drum Deep", "Tambourine", "Bodhran"); set (p, "bpm", 118); } },
-        { "Dungeon - Labyrinth", [] (ChordpeggioProcessor& p)
+        { "Dungeon - Labyrinth Depths", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "Labyrinth Turn"); arp (p, "Torch-Lit Stair"); chords (p, "Forgotten Catacomb");
             bass (p, "Crawling Dread"); band (p, "Bassoon Reedy", "Pizzicato", "Torchlit Corridors", "Contrabass Pizzicato"); set (p, "bpm", 80); } },
         { "Undead - Lich's Phylactery", [] (ChordpeggioProcessor& p)
@@ -725,7 +726,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { "Monster - Spider Queen", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 3); mel (p, "Spider Queen"); arp (p, "Creeping Shadow"); chords (p, "Wyvern Nest");
             bass (p, "Lurking Horror"); band (p, "Solo Violin", "Pizzicato", "Spider Den", "Low Strings"); set (p, "bpm", 88); } },
-        { "Monster - Troll Bridge", [] (ChordpeggioProcessor& p)
+        { "Monster - Troll Bridge Crossing", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 0); mel (p, "Ogre Stomp"); arp (p, "Beast Awakens"); chords (p, "Troll Bridge");
             bass (p, "Giant's Footfall"); band (p, "Bassoon Reedy", "War Toms", "Low Brass", "Tuba Section"); set (p, "bpm", 84); } },
         { "Treasure - Level Up", [] (ChordpeggioProcessor& p)
@@ -1364,7 +1365,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
           { fx (p, MelodySection, "Royal Brass Hall"); fx (p, ChordSection, "Warm Strings"); fx (p, DrumsSection, "Battle Drums"); } },
         { "SoundFont + FX - Final Boss", "Orchestra - Final Boss", [=] (ChordpeggioProcessor& p)
           { fx (p, BassSection, "Low Strings Weight"); fx (p, DrumsSection, "Battle Drums"); fx (p, ArpSection, "Concert Hall"); } },
-        { "SoundFont + FX - Sea Shanty Deck", "Band - Sea Shanty", [=] (ChordpeggioProcessor& p)
+        { "SoundFont + FX - Sea Shanty Deck", "Band - Sea Shanty Crew", [=] (ChordpeggioProcessor& p)
           { for (int s = 0; s < NumSections; ++s) fx (p, s, "Tavern Room"); } },
         { "SoundFont + FX - Werewolf Moonrise", "Monster Intro - Werewolf Moonrise", [=] (ChordpeggioProcessor& p)
           { fx (p, BassSection, "Low Strings Weight"); fx (p, DrumsSection, "Battle Drums"); fx (p, ArpSection, "Dungeon Echo"); } },
@@ -1562,6 +1563,127 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { "Song - Magical Library, Quiet Intro", "Cozy - Magical Library", nullptr, [=] (ChordpeggioProcessor& p) { songForm (p, 3); } },
     };
 
+
+    // ---- v13: themes for every dice style (monsters, dungeon FX, undead, royal, battle, ambient...), built on the
+    // modal bells and plucks, granular pads and song arrangements (tracks come in and drop out)
+    struct ThemeDef
+    {
+        int key, bpm;
+        const char *mel, *arp, *prog, *bass, *cnt, *cntSnd, *drm, *kit, *melSnd, *arpSnd, *padSnd, *bassSnd;
+        int arrangement;   // -1 = plays straight through
+        bool pad;
+    };
+    auto buildTheme = [=] (ChordpeggioProcessor& p, const ThemeDef& t)
+    {
+        scene (p, t.key, t.mel, t.arp, 1, t.prog, t.bass, t.melSnd, t.arpSnd, t.padSnd, t.bassSnd, (double) t.bpm);
+        if (t.cnt != nullptr) counter (p, t.cnt, t.cntSnd);
+        if (t.drm != nullptr) drums (p, t.drm, t.kit);
+        if (t.pad) set (p, "chordStyle", (float) (int) ChordStyle::Pad);
+        if (t.arrangement >= 0) songForm (p, t.arrangement);
+    };
+    const std::vector<V11> v13 = {
+        { "Undead - Lich King's Crypt", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 2, 84, "Lich King", "Lich Chimes", "Lich's Throne", "Crypt Pedal", "Necromancer's Chant", "Monks Low Chant", "Crypt Ritual", "Dungeon Percussion", "Monks' Chant", "Modal Church Bell", "Undead Choir", "Low Choir Bass", 2, true }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Dungeon Depth", 0.55f); } },
+        { "Undead - Dancing Skeletons", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 9, 132, "Skeleton Waltz", "Skeleton Xylophone", "Skeleton Dance", "Skeleton Shuffle", nullptr, nullptr, "Skeleton Clatter", "Dungeon Percussion", "Bassoon Reedy", "Modal Rosewood Xylophone", "Haunted Halls", "Modal Contrabass Pizzicato", 1, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Vintage Tape", 0.5f); } },
+        { "Undead - Vampire's Masquerade", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 4, 108, "Vampire's Ball", "Vampire Toccata", "Vampire Castle", "Vampire Waltz", "Weeping Viola", "Solo Cello Expressive", nullptr, nullptr, "Solo Violin", "Modal Harpsichord", "Vampire Castle Organ", "Cello & Bass Section", 7, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Wide Cinematic", 0.5f); harmony (p, MelodySection, HarmonyType::SixthBelow); } },
+        { "Undead - Phantom Ship", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 7, 92, "Ghost Ship", "Wraith Swirl", "Ghost Ship", "Deep Tide", nullptr, nullptr, "Wight Funeral Toll", "Dungeon Percussion", "Sirens Choir", "Modal Fog Bells", "Granular Ghost Whispers", "Sub Drone Bass", 3, true }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Dungeon Depth", 0.5f); } },
+        { "Dungeon FX - Dripping Cavern", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 1, 70, "Dripping Cavern", "Echoing Drips", "Echoing Depths", "Dripping Low", nullptr, nullptr, nullptr, nullptr, "FX Water Drip", "Modal Crystal Cave", "Dripping Cavern", "Sub Drone Bass", 2, true }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Dungeon Depth", 0.5f); } },
+        { "Dungeon FX - Treasure Vault", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 5, 88, "Treasure Room Door", "Coin Shower", "Treasure Vault", "Labyrinth Walk", "Treasure Shimmer", "FX Gem Sparkle", "Chains & Anvils", "Dungeon Percussion", "Modal Glass Bowl", "FX Gold Coins", "Dragon Hoard Glimmer", "Modal Contrabass Pizzicato", 1, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Crystal Shimmer", 0.45f); } },
+        { "Dungeon FX - Trap Room", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 10, 112, "Trap Room", "Distant Chains", "Iron Maiden Hall", "Iron Chains", "Chromatic Shadow", "Low Strings Ominous", "Monster Approach", "Dungeon Percussion", "FX Trap Trigger", "Modal Anvil", "Torchlit Corridor", "Cello & Bass Section", 4, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Punchy", 0.45f); } },
+        { "Dungeon FX - Hidden Rune Door", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 8, 76, "Sealed Door", "Secret Found", "Hidden Rune Door", "Deep Below", nullptr, nullptr, nullptr, nullptr, "FX Secret Passage", "Modal Rune Kalimba", "Glowing Moss Grotto", "Low Choir Bass", 7, true }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Dungeon Depth", 0.45f); } },
+        { "Dungeon FX - Torchlit Labyrinth", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 0, 96, "Labyrinth", "Torch Flicker", "Endless Corridors", "Labyrinth Walk", "Creeping Cellos", "Low Strings Ominous", "Dungeon Heartbeat", "Dungeon Percussion", "Oboe", "FX Torch Flicker", "Torchlit Corridors", "Modal Contrabass Pizzicato", 1, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Vintage Tape", 0.45f); } },
+        { "Monster - Troll Toll Bridge", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 2, 104, "Troll Stomp", "Troll Bridge", "Troll Bridge", "Troll Steps", "Monster Approaches", "Low Strings", "Monster Approach", "Medieval War Drums", "Bassoon Reedy", "Modal Marimba", "Goblin Warrens", "Tuba Section", 1, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Punchy", 0.5f); } },
+        { "Monster - Spider Queen's Nest", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 3, 120, "Spider Queen", "Spider Legs", "Spider Queen", "Creeping Bass", "Chromatic Shadow", "Tremolo Strings", "Ghoul Heartbeat", "Dungeon Percussion", "Solo Violin", "Modal Harpsichord", "Spider Den", "Modal Contrabass Pizzicato", 7, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Dungeon Depth", 0.5f); } },
+        { "Monster - Ogre Warlord", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 9, 96, "Ogre's Den", "Ogre Lumber", "Ogre Warlord", "Giant's Footsteps", "Horns Against", "Imperial Trombones", "Cyclops Rampage", "Medieval War Drums", "Low Brass", "Cello Ostinato Marcato", "Battle Choir", "Modal Concert Timpani", 4, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Epic Loud", 0.5f); } },
+        { "Monster - Wyvern Peaks", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 7, 138, "Wyvern Flight", "Wyvern Dive", "Wyvern Peaks", "Thundering Hooves", "Charging Cellos", "Low Strings", "Battle Drive", "Orchestral Battle Kit", "French Horns", "Spiccato Strings", "Heroic Strings Octaves", "Cello & Bass Section", 2, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Wide Cinematic", 0.5f); } },
+        { "Monster - Minotaur's Maze", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 11, 108, "Minotaur Maze", "Beast Stalking", "Catacombs", "Labyrinth Walk", "Monster Approaches", "Low Strings Ominous", "Siege Pound", "Medieval War Drums", "War Horns", "Modal Anvil", "Abyssal Rumble", "Tuba Section", 1, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Punchy", 0.5f); } },
+        { "Monster - Hydra Battle", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 2, 148, "Hydra Heads", "Dragon's Breath", "Hydra Battle", "Boss Riff", "War Choir Counter", "Battle Choir", "Boss Battle", "Orchestral Battle Kit", "Heroic Lead", "Spiccato Strings", "Battle Choir", "Low Brass", 4, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Epic Loud", 0.6f); harmony (p, MelodySection, HarmonyType::FifthAbove); } },
+        { "Monster - Kraken from the Deep", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 5, 90, "Beast Approaches", "Kraken Rising", "Kraken's Deep", "Abyss Rumble", nullptr, nullptr, "Epic Toms", "Orchestral Battle Kit", "Wyrm Cello", "Modal Temple Gong", "Granular Dark Nebula", "Sub Drone Bass", 2, true }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Dungeon Depth", 0.55f); } },
+        { "Monster - Golem Awakens", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 4, 92, "The Golem Rises", "Golem Awakens", "Stone Golem", "Golem Steps", nullptr, nullptr, "Golem Footfalls", "Medieval War Drums", "Low Brass", "Modal Steel Plate Clang", "Ancient Drone", "Modal Concert Timpani", 2, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Epic Loud", 0.45f); } },
+        { "Monster - Werewolf Moonrise", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 9, 126, "Howl at the Moon", "Werewolf Moonrise", "Werewolf Hunt", "Werewolf Chase Bass", "Creeping Cellos", "Low Strings Ominous", "Werewolf Pounce", "Orchestral Battle Kit", "Solo Cello", "Spiccato Strings", "Witchlight Pad", "Cello & Bass Section", 7, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Punchy", 0.5f); } },
+        { "Monster - Lizardmen Ambush", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 6, 118, "Lizardman Warcry", "Lizardmen Ambush", "Lizardmen Swamp", "Swamp Slither Bass", nullptr, nullptr, "Lizardmen Drums", "Medieval Folk Kit", "Bassoon Reedy", "Modal Marimba", "Swamp Mist Pad", "Modal Contrabass Pizzicato", 6, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Vintage Tape", 0.5f); } },
+        { "Monster - Cyclops Cave", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 0, 100, "Cyclops Charge", "Cyclops Stomp", "Cyclops Cave", "Giant's Footfall", "Horns Against", "Imperial Trombones", "Cyclops Rampage", "Medieval War Drums", "Low Brass", "Low Strings", "Abyssal Rumble", "Modal Concert Timpani", 4, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Epic Loud", 0.5f); } },
+        { "Monster - Gorgon's Lair", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 3, 96, "Gorgon's Stare", "Gorgon Serpents", "Gorgon's Lair", "Gorgon Coil Bass", nullptr, nullptr, "Gorgon Rattle", "Dungeon Percussion", "Oboe", "Modal Glass Bowl", "Dark Matter Pad", "Cello & Bass Section", 7, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Dungeon Depth", 0.5f); } },
+        { "Monster - Treant Awakening", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 7, 76, "Treant's Slow Song", "Treant Awakening", "Oaken Treant", "Treant Roots", nullptr, nullptr, "Treant Footsteps", "Medieval War Drums", "Wyrm Cello", "Modal Kantele", "Ancient Oak Pad", "Low Choir Bass", 2, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Wide Cinematic", 0.5f); } },
+        { "Monster - Dragon's Hoard Fury", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 2, 144, "Dragon's Fury", "Dragon Fire", "Dragon's Lair", "Siege Hammer", "War Choir Counter", "Battle Choir", "Boss Battle", "Orchestral Battle Kit", "War Horns", "Spiccato Strings", "Battle Choir", "Tuba Section", 1, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Epic Loud", 0.6f); } },
+        { "Monster - Swamp Bog Lurker", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 5, 88, "Bog Lurker", "Swamp Bubbles", "Swamp Creature", "Swamp Creep", nullptr, nullptr, "Swamp Thump", "Dungeon Percussion", "Bassoon", "FX Potion Bubble", "Swamp Mist Pad", "Sub Drone Bass", 7, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Vintage Tape", 0.5f); } },
+        { "Royal - Coronation Day", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 2, 100, "Coronation Theme", "Coronation", "Grand Coronation", "Coronation Steps", "Herald's Answer", "French Horns", "Coronation Timpani", "Marching Army Kit", "Royal Trumpets", "Modal Tubular Bells", "Coronation Organ", "Tuba", 2, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Wide Cinematic", 0.5f); harmony (p, MelodySection, HarmonyType::ThirdAbove); } },
+        { "Royal - Midnight Ballroom", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 7, 112, "Noble Court Dance", "Ballroom Glide", "Palace Ballroom", "Minuet Bass", "Queen's Viola", "Violins Legato", nullptr, nullptr, "Solo Violin", "Modal Harpsichord", "Court Strings", "Modal Contrabass Pizzicato", 7, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Bright & Clear", 0.45f); } },
+        { "Royal - Queen's Garden Party", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 5, 92, "Queen's Grace", "Queen's Garden", "Queen's Garden", "Stately Walk", "Processional Bassoon", "Bassoon", nullptr, nullptr, "Flute", "Modal Concert Harp", "Court Strings", "Cello & Bass Section", 1, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Polish", 0.45f); } },
+        { "Royal - Knight's Tournament Day", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 10, 126, "Herald of the Crown", "Herald Calls", "Royal Tournament", "Royal March", "Horn Echo Fanfare", "French Horns", "Knight's Tournament", "Marching Army Kit", "Fanfare Trumpets Bright", "Spiccato Strings", "Royal Brass Ensemble", "Tuba Section", 1, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Epic Loud", 0.45f); harmony (p, MelodySection, HarmonyType::FifthAbove); } },
+        { "Battle - Siege of the Citadel", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 9, 140, "Siege March", "Siege Engine", "Siege of the Citadel", "Siege Hammer", "Low Strings Brace", "Low Strings", "Siege Pound", "Medieval War Drums", "War Horns", "Cello Ostinato Marcato", "Battle Choir", "Modal Concert Timpani", 2, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Epic Loud", 0.55f); } },
+        { "Battle - Lancers at Full Gallop", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 2, 156, "Charge!", "Cavalry Charge", "Cavalry Charge", "Cavalry", "Horn Stabs Against", "French Horns", "Cavalry Gallop", "Orchestral Battle Kit", "Fanfare Trumpets Bright", "Spiccato Strings", "Heroic Strings Octaves", "Cello & Bass Section", 4, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Punchy", 0.55f); rhythm (p, ChordSection, "Gallop"); } },
+        { "Boss - The Dark Lord Rises", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 1, 150, "Boss Theme", "Demon Lord", "The Dark Lord Rises", "Boss Phase Two", "War Choir Counter", "Imperial Trombones", "Boss Battle", "Orchestral Battle Kit", "Battle Choir", "Pipe Organ", "Dark Cathedral", "Low Brass", 1, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Epic Loud", 0.6f); } },
+        { "Heroic - Legend Begins", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 0, 112, "Legend Begins", "Journey Begins", "Legend Reborn", "Running Bass", "Rising Answer", "Violins Legato", "Heroic Halftime", "Orchestral Battle Kit", "French Horns", "Modal Concert Harp", "String Ensemble", "Cello & Bass Section", 2, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Wide Cinematic", 0.5f); } },
+        { "Tavern - Mead Hall Night", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 7, 138, "One More Round", "Tankard Strum", "Mead Hall Chorus", "Oompah Tavern", "Squeezebox Answer", "Goblin Squeezebox", "Mead Hall Thump", "Medieval Folk Kit", "Tavern Fiddle", "Modal Lute Bright", "Tavern Accordion", "Modal Contrabass Pizzicato", 2, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Warm & Full", 0.5f); } },
+        { "Village - Harvest Festival", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 2, 120, "Harvest Dance", "Maypole Dance", "Harvest Festival", "Folk Bounce", "Second Recorder", "Recorder", "Market Day", "Medieval Folk Kit", "Tin Whistle", "Modal Hammered Dulcimer", "Hurdy-Gurdy Drone", "Modal Harp Bass", 1, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Warm & Full", 0.45f); } },
+        { "Elven - Moon Elf Sanctum", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 4, 84, "Moonlit Grove Song", "Moonwell", "Moon Elf Sanctum", "Floating Fifths", "Moonlight Descant", "Elven Voices", "Faerie Tambourine", "Medieval Folk Kit", "Elven Alto Flute", "Modal Moon Harp", "Granular Elven Breath", "Modal Harp Bass", 2, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Crystal Shimmer", 0.5f); } },
+        { "Magic - Wizard's Tower", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 9, 100, "Wizard's Tower", "Arcane Tower", "Wizard's Tower", "Library Steps Bass", "Treasure Shimmer", "Modal Glockenspiel", "Library Clock", "Medieval Folk Kit", "Clarinet", "Modal Celesta", "Sorcerer's Haze", "Modal Contrabass Pizzicato", 7, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Crystal Shimmer", 0.5f); } },
+        { "Magic - Spell Duel", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 11, 132, "Arcane Theme", "Arcane Missiles", "Arcane Ritual", "Driving Eighths", "Chromatic Shadow", "Tremolo Strings", "Trailer Hits", "Orchestral Battle Kit", "Ethereal Choir", "FX Arcane Missile", "Granular Shimmer Cloud", "Low Brass", 4, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Wide Cinematic", 0.5f); } },
+        { "Cutscene - Prophecy Revealed", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 2, 76, "The Prophecy", "Slow Revelation", "Prophecy Revealed", "Cutscene Swell", "Memory Theme", "Violins Legato", "Cinematic Build", "Orchestral Battle Kit", "Boy Soprano", "Modal Celesta", "Celestial Choir Pad", "Low Choir Bass", 2, true }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Wide Cinematic", 0.55f); } },
+        { "Ambient - Crystal Grotto", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 4, 64, nullptr, "Glowing Crystals", "Crystal Grotto", "Slow Tide", nullptr, nullptr, nullptr, nullptr, "Elven Alto Flute", "Modal Crystal Chimes", "Granular Aurora Pad", "Sub Drone Bass", -1, true }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Crystal Shimmer", 0.45f); } },
+        { "Ambient - Starlit Camp", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 9, 62, "Drifting Clouds", "Starlight Drift", "Starlit Camp", "Ambient Root Swell", nullptr, nullptr, nullptr, nullptr, "Elven Alto Flute", "Modal Kalimba", "Granular Frozen Choir", "Modal Harp Bass", -1, true }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Soft Ambient", 0.5f); } },
+        { "Ambient - Temple Garden Rain", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 7, 66, nullptr, "Fountain Ripples", "Temple Garden", "Soft Root Fifth", nullptr, nullptr, "Ambient Mallet Pulse", "Medieval Folk Kit", "Flute", "Modal Glass Bowl", "Granular Time Stop", "Sub Drone Bass", -1, true }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Soft Ambient", 0.5f); } },
+        { "Ambient - Frozen Peaks", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 11, 60, "Frozen Path", "Ice Palace", "Frozen Peaks", "Deep Tide", nullptr, nullptr, nullptr, nullptr, "Shepherd's Pipe", "Modal Glockenspiel", "Frost Bloom Pad", "Low Choir Bass", -1, true }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Crystal Shimmer", 0.5f); } },
+        { "Ambient - Ancient Ruins Dusk", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 2, 58, nullptr, "Ancient Pulse", "Misty Ruins", "Distant Tolling", nullptr, nullptr, nullptr, nullptr, "Flute", "Modal Singing Bowl", "Ancient Ruins Pad", "Sub Drone Bass", -1, true }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Soft Ambient", 0.5f); } },
+        { "Cozy - Potion Shop", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 0, 96, "Potion Brewing", "Merchant's Jingle", "Loot Shop", "Shopkeeper Stroll", "Library Whisper", "Bassoon", "Shop Bell Shuffle", "Medieval Folk Kit", "Clarinet", "Modal Music Box", "Library Dust Pad", "Modal Contrabass Pizzicato", 1, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Warm & Full", 0.5f); } },
+        { "Treasure - Quest Complete Fanfare", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 7, 120, "Quest Complete", "Golden Hoard", "Triumphant Return", "Royal Steps", "Victory Descant", "French Horns", "Fanfare Snare Roll", "Marching Army Kit", "Victory Brass", "Modal Glockenspiel", "Royal Brass Ensemble", "Tuba", 2, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Bright & Clear", 0.5f); } },
+        { "Sea - Sails at Dawn", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 2, 110, "Sea Shanty", "Sails at Dawn", "Open Sea", "Jig Bass", "Sky Ship Descant", "Flute", "Airship Deck", "Medieval Folk Kit", "Bard's Fiddle", "Modal Kantele", "Ocean of Stars", "Cello & Bass Section", 1, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Wide Cinematic", 0.45f); } },
+        { "Sorrow - Fallen Comrade", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 9, 66, "Fallen Hero's Lament", "Lullaby Harp", "Fallen Comrade", "Root Swell", "Requiem Line", "Violins Legato", nullptr, nullptr, "Solo Cello", "Modal Concert Harp", "Hall Strings Soft", "Cello & Bass Section", -1, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Soft Ambient", 0.5f); } },
+        { "Baroque - Fugue for the Court", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 2, 104, "Little Fugue", "Toccata Run", "Circle of Fifths Prelude", "Walking Continuo", "Imitation at the Fifth", "Violins Legato", nullptr, nullptr, "Baroque Recorder", "Modal Harpsichord", "Chamber Organ", "Cello & Bass Section", 7, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Bright & Clear", 0.45f); } },
+        { "Desert - Silk Road Caravan", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 4, 104, "Desert Caravan", "Silk Road Caravan", "Sultan's Palace", "Lute Bass", nullptr, nullptr, "Folk Dance", "Medieval Folk Kit", "Oboe", "Modal Hammered Dulcimer", "Desert Tomb Pad", "Modal Contrabass Pizzicato", 1, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Warm & Full", 0.5f); } },
+        { "Spooky - Witch's Cauldron Night", nullptr, [=] (ChordpeggioProcessor& p) { buildTheme (p, { 9, 100, "Witch's Brew", "Witch's Cauldron", "Witch's Hut", "Cauldron Bubble Bass", "Witch's Cackle Answer", "Bassoon", "Witch's Hut Knocks", "Dungeon Percussion", "Glass Harmonica", "Modal Celesta", "Witchlight Pad", "Modal Contrabass Pizzicato", 2, false }); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Vintage Tape", 0.5f); } },
+    };
+
     static const std::vector<FactoryPreset> all = [&]
     {
         std::vector<FactoryPreset> v;
@@ -1579,7 +1701,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
             auto post = e.post;
             v.push_back ({ e.name, [base, post] (ChordpeggioProcessor& p) { base (p); post (p); } });
         }
-        for (auto* list : { &v11, &v12 })
+        for (auto* list : { &v11, &v12, &v13 })
         for (auto& e : *list)
         {
             std::function<void (ChordpeggioProcessor&)> base;
@@ -1616,8 +1738,8 @@ juce::String randomSound (ChordpeggioProcessor& p, int section, std::initializer
     // a VST plays this section (its own or the shared one): the dice leave the instrument alone
     if (p.sectionUsesVst (section)) return "keeps " + p.sectionSoundLabel (section);
     auto* sp = pool[(size_t) irand (rng, 0, (int) pool.size() - 1)];
-    p.setSectionSynth (section, sp->params, sp->name);
-    return sp->name;
+    p.setSectionSynthByName (section, sp->name);   // v13: bells and plucks on the modal synth
+    return p.getSectionSynthName (section);
 }
 
 void randomKnobs (ChordpeggioProcessor& p, int section, std::mt19937& rng)
@@ -1641,29 +1763,318 @@ bool inCat (const char* cat, std::initializer_list<const char*> cats)
     for (auto* c : cats) if (juce::String (cat) == c) return true;
     return false;
 }
+
+// ---- v13: dice styles. Each style says which categories each track's patterns come from, which sounds
+// play them ('|' separated: a synth category or a sound name), the tempo range and the enhancer flavour.
+struct DiceStyle
+{
+    const char* name;
+    const char *mel, *cnt, *arp, *prog, *bass, *drums;          // pattern categories
+    const char *melSnd, *arpSnd, *padSnd, *bassSnd, *cntSnd;    // sounds
+    const char* kits;                                           // drum kits ("" = no drums)
+    int bpmLo, bpmHi;
+    const char* enh;
+    float pMel, pCnt, pBass, pDrums, pPad;                      // chance each track plays; chance of a held pad
+};
+
+const std::vector<DiceStyle>& diceStyles()
+{
+    static const std::vector<DiceStyle> s = {
+        { "Random (any style)", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, 66, 156, nullptr, 1, 1, 1, 1, 0 },
+        { "Undead & Haunted",
+          "Undead & Haunted|Spooky & Cursed", "Dungeon & Dark|Spooky & Cursed|Sorrow & Lament", "Dungeon & Undead|Spooky & Undead|Choir & Chant",
+          "Dungeon & Undead|Spooky & Undead", "Undead & Haunted|Undead & Monsters|Sustained & Pedal", "Dungeon & Undead|Spooky & Undead",
+          "Monks' Chant|Sirens Choir|Oboe|Solo Cello|Glass Harmonica|Bassoon Reedy",
+          "Modal Fog Bells|Modal Bone Chimes|Modal Church Bell|Modal Glass Bowl|Modal Harpsichord|Modal Music Box|Tremolo Strings",
+          "Undead Choir|Crypt Wind|Haunted Halls|Lich Throne|Catacomb Drone|Granular Ghost Whispers|Granular Dark Nebula",
+          "Low Choir Bass|Sub Drone Bass|Cello & Bass Section|Modal Contrabass Pizzicato",
+          "Solo Cello Expressive|Low Strings Ominous|Bassoon|FX Ghoul Moan|FX Wight Whisper",
+          "Dungeon Percussion", 60, 96, "Dungeon Depth|Vintage Tape", 0.85f, 0.5f, 0.8f, 0.55f, 0.5f },
+        { "Dungeon FX",
+          "Dungeon Motifs|Treasure & Victory", "Dungeon & Dark", "Dungeon Ambience|Dark & Dungeon|Treasure & Loot",
+          "Dungeon Ambience|Dark & Dungeon|Drones", "Dungeon & Dark|Sustained & Pedal", "Dungeon & Undead",
+          "Treasure & Dungeon FX|Modal Glass Bowl|Modal Crystal Chimes|Oboe",
+          "Treasure & Dungeon FX|Modal Crystal Cave|Modal Bone Chimes|Modal Rune Kalimba|Modal Kalimba",
+          "Dungeon Depths|Dripping Cavern|Torchlit Corridor|Echoing Cavern Wind|Glowing Moss Grotto|Underground Lake|Granular Dust Motes|Granular Glass Rain",
+          "Sub Drone Bass|Low Choir Bass|Modal Contrabass Pizzicato",
+          "Treasure & Dungeon FX|Low Strings Ominous",
+          "Dungeon Percussion", 56, 92, "Dungeon Depth|Crystal Shimmer", 0.6f, 0.5f, 0.6f, 0.4f, 0.7f },
+        { "Monster Lair",
+          "Monster Lair|Monster Intros", "Dungeon & Dark|Battle Counterlines", "Monster Lair|Monster Intros|Battle & Boss",
+          "Monster Lair|Monster Intros|Boss", "Monster Lair|Undead & Monsters|Battle Ostinato", "Monster Intros|Battle & War",
+          "Low Brass|War Horns|Wyrm Cello|Bassoon Reedy|Monster & Undead FX",
+          "Spiccato Strings|Cello Ostinato Marcato|Modal Anvil|Modal Temple Gong|Low Strings Ominous|Monster & Undead FX",
+          "Abyssal Rumble|Spider Den|Goblin Warrens|Dark Matter Pad|Swamp Mist Pad|Granular Dark Nebula|Battle Choir",
+          "Tuba Section|Cello & Bass Section|Sub Drone Bass|Modal Concert Timpani",
+          "Imperial Trombones|Low Strings|Monster & Undead FX",
+          "Medieval War Drums|Orchestral Battle Kit|Dungeon Percussion", 84, 140, "Punchy|Epic Loud|Dungeon Depth", 0.9f, 0.5f, 0.9f, 0.85f, 0.3f },
+        { "Spooky & Cursed",
+          "Spooky & Cursed|Undead & Haunted", "Spooky & Cursed|Sorrow & Lament", "Spooky & Cursed|Spooky & Undead|Celesta & Music Box",
+          "Spooky & Cursed|Spooky & Undead|Magic & Mystery", "Spooky & Cursed|Undead & Haunted", "Spooky & Cursed|Spooky & Undead",
+          "Glass Harmonica|Solo Violin|Oboe|Sirens Choir|FX Witch Cauldron",
+          "Modal Music Box|Modal Celesta|Modal Glockenspiel|Modal Harpsichord|Modal Spirit Bells|Wisp Lantern Glass",
+          "Witchlight Pad|Swamp Mist Pad|Haunted Halls|Ghostly Whispers|Granular Ghost Whispers|Sorcerer's Haze",
+          "Modal Contrabass Pizzicato|Sub Drone Bass|Cello & Bass Section",
+          "Bassoon|Solo Cello Expressive|Tremolo Strings",
+          "Dungeon Percussion", 72, 120, "Vintage Tape|Dungeon Depth", 0.9f, 0.5f, 0.8f, 0.6f, 0.3f },
+        { "Royal Court",
+          "Royal Fanfares|Baroque", "Royal & Noble|Heroic Counterlines", "Royal Court|Brass & Fanfare|Baroque",
+          "Kingdom & Royal|Royal Pageantry", "Marching & Royal|Courtly Dances", "Marching & Royal|Royal & Ceremonial",
+          "Royal Trumpets|Trumpet Herald|French Horns|Solo Violin|Knight's Horn",
+          "Modal Harpsichord|Court Strings|Modal Concert Harp|Spiccato Strings|Modal Tubular Bells",
+          "Court Strings|Coronation Organ|String Ensemble|Royal Brass Ensemble|Cathedral Choir",
+          "Cello & Bass Section|Tuba|Modal Contrabass Pizzicato",
+          "French Horns|Imperial Trombones|Horn Section Warm|Violins Legato",
+          "Marching Army Kit", 84, 120, "Wide Cinematic|Bright & Clear|Polish", 0.95f, 0.6f, 0.85f, 0.75f, 0.2f },
+        { "Battle & War",
+          "Battle Calls|Heroes & Battle|Heroic Themes", "Battle Counterlines", "Battle Rhythms|Battle & Boss|Strings Ostinato",
+          "War & Battle|Battle", "Battle Ostinato|Gallop & Chase", "Battle & War|Battle Drums",
+          "War Horns|Fanfare Trumpets Bright|Heroic Lead|French Horns|Battle Choir",
+          "Spiccato Strings|Cello Ostinato Marcato|Epic Brass Stabs|Modal Anvil|Low Strings",
+          "Battle Choir|Heroic Strings Octaves|Royal Brass Ensemble|Brass Swell|String Ensemble",
+          "Tuba Section|Cello & Bass Section|Modal Concert Timpani|Low Brass",
+          "Imperial Trombones|French Horns|Low Strings",
+          "Orchestral Battle Kit|Medieval War Drums", 120, 160, "Epic Loud|Punchy", 0.95f, 0.6f, 0.95f, 0.95f, 0.1f },
+        { "Boss Fight",
+          "Monster Intros|Battle Calls", "Battle Counterlines|Dungeon & Dark", "Battle & Boss",
+          "Boss", "Battle Ostinato|Undead & Monsters", "Battle Drums|Monster Intros",
+          "Battle Choir|War Horns|Low Brass|Pipe Organ|Solo Violin",
+          "Spiccato Strings|Tremolo Strings|Modal Anvil|Pipe Organ|Epic Brass Stabs",
+          "Dark Cathedral|Vampire Castle Organ|Battle Choir|Lich Throne|Granular Dark Nebula",
+          "Tuba Section|Sub Drone Bass|Modal Concert Timpani",
+          "Imperial Trombones|Low Strings Ominous",
+          "Orchestral Battle Kit|Medieval War Drums", 130, 170, "Epic Loud|Dungeon Depth", 0.95f, 0.6f, 0.95f, 0.95f, 0.1f },
+        { "Heroic Adventure",
+          "Heroic Themes|Cutscene Themes", "Heroic Counterlines|Wonder & Adventure", "Overworld & Adventure|Strings Ostinato|Harp & Lyre",
+          "Adventure & Overworld|Heroic", "Walking & Folk|Marching & Royal|Gallop & Chase", "Adventure|Cinematic",
+          "Heroic Lead|French Horns|Solo Horn Call|Violins Legato|Elven Flute",
+          "Modal Concert Harp|Modal Pizzicato|Spiccato Strings|Modal Marimba|Modal Celesta",
+          "String Ensemble|Heroic Strings Octaves|Sunrise Over the Kingdom|Cutscene Strings Swell|Horn Section Warm",
+          "Cello & Bass Section|Modal Contrabass Pizzicato|Tuba",
+          "French Horns|Violins Legato|Flute|Clarinet",
+          "Orchestral Battle Kit|Marching Army Kit", 96, 140, "Wide Cinematic|Bright & Clear|Polish", 0.95f, 0.6f, 0.9f, 0.8f, 0.2f },
+        { "Tavern & Village",
+          "Tavern & Village|Shops & Merchants", "Tavern & Village", "Tavern|Lute & Bard|Medieval Dances|Town & Village",
+          "Tavern|Peaceful & Village|Medieval & Modal", "Walking & Folk|Tavern & Village|Courtly Dances", "Tavern|Tavern & Folk",
+          "Tavern Fiddle|Bard's Fiddle|Tin Whistle|Recorder|Shepherd's Pipe|Tavern Accordion",
+          "Modal Lute|Modal Lute Bright|Modal Mandolin|Modal Hammered Dulcimer|Modal Kantele",
+          "Tavern Accordion|Hurdy-Gurdy Drone|Fireside Piano|Hearthfire Pad|Bagpipe Drone",
+          "Modal Contrabass Pizzicato|Cello & Bass Section|Modal Harp Bass",
+          "Tavern Fiddle|Recorder|Bassoon|Goblin Squeezebox",
+          "Medieval Folk Kit", 100, 150, "Warm & Full|Vintage Tape", 0.95f, 0.55f, 0.85f, 0.85f, 0.1f },
+        { "Elven & Mystic",
+          "Elven & Mystic|Elven Forest", "Elven & Mystic", "Elven & Mystic|Harp & Lyre|Sea, Sky & Ice",
+          "Mystic & Elven|Wonder & Magic", "Sustained & Pedal|Ambient & Cutscene", "Rest & Respite|Adventure",
+          "Elven Flute|Elven Alto Flute|Elven Voices|Sylvan Panpipes|Faerie Ocarina",
+          "Modal Moon Harp|Modal Elven Lute|Modal Crystal Lyre|Modal Elven Zither|Modal Fairy Dulcimer|Modal Celesta",
+          "Elven Pad|Faerie Glow Pad|Elysian Fields Pad|Ancient Oak Pad|Granular Elven Breath|Granular Aurora Pad|Elven Voices",
+          "Modal Harp Bass|Cello & Bass Section|Sub Drone Bass",
+          "Elven Alto Flute|Hall Strings Soft|Clarinet",
+          "Medieval Folk Kit", 72, 110, "Crystal Shimmer|Wide Cinematic|Soft Ambient", 0.9f, 0.5f, 0.6f, 0.35f, 0.5f },
+        { "Magic & Spells",
+          "Magic & Spells|Elven & Mystic", "Wonder & Adventure|Elven & Mystic", "Magic FX|Celesta & Music Box",
+          "Magic & Mystery|Wonder & Magic", "Sustained & Pedal|Ambient & Cutscene", "Cinematic|Rest & Respite",
+          "Magic Sound Effects|Modal Crystal Chimes|Elven Voices|Wisp Lantern Glass",
+          "Magic Sound Effects|Spells & Combat FX|Modal Glockenspiel|Modal Crystal Cave|Modal Spirit Bells",
+          "Sorcerer's Haze|Shimmer Pad|Dreamweaver Pad|Granular Shimmer Cloud|Granular Time Stop|Starfall Pad",
+          "Sub Drone Bass|Modal Harp Bass|Low Choir Bass",
+          "Ethereal Choir|Elven Alto Flute|FX Magical Aura",
+          "Dungeon Percussion", 70, 120, "Crystal Shimmer|Wide Cinematic", 0.8f, 0.5f, 0.6f, 0.4f, 0.5f },
+        { "Cutscene & Cinematic",
+          "Cutscene Themes|Laments & Lullabies", "Ambient & Cutscene|Wonder & Adventure", "Ambient & Cutscene|Strings Ostinato",
+          "Cutscene & Ambient", "Ambient & Cutscene|Sustained & Pedal", "Cinematic",
+          "Solo Cello|Solo Violin|Boy Soprano|Solo Horn Call|Ethereal Choir",
+          "Modal Concert Harp|Modal Celesta|Spiccato Strings|Modal Moon Harp",
+          "Cutscene Strings Swell|Memory Flashback|Dream Sequence|Celestial Choir Pad|Ocean of Stars|Granular Aurora Pad",
+          "Cello & Bass Section|Low Choir Bass|Sub Drone Bass",
+          "Violins Legato|French Horns|Ethereal Choir",
+          "Orchestral Battle Kit", 64, 100, "Wide Cinematic|Soft Ambient", 0.9f, 0.55f, 0.75f, 0.4f, 0.5f },
+        { "Relaxing Ambient",
+          "Relaxing Ambient|Rest & Respite|Laments & Lullabies", "Relaxing Ambient|Rest & Respite|Ambient & Cutscene",
+          "Relaxing Ambient|Ambient & Cutscene|Rest & Respite", "Relaxing Ambient|Rest & Respite|Cutscene & Ambient",
+          "Relaxing Ambient|Ambient & Cutscene|Sustained & Pedal", "",
+          "Elven Alto Flute|Flute|Hall Strings Soft|Ethereal Choir",
+          "Modal Kalimba|Modal Concert Harp|Modal Music Box|Modal Glass Bowl|Modal Crystal Chimes|Modal Kantele",
+          "Calm Horizon Pad|Granular Aurora Pad|Granular Frozen Choir|Granular Time Stop|Elysian Fields Pad|Sunbeam Pad|Fountain Mist Pad|Warm Analog Pad",
+          "Sub Drone Bass|Modal Harp Bass",
+          "Elven Alto Flute|Hall Strings Soft",
+          "", 56, 80, "Soft Ambient|Crystal Shimmer", 0.55f, 0.3f, 0.4f, 0.0f, 0.9f },
+        { "Cozy & Magical",
+          "Cozy & Magical|Shops & Merchants|Laments & Lullabies", "Cozy & Magical|Rest & Respite", "Cozy & Magical|Celesta & Music Box|Town & Village",
+          "Cozy & Magical|Peaceful & Village|Rest & Respite", "Cozy & Magical|Walking & Folk", "Rest & Respite|Tavern & Folk",
+          "Elven Flute|Clarinet|Bassoon|Faerie Ocarina|Recorder",
+          "Modal Celesta|Modal Music Box|Modal Kalimba|Modal Marimba|Modal Glockenspiel|Modal Lute",
+          "Hearthfire Pad|Library Dust Pad|Fireside Piano|Warm Analog Pad|Granular Elven Breath",
+          "Modal Contrabass Pizzicato|Modal Harp Bass",
+          "Bassoon|Clarinet|Hall Strings Soft",
+          "Medieval Folk Kit", 80, 112, "Warm & Full|Soft Ambient", 0.9f, 0.5f, 0.8f, 0.5f, 0.3f },
+        { "Treasure & Victory",
+          "Treasure & Victory|Royal Fanfares", "Heroic Counterlines|Royal & Noble", "Treasure & Loot|Brass & Fanfare|Celesta & Music Box",
+          "Treasure & Loot|Heroic", "Marching & Royal", "Royal & Ceremonial|Marching & Royal",
+          "Victory Brass|Royal Trumpets|Fanfare Trumpets Bright|Modal Glockenspiel",
+          "Modal Glockenspiel|Modal Celesta|FX Gold Coins|FX Gem Sparkle|Modal Crystal Chimes|Modal Concert Harp",
+          "Royal Brass Ensemble|String Ensemble|Celestial Choir Pad|Brass Swell",
+          "Tuba|Cello & Bass Section",
+          "French Horns|Imperial Trombones",
+          "Marching Army Kit|Orchestral Battle Kit", 100, 140, "Bright & Clear|Epic Loud", 0.95f, 0.5f, 0.85f, 0.8f, 0.2f },
+        { "Sea, Sky & Travel",
+          "Sea & Travel|Heroic Themes", "Wonder & Adventure", "Sea, Sky & Ice|Overworld & Adventure",
+          "Sea, Sky & Ice|Adventure & Overworld", "Walking & Folk|Sustained & Pedal", "Adventure",
+          "Tin Whistle|Bard's Fiddle|Solo Horn Call|Flute|Shepherd's Pipe",
+          "Modal Concert Harp|Modal Kantele|Modal Hammered Dulcimer|Modal Pizzicato",
+          "Ocean of Stars|Frozen Wastes|Frost Bloom Pad|Misty Vale|String Ensemble",
+          "Cello & Bass Section|Modal Contrabass Pizzicato",
+          "French Horns|Clarinet|Violins Legato",
+          "Medieval Folk Kit|Orchestral Battle Kit", 88, 126, "Wide Cinematic|Bright & Clear", 0.95f, 0.5f, 0.8f, 0.6f, 0.3f },
+        { "Sorrow & Lament",
+          "Laments & Lullabies", "Sorrow & Lament", "Rest & Respite|Ambient & Cutscene|Harp & Lyre",
+          "Sorrow & Lament", "Sustained & Pedal", "",
+          "Solo Cello|Solo Violin|Boy Soprano|Oboe|Elven Alto Flute",
+          "Modal Concert Harp|Modal Music Box|Modal Moon Harp|Modal Glass Bowl",
+          "Sorrowful Wind|Hall Strings Soft|Memory Flashback|Velvet Twilight Pad|Granular Frozen Choir",
+          "Cello & Bass Section|Low Choir Bass",
+          "Solo Cello Expressive|Violins Legato|Clarinet",
+          "", 56, 84, "Soft Ambient|Wide Cinematic", 0.95f, 0.6f, 0.6f, 0.0f, 0.5f },
+        { "Baroque & Court Dance",
+          "Baroque", "Baroque", "Baroque|Medieval Dances",
+          "Baroque|Medieval & Modal", "Baroque|Courtly Dances", "Baroque|Tavern & Folk",
+          "Baroque Recorder|Solo Violin|Oboe|Baroque Strings",
+          "Modal Harpsichord|Baroque Strings|Modal Lute",
+          "Baroque Strings|Chamber Organ|Court Strings",
+          "Cello & Bass Section|Modal Contrabass Pizzicato",
+          "Bassoon|Baroque Recorder|Violins Legato",
+          "Medieval Folk Kit", 90, 128, "Bright & Clear|Polish", 0.95f, 0.7f, 0.9f, 0.3f, 0.1f },
+        { "Distant Lands & Desert",
+          "Sea & Travel|Elven & Mystic|Cutscene Themes", "Wonder & Adventure", "Distant Lands",
+          "Distant Lands|Medieval & Modal", "Walking & Folk|Sustained & Pedal", "Percussion|Adventure",
+          "Oboe|Shepherd's Pipe|Dragonbone Flute|Sirens Choir|Solo Violin",
+          "Modal Hammered Dulcimer|Modal Kantele|Modal Kalimba|Modal Marimba|Modal Elven Zither",
+          "Desert Tomb Pad|Ancient Ruins Pad|Ancient Drone|Hurdy-Gurdy Drone|Granular Dust Motes",
+          "Cello & Bass Section|Sub Drone Bass|Modal Contrabass Pizzicato",
+          "Clarinet|Oboe|FX Mummy Sand Wind",
+          "Medieval Folk Kit|Medieval War Drums", 84, 124, "Warm & Full|Wide Cinematic", 0.95f, 0.5f, 0.85f, 0.8f, 0.3f },
+    };
+    return s;
+}
+
+juce::StringArray splitTokens (const char* list)
+{
+    juce::StringArray t;
+    if (list != nullptr) t.addTokens (list, "|", "");
+    t.removeEmptyStrings();
+    return t;
+}
+
+/** Sound names a style's token list stands for (a synth category stands for all its sounds). */
+juce::StringArray styleSoundNames (const char* list)
+{
+    juce::StringArray out;
+    for (auto& tok : splitTokens (list))
+    {
+        bool cat = false;
+        for (auto& sp : synthPresets()) if (tok == sp.category) { out.addIfNotAlreadyThere (sp.name); cat = true; }
+        if (! cat && findSynthPreset (tok.toStdString()) != nullptr) out.addIfNotAlreadyThere (tok);
+    }
+    return out;
+}
+
+/** A random entry whose category is in the list (any entry if none match). */
+template <typename T> const T& pickIn (const std::vector<T>& v, const char* cats, std::mt19937& rng)
+{
+    auto toks = splitTokens (cats);
+    std::vector<const T*> pool;
+    for (auto& x : v) if (toks.contains (x.category)) pool.push_back (&x);
+    if (pool.empty()) return pick (v, rng);
+    return *pool[std::uniform_int_distribution<size_t> (0, pool.size() - 1) (rng)];
+}
+
+juce::String styleSound (ChordpeggioProcessor& p, int section, const char* list, std::mt19937& rng)
+{
+    auto names = styleSoundNames (list);
+    if (names.isEmpty()) return {};
+    if (p.sectionUsesVst (section)) return "keeps " + p.sectionSoundLabel (section);
+    p.setSectionSynthByName (section, names[irand (rng, 0, names.size() - 1)]);
+    return p.getSectionSynthName (section);
+}
+
+const DiceStyle* currentStyle (ChordpeggioProcessor& p)
+{
+    auto* v = p.apvts.getRawParameterValue ("diceStyle");
+    const int i = v != nullptr ? juce::roundToInt (v->load()) : 0;
+    if (i <= 0 || i >= (int) diceStyles().size()) return nullptr;
+    return &diceStyles()[(size_t) i];
+}
 } // namespace
+
+juce::StringArray diceStyleSounds (int style, int section)
+{
+    if (style <= 0 || style >= (int) diceStyles().size()) return {};
+    auto& d = diceStyles()[(size_t) style];
+    const char* list = section == MelodySection ? d.melSnd : section == ArpSection ? d.arpSnd : section == ChordSection ? d.padSnd
+                     : section == BassSection ? d.bassSnd : section == CounterSection ? d.cntSnd : nullptr;
+    return styleSoundNames (list);
+}
+
+juce::StringArray diceStyleProblems()
+{
+    juce::StringArray bad;
+    auto cats = [] (auto& v) { juce::StringArray c; for (auto& x : v) c.addIfNotAlreadyThere (x.category); return c; };
+    const auto mel = cats (melodyPresets()), cnt = cats (counterPresets()), arpC = cats (arpPresets()), prog = cats (chordProgressions()),
+               bas = cats (bassPresets()), drm = cats (drumPresets());
+    juce::StringArray synCats; for (auto& sp : synthPresets()) synCats.addIfNotAlreadyThere (sp.category);
+    juce::StringArray kits; for (auto& k : drumKits()) kits.add (k.name);
+    for (size_t i = 1; i < diceStyles().size(); ++i)
+    {
+        auto& d = diceStyles()[i];
+        auto need = [&] (const char* list, const juce::StringArray& have, const char* what)
+        {
+            for (auto& t : splitTokens (list)) if (! have.contains (t)) bad.add (juce::String (d.name) + ": " + what + " " + t);
+        };
+        need (d.mel, mel, "melody category"); need (d.cnt, cnt, "counter category"); need (d.arp, arpC, "arp category");
+        need (d.prog, prog, "progression category"); need (d.bass, bas, "bass category"); need (d.drums, drm, "drum category");
+        need (d.kits, kits, "kit");
+        for (const char* l : { d.melSnd, d.arpSnd, d.padSnd, d.bassSnd, d.cntSnd })
+            for (auto& t : splitTokens (l))
+                if (! synCats.contains (t) && findSynthPreset (t.toStdString()) == nullptr) bad.add (juce::String (d.name) + ": sound " + t);
+        auto enhNames = enhancerPresetNames();
+        for (auto& t : splitTokens (d.enh))
+            if (std::find (enhNames.begin(), enhNames.end(), t.toStdString()) == enhNames.end()) bad.add (juce::String (d.name) + ": enhancer " + t);
+    }
+    return bad;
+}
+
+juce::StringArray diceStyleNames()
+{
+    juce::StringArray n;
+    for (auto& d : diceStyles()) n.add (d.name);
+    return n;
+}
 
 juce::String randomizeSection (ChordpeggioProcessor& p, int section, std::mt19937& rng)
 {
+    const DiceStyle* st = currentStyle (p);   // v13: the dice's style (null = any)
     juce::String pat, sound;
     switch (section)
     {
         case MelodySection:
         {
-            auto& lp = pick (melodyPresets(), rng);
+            auto& lp = st ? pickIn (melodyPresets(), st->mel, rng) : pick (melodyPresets(), rng);
             line (p, MelodySection, lp, 0);
             pat = lp.name;
             set (p, "melMode", (float) (chance (rng, 0.6f) ? (int) MelodyMode::ChordSnap : irand (rng, 0, 3)));
-            sound = randomSound (p, MelodySection, { "Melody Leads", "Woodwinds", "Brass", "Strings", "Royal & Battle", "Voices & Choir" }, rng);
+            sound = st ? styleSound (p, MelodySection, st->melSnd, rng)
+                       : randomSound (p, MelodySection, { "Melody Leads", "Woodwinds", "Brass", "Strings", "Royal & Battle", "Voices & Choir" }, rng);
             break;
         }
         case ArpSection:
         {
-            auto& ap = pick (arpPresets(), rng);
+            auto& ap = st ? pickIn (arpPresets(), st->arp, rng) : pick (arpPresets(), rng);
             arp (p, ap.name, chance (rng, 0.3f) ? 2 : 1);
             pat = ap.name;
             set (p, "arpMode", (float) (chance (rng, 0.8f) ? 0 : 1));
-            if (inCat (ap.category, { "Battle Drums", "Percussion" }))
+            if (st != nullptr)
+                sound = styleSound (p, ArpSection, st->arpSnd, rng);
+            else if (inCat (ap.category, { "Battle Drums", "Percussion" }))
                 sound = randomSound (p, ArpSection, { "Percussion & Battle Drums" }, rng);
             else if (inCat (ap.category, { "Magic FX" }))
                 sound = randomSound (p, ArpSection, { "Magic Sound Effects", "Spells & Combat FX" }, rng);
@@ -1677,12 +2088,15 @@ juce::String randomizeSection (ChordpeggioProcessor& p, int section, std::mt1993
         }
         case ChordSection:
         {
-            auto& cp = pick (chordProgressions(), rng);
+            auto& cp = st ? pickIn (chordProgressions(), st->prog, rng) : pick (chordProgressions(), rng);
             chords (p, cp.name, chance (rng, 0.3f) ? pick (chordRhythms(), rng).name : nullptr);
             pat = cp.name;
             set (p, "chordType", chance (rng, 0.7f) ? 0.0f : (float) irand (rng, 0, 6));
             set (p, "chordStyle", chance (rng, 0.65f) ? 0.0f : (float) irand (rng, 1, 6));
-            if (inCat (cp.category, { "Dungeon & Undead", "Dungeon Ambience", "Monster Lair" }))
+            if (st != nullptr && chance (rng, st->pPad)) set (p, "chordStyle", (float) (int) ChordStyle::Pad);
+            if (st != nullptr)
+                sound = styleSound (p, ChordSection, st->padSnd, rng);
+            else if (inCat (cp.category, { "Dungeon & Undead", "Dungeon Ambience", "Monster Lair" }))
                 sound = randomSound (p, ChordSection, { "Dungeon Ambience", "Pads & Atmospheres", "Voices & Choir", "Strings" }, rng);
             else if (inCat (cp.category, { "Royal Pageantry", "War & Battle", "Kingdom & Royal", "Heroic" }))
                 sound = randomSound (p, ChordSection, { "Strings", "Brass", "Royal & Battle", "Voices & Choir" }, rng);
@@ -1692,12 +2106,14 @@ juce::String randomizeSection (ChordpeggioProcessor& p, int section, std::mt1993
         }
         case BassSection:
         {
-            auto& bp = pick (bassPresets(), rng);
+            auto& bp = st ? pickIn (bassPresets(), st->bass, rng) : pick (bassPresets(), rng);
             line (p, BassSection, bp, 0);
             pat = bp.name;
             set (p, "bassMode", (float) (chance (rng, 0.8f) ? 0 : irand (rng, 1, 2)));
             set (p, "bassDouble", (float) (chance (rng, 0.6f) ? 0 : irand (rng, 1, 3)));
-            if (inCat (bp.category, { "Battle Drums", "Percussion" }))
+            if (st != nullptr)
+                sound = styleSound (p, BassSection, st->bassSnd, rng);
+            else if (inCat (bp.category, { "Battle Drums", "Percussion" }))
                 sound = randomSound (p, BassSection, { "Percussion & Battle Drums" }, rng);
             else
                 sound = randomSound (p, BassSection, { "Orchestral Bass" }, rng);
@@ -1705,11 +2121,13 @@ juce::String randomizeSection (ChordpeggioProcessor& p, int section, std::mt1993
         }
         case CounterSection:
         {
-            auto& lp = pick (counterPresets(), rng);
+            auto& lp = st ? pickIn (counterPresets(), st->cnt, rng) : pick (counterPresets(), rng);
             counter (p, lp.name);
             pat = lp.name;
             set (p, "cntMode", (float) (chance (rng, 0.7f) ? (int) CounterMode::AgainstMelody : irand (rng, 0, 2)));
-            if (inCat (lp.category, { "Battle Counterlines", "Heroic Counterlines", "Royal & Noble" }))
+            if (st != nullptr)
+                sound = styleSound (p, CounterSection, st->cntSnd, rng);
+            else if (inCat (lp.category, { "Battle Counterlines", "Heroic Counterlines", "Royal & Noble" }))
                 sound = randomSound (p, CounterSection, { "Brass", "Strings", "Royal & Battle", "Orchestral Bass" }, rng);
             else if (inCat (lp.category, { "Dungeon & Dark", "Sorrow & Lament" }))
                 sound = randomSound (p, CounterSection, { "Strings", "Woodwinds", "Voices & Choir", "Orchestral Bass" }, rng);
@@ -1719,8 +2137,10 @@ juce::String randomizeSection (ChordpeggioProcessor& p, int section, std::mt1993
         }
         case DrumsSection:
         {
-            auto& dp = pick (drumPresets(), rng);
-            const char* kit = inCat (dp.category, { "Tavern & Folk" }) ? "Medieval Folk Kit"
+            auto& dp = st ? pickIn (drumPresets(), st->drums, rng) : pick (drumPresets(), rng);
+            auto styleKits = splitTokens (st != nullptr ? st->kits : nullptr);
+            juce::String kitName = styleKits.isEmpty() ? juce::String() : styleKits[irand (rng, 0, styleKits.size() - 1)];
+            const char* kit = kitName.isNotEmpty() ? kitName.toRawUTF8() : inCat (dp.category, { "Tavern & Folk" }) ? "Medieval Folk Kit"
                             : inCat (dp.category, { "Marching & Royal" }) ? "Marching Army Kit"
                             : inCat (dp.category, { "Dungeon & Undead" }) ? "Dungeon Percussion"
                             : chance (rng, 0.35f) ? "Medieval War Drums" : "Orchestral Battle Kit";
@@ -1779,15 +2199,27 @@ juce::String randomizeAll (ChordpeggioProcessor& p, std::mt19937& rng)
         auto t = randomizeSection (p, s, rng);
         if (s == ChordSection) chordText = t;
     }
-    const int bpm = irand (rng, 66, 156);
+    const DiceStyle* st = currentStyle (p);
+    const int bpm = st != nullptr ? irand (rng, st->bpmLo, st->bpmHi) : irand (rng, 66, 156);
     set (p, "bpm", (float) bpm);
     set (p, "thruSrc", 0.0f);
-    set (p, "thru", chance (rng, 0.6f) ? (float) (int) Thru::Arp : 0.0f);
+    set (p, "thru", chance (rng, st != nullptr && st->pPad >= 0.5f ? 0.25f : 0.6f) ? (float) (int) Thru::Arp : 0.0f);
     set (p, "followSrc", 0.0f);
     // v11: the big dice also picks an Enhancer flavour
     set (p, "mEnhOn", 1.0f);
     set (p, "mEnhPreset", (float) irand (rng, 0, (int) enhancerPresets().size() - 1));
     set (p, "mEnhAmt", 0.3f + 0.3f * (float) irand (rng, 0, 10) / 10.0f);
+    if (st != nullptr)
+    {
+        // v13: the style's enhancer, and only the tracks the style wants (the chords and arp always play)
+        auto enh = splitTokens (st->enh);
+        auto names = enhancerPresetNames();
+        const auto want = enh[irand (rng, 0, enh.size() - 1)];
+        for (size_t i = 0; i < names.size(); ++i) if (want == juce::String (names[i])) set (p, "mEnhPreset", (float) i);
+        auto on = [&] (int s, float pr) { set (p, PID::sec (s, "enabled"), chance (rng, pr) ? 1.0f : 0.0f); };
+        on (MelodySection, st->pMel); on (CounterSection, st->pCnt); on (BassSection, st->pBass);
+        on (DrumsSection, juce::String (st->kits).isEmpty() ? 0.0f : st->pDrums);
+    }
     // v12: sometimes an arrangement, so tracks come and go over 6 song patterns
     juce::String arrText;
     if (chance (rng, 0.3f))
@@ -1800,8 +2232,9 @@ juce::String randomizeAll (ChordpeggioProcessor& p, std::mt19937& rng)
     {
         applyArrangement (p, 0);   // every track in every pattern again
     }
-    auto st = p.buildSettings();
-    return "Rolled: " + juce::String (keyNames()[(size_t) st.key]) + " " + scaleNames()[(size_t) st.scale] + ", "
+    const DiceStyle* style = st;
+    auto settings = p.buildSettings();
+    return "Rolled" + (style != nullptr ? " (" + juce::String (style->name) + ")" : juce::String()) + ": " + juce::String (keyNames()[(size_t) settings.key]) + " " + scaleNames()[(size_t) settings.scale] + ", "
            + juce::String (bpm) + " BPM - " + chordText.fromFirstOccurrenceOf (": ", false, false) + arrText;
 }
 

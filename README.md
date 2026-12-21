@@ -7,10 +7,62 @@ forests, royal courts, dungeons, battles and final bosses.
 Hold a note or chord and Chordpeggio plays it back as a harp glissando, a lute pattern, a
 string ostinato or a brass fanfare. It can play a modal chord progression too, or both
 together: with **Thru** set, the chords play through the arp (or any other section). It has a built-in
-orchestral hybrid synth (plucked strings, choirs, brass, woodwinds, struck modal bells and granular pads), can host your
+orchestral hybrid synth (modal plucked strings and struck bells, choirs, brass, woodwinds and granular pads), can host your
 own VST3 orchestral libraries, and records everything you hear.
 
 The full build spec is in [`PROMPT.md`](PROMPT.md).
+
+## What's new in v13: modal bells & plucks everywhere, dice styles, 50 style themes
+
+**Bells, plucks and bright percussion always use the modal synth.** The modal (struck/plucked)
+synth from v12 now has a **String** material, so plucked strings can use it too. There are 26 new modal sounds:
+
+- *Modal Strings & Plucks*: Concert Harp, Moon Harp, Titan Harp, Harp Bass, Lute, Lute Bright,
+  Elven Lute, Mandolin, Hammered Dulcimer, Fairy Dulcimer, Harpsichord, Kantele, Crystal Lyre,
+  Elven Zither, Pizzicato, Contrabass Pizzicato.
+- More *Modal Bells & Percussion*: Glockenspiel, Starglass Marimba, Rune Kalimba, Spirit Bells,
+  Fog Bells, Bone Chimes, Crystal Cave, Anvil, Woodblock, Triangle.
+
+With **Modal Bells & Plucks** on (top bar, on by default), every older bell, pluck, mallet and bright
+percussion sound (37 of them, from Concert Harp and Celesta to Tubular Bells, Glockenspiel,
+Woodblock and Anvil) is swapped for its modal version wherever a sound is chosen: factory presets,
+both dice and the sound menus. Those sounds stay on the built-in synth instead of the SoundFont. Drum
+kits play their woodblock, anvil and gong on the modal synth too. Saved sessions load exactly as they
+were saved. Switch it off to get the older sounds back.
+
+**Dice styles.** A **Style** menu beside ROLL ALL picks what the dice roll: **Random** (any style,
+as before) or one of 19 styles:
+
+- Undead & Haunted, Dungeon FX, Monster Lair, Spooky & Cursed, Royal Court, Battle & War, Boss Fight
+- Heroic Adventure, Tavern & Village, Elven & Mystic, Magic & Spells, Cutscene & Cinematic
+- Relaxing Ambient, Cozy & Magical, Treasure & Victory, Sea Sky & Travel, Sorrow & Lament
+- Baroque & Court Dance, Distant Lands & Desert
+
+Each style picks melodies, counter lines, arps, progressions, bass lines and drum grooves from the
+matching categories. It also sets the sounds for every track (Dungeon FX rolls water drips, gold coins,
+crystal-cave bells and cavern pads; Relaxing Ambient rolls modal kalimbas and harps over granular
+pads with no drums), a tempo range, the drum kit, the Sound Enhancer flavour, and which tracks play.
+Each track's own die follows the style too. The style and the modal switch are preferences: loading a
+preset doesn't change them.
+
+**50 style themes**, built on the modal bells and plucks, granular pads and v12 song arrangements
+(most build up and wind down over 6 song patterns):
+
+- **Monsters:** Troll Toll Bridge, Spider Queen's Nest, Ogre Warlord, Wyvern Peaks, Minotaur's Maze,
+  Hydra Battle, Kraken from the Deep, Golem Awakens, Werewolf Moonrise, Lizardmen Ambush, Cyclops
+  Cave, Gorgon's Lair, Treant Awakening, Dragon's Hoard Fury, Swamp Bog Lurker.
+- **Dungeon FX:** Dripping Cavern, Treasure Vault, Trap Room, Hidden Rune Door, Torchlit Labyrinth.
+- **Undead:** Lich King's Crypt, Dancing Skeletons, Vampire's Masquerade, Phantom Ship.
+- **Royal:** Coronation Day, Midnight Ballroom, Queen's Garden Party, Knight's Tournament Day.
+- **Ambient scenes:** Crystal Grotto, Starlit Camp, Temple Garden Rain, Frozen Peaks, Ancient Ruins Dusk.
+- **And one or two for every other style:** Battle - Siege of the Citadel, Battle - Lancers at Full
+  Gallop, Boss - The Dark Lord Rises, Heroic - Legend Begins, Tavern - Mead Hall Night, Village -
+  Harvest Festival, Elven - Moon Elf Sanctum, Magic - Wizard's Tower, Magic - Spell Duel, Cutscene -
+  Prophecy Revealed, Cozy - Potion Shop, Treasure - Quest Complete Fanfare, Sea - Sails at Dawn,
+  Sorrow - Fallen Comrade, Baroque - Fugue for the Court, Desert - Silk Road Caravan, Spooky -
+  Witch's Cauldron Night.
+
+![Top bar: the Style menu beside ROLL ALL and the Modal Bells & Plucks switch](docs/screenshot-v13-dice-style.png)
 
 ## What's new in v12: modal and granular synthesis, and songs that build
 
@@ -543,40 +595,63 @@ With the Chord section off, they follow the chord you hold.
 **Listen in a browser:** <https://culdsteve.github.io/Chordpeggio/> (a public page you can
 send to anyone).
 
-All 26 are new for v12 (the older ones were deleted). Each was rendered by the real
-plugin (`ChordpeggioSelfTest --preset-demo`) from a factory preset. The **before / after**
-pairs play the same notes on an older sound and then on a new modal or granular one. The
-**Song** examples each run through 6 song patterns where tracks come in and drop out. They are
-also in the download zip, in `Audio Examples`.
+All 49 are new for v13 (the older ones were deleted). 41 were rendered by the real plugin
+(`ChordpeggioSelfTest --preset-demo`) from the new style themes; the last 8 are untouched ROLL ALL rolls
+with a dice **Style** picked (`--dice-demo <seed> out.wav diceStyle=<n>`). Bells and plucks are on the
+modal synth throughout. Songs longer than 75 s fade out at 75 s. They are also in the download zip, in
+`Audio Examples`.
 
 | File | What it shows |
 |------|---------------|
-| `01_before_fm_bells_evening.mp3` | **New synth: before / after: Before: FM bells (Evening Bells)** — The old FM "Spirit Bells" arp over a subtractive pad. Same notes as the next track. (preset: Ambient - Evening Bells) |
-| `02_after_modal_bell_tower.mp3` | **New synth: before / after: After: Modal church bell + granular pad** — The same arp and chords on the new struck-bell (modal) sound with the granular Aurora pad underneath. (preset: Modal - Bell Tower) |
-| `03_before_pad_calm_horizon.mp3` | **New synth: before / after: Before: subtractive pad (Calm Horizon)** — Harp over the old "Calm Horizon" subtractive pad. (preset: Ambient - Calm Horizon) |
-| `04_after_granular_aurora.mp3` | **New synth: before / after: After: granular Aurora pad + crystal chimes** — Same arp and chords: modal crystal chimes over a granular cloud pad. (preset: Granular - Aurora) |
-| `05_before_pizzicato_overworld.mp3` | **New synth: before / after: Before: pizzicato (Kingdom Overworld)** — The original overworld arp on pizzicato strings. (preset: Kingdom Overworld) |
-| `06_after_modal_marimba_village.mp3` | **New synth: before / after: After: modal marimba + rosewood xylophone** — The same arp and chords played on struck wooden bars. (preset: Modal - Marimba Village) |
-| `07_before_witchs_hut.mp3` | **New synth: before / after: Before: Witch's Hut** — The v11 theme, unchanged. (preset: Spooky - Witch's Hut) |
-| `08_after_granular_ghost_whispers.mp3` | **New synth: before / after: After: Witch's Hut with granular whispers** — Same theme with the pad swapped for granular "Ghost Whispers" and the arp for a modal glass bowl. (preset: Granular - Ghost Whispers) |
-| `09_before_trumpeting_charge.mp3` | **New synth: before / after: Before: Trumpeting Charge** — The v11 battle theme with its original bass. (preset: Battle - Trumpeting Charge) |
-| `10_after_modal_timpani_charge.mp3` | **New synth: before / after: After: modal timpani on the bass line** — Same battle theme with the bass played by the new modal Concert Timpani. (preset: Modal - Timpani Charge) |
-| `11_before_faerie_forest.mp3` | **New synth: before / after: Before: Faerie Forest** — The v11 faerie theme. (preset: Elven - Faerie Forest) |
-| `12_after_granular_shimmer_faerie.mp3` | **New synth: before / after: After: Faerie Forest with shimmer cloud** — Granular "Shimmer Cloud" pad and modal celesta in place of the old pad and arp. (preset: Granular - Shimmer Faerie Forest) |
-| `13_modal_music_box_lullaby.mp3` | **Modal and granular showcase: Modal music box lullaby** — A struck-tine music box over a breathy granular pad. (preset: Modal - Music Box Lullaby) |
-| `14_modal_temple_of_the_gong.mp3` | **Modal and granular showcase: Temple of the gong** — Singing bowl arp over the dark granular "Nebula" cloud. (preset: Modal - Temple of the Gong) |
-| `15_modal_kalimba_glade.mp3` | **Modal and granular showcase: Kalimba glade** — Modal kalimba over the granular "Frozen Choir". (preset: Modal - Kalimba Glade) |
-| `16_granular_frozen_time.mp3` | **Modal and granular showcase: Frozen time** — Glass bowl strikes over the slow "Time Stop" grain cloud. (preset: Granular - Frozen Time) |
-| `17_granular_spirit_swarm.mp3` | **Modal and granular showcase: Spirit swarm** — Granular glass rain over a swarming grain pad. (preset: Granular - Spirit Swarm) |
-| `18_granular_frozen_choir.mp3` | **Modal and granular showcase: Frozen choir and handbells** — Modal handbell choir over a frozen granular choir. (preset: Granular - Frozen Choir) |
-| `19_song_noble_knight_intro_to_ending.mp3` | **Songs: tracks start and stop on patterns: Song: intro, verse, chorus, verse, chorus, ending** — Pattern 1 is a quiet intro (no melody, bass or drums), patterns 2-5 run verse/chorus with the counter-line only in the choruses, pattern 6 is the ending. (preset: Song - Noble Knight (intro to ending)) |
-| `20_song_faerie_forest_build_up.mp3` | **Songs: tracks start and stop on patterns: Song: build-up, a new track every pattern** — Chords alone, then the arp joins, then bass, drums, melody and finally the counter-line. (preset: Song - Faerie Forest Build-up) |
-| `21_song_wizards_cottage_melody_from_2.mp3` | **Songs: tracks start and stop on patterns: Song: the melody starts on pattern 2** — Everything plays from the start except the melody, which comes in on pattern 2. (preset: Song - Wizard's Cottage, Melody from 2) |
-| `22_song_mummys_tomb_arp_in_2_and_4.mp3` | **Songs: tracks start and stop on patterns: Song: the arp only plays on patterns 2 and 4** — The arp drops in for patterns 2 and 4 only; the rest of the band plays throughout. (preset: Song - Mummy's Tomb, Arp in 2 and 4) |
-| `23_song_barbarian_battle_breakdown.mp3` | **Songs: tracks start and stop on patterns: Song: breakdown on pattern 4** — Melody, bass, counter and drums drop out for pattern 4, then crash back in. (preset: Song - Barbarian Battle Breakdown) |
-| `24_song_trumpeting_charge_fade_out.mp3` | **Songs: tracks start and stop on patterns: Song: tracks drop away at the end** — Counter-line and drums stop after pattern 4, melody and bass after pattern 5. (preset: Song - Trumpeting Charge Fade Out) |
-| `25_song_witchs_hut_call_and_answer.mp3` | **Songs: tracks start and stop on patterns: Song: call and answer** — Melody on patterns 1, 3, 5; the counter-line answers on 2, 4, 6. (preset: Song - Witch's Hut Call and Answer) |
-| `26_song_magical_library_quiet_intro.mp3` | **Songs: tracks start and stop on patterns: Song: intro and ending without bass and drums** — Bass and drums sit out the first and last pattern. (preset: Song - Magical Library, Quiet Intro) |
+| `01_undead_lich_king_s_crypt.mp3` | **Undead: Lich King's Crypt** — Monks' Chant · Modal Church Bell · Undead Choir · Low Choir Bass · Monks Low Chant · Dungeon Percussion — build-up: a new track every pattern, 84 BPM (preset: Undead - Lich King's Crypt) |
+| `02_undead_dancing_skeletons.mp3` | **Undead: Dancing Skeletons** — Bassoon Reedy · Modal Rosewood Xylophone · Haunted Halls · Modal Contrabass Pizzicato · Dungeon Percussion — song: intro, verse, chorus, verse, chorus, ending, 132 BPM (preset: Undead - Dancing Skeletons) |
+| `03_undead_vampire_s_masquerade.mp3` | **Undead: Vampire's Masquerade** — Solo Violin · Modal Harpsichord · Vampire Castle Organ · Cello & Bass Section · Solo Cello Expressive — melody starts in pattern 2, 108 BPM (preset: Undead - Vampire's Masquerade) |
+| `04_undead_phantom_ship.mp3` | **Undead: Phantom Ship** — Sirens Choir · Modal Fog Bells · Granular Ghost Whispers · Sub Drone Bass · Dungeon Percussion — intro and ending without bass and drums, 92 BPM (preset: Undead - Phantom Ship) |
+| `05_dungeon_fx_dripping_cavern.mp3` | **Dungeon FX: Dripping Cavern** — FX Water Drip · Modal Crystal Cave · Dripping Cavern · Sub Drone Bass — build-up: a new track every pattern, 70 BPM (preset: Dungeon FX - Dripping Cavern) |
+| `06_dungeon_fx_treasure_vault.mp3` | **Dungeon FX: Treasure Vault** — Modal Glass Bowl · FX Gold Coins · Dragon Hoard Glimmer · Modal Contrabass Pizzicato · FX Gem Sparkle · Dungeon Percussion — song: intro, verse, chorus, verse, chorus, ending, 88 BPM (preset: Dungeon FX - Treasure Vault) |
+| `07_dungeon_fx_trap_room.mp3` | **Dungeon FX: Trap Room** — FX Trap Trigger · Modal Anvil · Torchlit Corridor · Cello & Bass Section · Low Strings Ominous · Dungeon Percussion — breakdown in pattern 4, 112 BPM (preset: Dungeon FX - Trap Room) |
+| `08_dungeon_fx_hidden_rune_door.mp3` | **Dungeon FX: Hidden Rune Door** — FX Secret Passage · Modal Rune Kalimba · Glowing Moss Grotto · Low Choir Bass — melody starts in pattern 2, 76 BPM (preset: Dungeon FX - Hidden Rune Door) |
+| `09_dungeon_fx_torchlit_labyrinth.mp3` | **Dungeon FX: Torchlit Labyrinth** — Oboe · FX Torch Flicker · Torchlit Corridors · Modal Contrabass Pizzicato · Low Strings Ominous · Dungeon Percussion — song: intro, verse, chorus, verse, chorus, ending, 96 BPM (preset: Dungeon FX - Torchlit Labyrinth) |
+| `10_monster_troll_toll_bridge.mp3` | **Monster: Troll Toll Bridge** — Bassoon Reedy · Modal Marimba · Goblin Warrens · Tuba Section · Low Strings · Medieval War Drums — song: intro, verse, chorus, verse, chorus, ending, 104 BPM (preset: Monster - Troll Toll Bridge) |
+| `11_monster_spider_queen_s_nest.mp3` | **Monster: Spider Queen's Nest** — Solo Violin · Modal Harpsichord · Spider Den · Modal Contrabass Pizzicato · Tremolo Strings · Dungeon Percussion — melody starts in pattern 2, 120 BPM (preset: Monster - Spider Queen's Nest) |
+| `12_monster_ogre_warlord.mp3` | **Monster: Ogre Warlord** — Low Brass · Cello Ostinato Marcato · Battle Choir · Modal Concert Timpani · Imperial Trombones · Medieval War Drums — breakdown in pattern 4, 96 BPM (preset: Monster - Ogre Warlord) |
+| `13_monster_wyvern_peaks.mp3` | **Monster: Wyvern Peaks** — French Horns · Spiccato Strings · Heroic Strings Octaves · Cello & Bass Section · Low Strings · Orchestral Battle Kit — build-up: a new track every pattern, 138 BPM (preset: Monster - Wyvern Peaks) |
+| `14_monster_hydra_battle.mp3` | **Monster: Hydra Battle** — Heroic Lead · Spiccato Strings · Battle Choir · Low Brass · Battle Choir · Orchestral Battle Kit — breakdown in pattern 4, 148 BPM (preset: Monster - Hydra Battle) |
+| `15_monster_kraken_from_the_deep.mp3` | **Monster: Kraken from the Deep** — Wyrm Cello · Modal Temple Gong · Granular Dark Nebula · Sub Drone Bass · Orchestral Battle Kit — build-up: a new track every pattern, 90 BPM (preset: Monster - Kraken from the Deep) |
+| `16_monster_werewolf_moonrise.mp3` | **Monster: Werewolf Moonrise** — Solo Cello · Spiccato Strings · Witchlight Pad · Cello & Bass Section · Low Strings Ominous · Orchestral Battle Kit — melody starts in pattern 2, 126 BPM (preset: Monster - Werewolf Moonrise) |
+| `17_monster_gorgon_s_lair.mp3` | **Monster: Gorgon's Lair** — Oboe · Modal Glass Bowl · Dark Matter Pad · Cello & Bass Section · Dungeon Percussion — melody starts in pattern 2, 96 BPM (preset: Monster - Gorgon's Lair) |
+| `18_monster_treant_awakening.mp3` | **Monster: Treant Awakening** — Wyrm Cello · Modal Kantele · Ancient Oak Pad · Low Choir Bass · Medieval War Drums — build-up: a new track every pattern, 76 BPM (preset: Monster - Treant Awakening) |
+| `19_monster_swamp_bog_lurker.mp3` | **Monster: Swamp Bog Lurker** — Bassoon · FX Potion Bubble · Swamp Mist Pad · Sub Drone Bass · Dungeon Percussion — melody starts in pattern 2, 88 BPM (preset: Monster - Swamp Bog Lurker) |
+| `20_royal_coronation_day.mp3` | **Royal: Coronation Day** — Royal Trumpets · Modal Tubular Bells · Coronation Organ · Tuba · French Horns · Marching Army Kit — build-up: a new track every pattern, 100 BPM (preset: Royal - Coronation Day) |
+| `21_royal_midnight_ballroom.mp3` | **Royal: Midnight Ballroom** — Solo Violin · Modal Harpsichord · Court Strings · Modal Contrabass Pizzicato · Violins Legato — melody starts in pattern 2, 112 BPM (preset: Royal - Midnight Ballroom) |
+| `22_royal_knight_s_tournament_day.mp3` | **Royal: Knight's Tournament Day** — Fanfare Trumpets Bright · Spiccato Strings · Royal Brass Ensemble · Tuba Section · French Horns · Marching Army Kit — song: intro, verse, chorus, verse, chorus, ending, 126 BPM (preset: Royal - Knight's Tournament Day) |
+| `23_battle_siege_of_the_citadel.mp3` | **Battle: Siege of the Citadel** — War Horns · Cello Ostinato Marcato · Battle Choir · Modal Concert Timpani · Low Strings · Medieval War Drums — build-up: a new track every pattern, 140 BPM (preset: Battle - Siege of the Citadel) |
+| `24_boss_the_dark_lord_rises.mp3` | **Boss: The Dark Lord Rises** — Battle Choir · Pipe Organ · Dark Cathedral · Low Brass · Imperial Trombones · Orchestral Battle Kit — song: intro, verse, chorus, verse, chorus, ending, 150 BPM (preset: Boss - The Dark Lord Rises) |
+| `25_heroic_legend_begins.mp3` | **Heroic: Legend Begins** — French Horns · Modal Concert Harp · String Ensemble · Cello & Bass Section · Violins Legato · Orchestral Battle Kit — build-up: a new track every pattern, 112 BPM (preset: Heroic - Legend Begins) |
+| `26_tavern_mead_hall_night.mp3` | **Tavern: Mead Hall Night** — Tavern Fiddle · Modal Lute Bright · Tavern Accordion · Modal Contrabass Pizzicato · Goblin Squeezebox · Medieval Folk Kit — build-up: a new track every pattern, 138 BPM (preset: Tavern - Mead Hall Night) |
+| `27_village_harvest_festival.mp3` | **Village: Harvest Festival** — Tin Whistle · Modal Hammered Dulcimer · Hurdy-Gurdy Drone · Modal Harp Bass · Recorder · Medieval Folk Kit — song: intro, verse, chorus, verse, chorus, ending, 120 BPM (preset: Village - Harvest Festival) |
+| `28_elven_moon_elf_sanctum.mp3` | **Elven: Moon Elf Sanctum** — Elven Alto Flute · Modal Moon Harp · Granular Elven Breath · Modal Harp Bass · Elven Voices · Medieval Folk Kit — build-up: a new track every pattern, 84 BPM (preset: Elven - Moon Elf Sanctum) |
+| `29_magic_wizard_s_tower.mp3` | **Magic: Wizard's Tower** — Clarinet · Modal Celesta · Sorcerer's Haze · Modal Contrabass Pizzicato · Modal Glockenspiel · Medieval Folk Kit — melody starts in pattern 2, 100 BPM (preset: Magic - Wizard's Tower) |
+| `30_cutscene_prophecy_revealed.mp3` | **Cutscene: Prophecy Revealed** — Boy Soprano · Modal Celesta · Celestial Choir Pad · Low Choir Bass · Violins Legato · Orchestral Battle Kit — build-up: a new track every pattern, 76 BPM (preset: Cutscene - Prophecy Revealed) |
+| `31_ambient_crystal_grotto.mp3` | **Ambient: Crystal Grotto** — Modal Crystal Chimes · Granular Aurora Pad · Sub Drone Bass — plays straight through, 64 BPM (preset: Ambient - Crystal Grotto) |
+| `32_ambient_starlit_camp.mp3` | **Ambient: Starlit Camp** — Elven Alto Flute · Modal Kalimba · Granular Frozen Choir · Modal Harp Bass — plays straight through, 62 BPM (preset: Ambient - Starlit Camp) |
+| `33_ambient_frozen_peaks.mp3` | **Ambient: Frozen Peaks** — Shepherd's Pipe · Modal Glockenspiel · Frost Bloom Pad · Low Choir Bass — plays straight through, 60 BPM (preset: Ambient - Frozen Peaks) |
+| `34_ambient_temple_garden_rain.mp3` | **Ambient: Temple Garden Rain** — Modal Glass Bowl · Granular Time Stop · Sub Drone Bass · Medieval Folk Kit — plays straight through, 66 BPM (preset: Ambient - Temple Garden Rain) |
+| `35_cozy_potion_shop.mp3` | **Cozy: Potion Shop** — Clarinet · Modal Music Box · Library Dust Pad · Modal Contrabass Pizzicato · Bassoon · Medieval Folk Kit — song: intro, verse, chorus, verse, chorus, ending, 96 BPM (preset: Cozy - Potion Shop) |
+| `36_treasure_quest_complete_fanfare.mp3` | **Treasure: Quest Complete Fanfare** — Victory Brass · Modal Glockenspiel · Royal Brass Ensemble · Tuba · French Horns · Marching Army Kit — build-up: a new track every pattern, 120 BPM (preset: Treasure - Quest Complete Fanfare) |
+| `37_sea_sails_at_dawn.mp3` | **Sea: Sails at Dawn** — Bard's Fiddle · Modal Kantele · Ocean of Stars · Cello & Bass Section · Flute · Medieval Folk Kit — song: intro, verse, chorus, verse, chorus, ending, 110 BPM (preset: Sea - Sails at Dawn) |
+| `38_sorrow_fallen_comrade.mp3` | **Sorrow: Fallen Comrade** — Solo Cello · Modal Concert Harp · Hall Strings Soft · Cello & Bass Section · Violins Legato — plays straight through, 66 BPM (preset: Sorrow - Fallen Comrade) |
+| `39_baroque_fugue_for_the_court.mp3` | **Baroque: Fugue for the Court** — Baroque Recorder · Modal Harpsichord · Chamber Organ · Cello & Bass Section · Violins Legato — melody starts in pattern 2, 104 BPM (preset: Baroque - Fugue for the Court) |
+| `40_desert_silk_road_caravan.mp3` | **Desert: Silk Road Caravan** — Oboe · Modal Hammered Dulcimer · Desert Tomb Pad · Modal Contrabass Pizzicato · Medieval Folk Kit — song: intro, verse, chorus, verse, chorus, ending, 104 BPM (preset: Desert - Silk Road Caravan) |
+| `41_spooky_witch_s_cauldron_night.mp3` | **Spooky: Witch's Cauldron Night** — Glass Harmonica · Modal Celesta · Witchlight Pad · Modal Contrabass Pizzicato · Bassoon · Dungeon Percussion — build-up: a new track every pattern, 100 BPM (preset: Spooky - Witch's Cauldron Night) |
+| `42_style_dice_undead_haunted_4242.mp3` | **Style dice: Undead & Haunted #4242** — ROLL ALL with Style: Undead & Haunted, untouched — Eb Harmonic Minor, 76 BPM - Ghoul Banquet / Haunted Halls |
+| `43_style_dice_dungeon_fx_777.mp3` | **Style dice: Dungeon FX #777** — ROLL ALL with Style: Dungeon FX, untouched — C# Lydian, 59 BPM - Forgotten Shrine / Echoing Cavern Wind - Intro and ending without bass and drums |
+| `44_style_dice_monster_lair_31337.mp3` | **Style dice: Monster Lair #31337** — ROLL ALL with Style: Monster Lair, untouched — Ab Locrian, 104 BPM - Cyclops Cave / Spider Den |
+| `45_style_dice_royal_court_2026.mp3` | **Style dice: Royal Court #2026** — ROLL ALL with Style: Royal Court, untouched — D Major, 97 BPM - Imperial Anthem / String Ensemble |
+| `46_style_dice_battle_war_9001.mp3` | **Style dice: Battle & War #9001** — ROLL ALL with Style: Battle & War, untouched — C# Natural Minor, 142 BPM - Clash of Titans / String Ensemble - Breakdown in pattern 4 |
+| `47_style_dice_relaxing_ambient_555.mp3` | **Style dice: Relaxing Ambient #555** — ROLL ALL with Style: Relaxing Ambient, untouched — Ab Hungarian Minor, 65 BPM - Dark Omen / Warm Analog Pad - Song: intro, verse, chorus, verse, chorus, ending |
+| `48_style_dice_tavern_village_1234.mp3` | **Style dice: Tavern & Village #1234** — ROLL ALL with Style: Tavern & Village, untouched — D Major, 110 BPM - Village Square / Hearthfire Pad |
+| `49_style_dice_elven_mystic_8888.mp3` | **Style dice: Elven & Mystic #8888** — ROLL ALL with Style: Elven & Mystic, untouched — B Whole Tone, 102 BPM - Dreamscape / Faerie Glow Pad - Song: intro, verse, chorus, verse, chorus, ending |
 
 ## Install (Windows)
 

@@ -205,9 +205,9 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
             if (sec == DrumsSection) continue;   // drums keep their kit
             if (proc.sectionInstrument (sec).isLoaded()) { ++kept; continue; }
             proc.setSectionWantsShared (sec, false);
-            proc.setSectionSynth (sec, synthPresets()[(size_t) i].params, synthPresets()[(size_t) i].name);
+            proc.setSectionSynthByName (sec, synthPresets()[(size_t) i].name);   // v13: modal bells & plucks
         }
-        proc.synthPresetName = synthPresets()[(size_t) i].name;
+        proc.synthPresetName = proc.preferredSound (synthPresets()[(size_t) i].name);
         for (auto& sp : sections) if (sp) sp->rebuildSoundBox();
         showMessage (juce::String ("Synth: ") + synthPresets()[(size_t) i].name
                      + (kept > 0 ? "  (" + juce::String (kept) + " section(s) with their own VST kept it)" : juce::String()));
@@ -372,6 +372,19 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
         showMessage (text);
     };
     addAndMakeVisible (rollAllButton);
+    {
+        auto names = diceStyleNames();
+        for (int i = 0; i < names.size(); ++i) diceStyleBox.addItem (i == 0 ? juce::String ("Style: Random") : "Style: " + names[i], i + 1);
+    }
+    diceStyleBox.setTooltip ("The dice's style: ROLL ALL and each track's die roll melodies, arps, chords, bass, drums, sounds and tempo "
+                             "in this style (Undead, Dungeon FX, Monster Lair, Royal Court, Battle, Relaxing Ambient...). Random = any style");
+    comboAtts.push_back (std::make_unique<CA> (st, "diceStyle", diceStyleBox));
+    addAndMakeVisible (diceStyleBox);
+    modalButton.setTooltip ("Bells, plucked strings (harp, lute, dulcimer, harpsichord, pizzicato), mallets and bright percussion play on "
+                            "the modal synth. Presets, the dice and the sound menus pick the modal version. Off = the older sounds");
+    buttonAtts.push_back (std::make_unique<BA> (st, "preferModal", modalButton));
+    modalButton.setWantsKeyboardFocus (false);
+    addAndMakeVisible (modalButton);
 
     // ---- v12: song patterns and arrangements
     songButton.setTooltip ("Song patterns: every track moves to its next pattern together (once per song pattern, as long as the "
@@ -905,21 +918,22 @@ void ChordpeggioEditor::resized()
     place (saveTemplateButton, 76, 14);
     place (undoButton, 52); place (redoButton, 52, 14);
     place (barsLabel, 34, 3); place (barsMinusButton, 26, 2); place (barsPlusButton, 26, 14);
-    place (retrigButton, 74); place (latchButton, 54);
+    place (retrigButton, 74); place (latchButton, 54, 14);
+    place (modalButton, 168);
     placeR (soundButton, 64);
     placeR (outChSlider, 72, 3); placeR (outLabel, 48);
 
     // row 3: presets, export, view
     row = r.removeFromTop (38).reduced (8, 5);
     place (presetLabel, 48, 2);
-    place (presetBox, 210);
+    place (presetBox, 190);
     place (savePresetButton, 56);
     place (loadPresetButton, 56);
     place (exportAudioButton, 92);
     place (exportSongButton, 80);
     place (exportStemsButton, 56);
-    place (styleLabel, 40, 3); place (styleEditor, 130, 14);
-    place (rollAllButton, 128, 14);
+    place (styleLabel, 40, 3); place (styleEditor, 110, 14);
+    place (rollAllButton, 120, 4); place (diceStyleBox, 190, 14);
     place (songButton, 64); place (songLenLabel, 48, 3); place (songLenBox, 104); place (arrangeButton, 84);
     placeR (maximizeButton, 84);
     placeR (themeBox, 120, 3); placeR (themeLabel, 46);

@@ -28,7 +28,7 @@ SynthPanel::SynthPanel (ChordpeggioProcessor& p, int sec) : proc (p), section (s
     choices.push_back ({ "Osc B", &SynthParams::waveB, waves, 0, nullptr, nullptr });
     choices.push_back ({ "Filter", &SynthParams::filterMode, { "Low Pass", "Band Pass", "High Pass" }, 0, nullptr, nullptr });
     choices.push_back ({ "Unison", &SynthParams::unison, { "1", "2", "3", "4" }, 1, nullptr, nullptr });
-    choices.push_back ({ "Material", &SynthParams::modalMaterial, { "Wood Bar", "Bell", "Glass", "Gong", "Timpani", "Tine" }, 0, nullptr, nullptr });
+    choices.push_back ({ "Material", &SynthParams::modalMaterial, { "Wood Bar", "Bell", "Glass", "Gong", "Timpani", "Tine", "String" }, 0, nullptr, nullptr });
 
     auto f = [&] (const char* n, float SynthParams::* fld, float lo, float hi)
     { floats.push_back ({ n, fld, lo, hi, nullptr, nullptr }); };

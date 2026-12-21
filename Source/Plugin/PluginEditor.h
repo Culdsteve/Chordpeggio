@@ -76,6 +76,9 @@ private:
 
     std::unique_ptr<SectionPanel> sections[cp::NumSections];
     DiceButton rollAllButton { "ROLL ALL" };
+    // v13: the big dice's style, and bells & plucks on the modal synth
+    juce::ComboBox diceStyleBox;
+    juce::ToggleButton modalButton { "Modal Bells & Plucks" };
     // v12: song patterns
     juce::ToggleButton songButton { "Song" };
     juce::ComboBox songLenBox;

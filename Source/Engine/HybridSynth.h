@@ -13,7 +13,7 @@ namespace cp
 {
 enum class Wave { Sine, Saw, Square, Triangle, Table, Noise, Pluck, Grain, Modal, NumWaves };
 /** v12: modal materials: the ring of a struck object (its partials and how they fade). */
-enum class ModalMaterial { WoodBar, Bell, Glass, Gong, Timpani, Tine, NumMaterials };
+enum class ModalMaterial { WoodBar, Bell, Glass, Gong, Timpani, Tine, String, NumMaterials };
 enum class FilterMode { LowPass, BandPass, HighPass, NumModes };
 
 struct SynthParams
@@ -76,6 +76,9 @@ struct SynthPreset { const char* name; SynthParams params; const char* category 
 /** Factory sounds. `normalized` applies the loudness trims (only the measuring tool turns it off). */
 const std::vector<SynthPreset>& synthPresets (bool normalized = true);
 const SynthParams* findSynthPreset (const std::string& name);
+/** v13: the modal-synth version of a bell, pluck, mallet or bright percussion sound ("Concert Harp" ->
+    "Modal Concert Harp"), or nullptr if the sound has none (or already is one). */
+const char* modalVersionOf (const std::string& name);
 
 class HybridSynth
 {

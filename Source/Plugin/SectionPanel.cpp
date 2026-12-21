@@ -282,7 +282,7 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
         if (hadOwn) { if (onBeforeVstChange) onBeforeVstChange (section); proc.sectionInstrument (section).unload(); }
         // v8: only this section changes. The shared VST stays loaded for the other sections.
         proc.setSectionWantsShared (section, false);
-        proc.setSectionSynth (section, synthPresets()[(size_t) i].params, synthPresets()[(size_t) i].name);
+        proc.setSectionSynthByName (section, synthPresets()[(size_t) i].name);   // v13: modal bells & plucks
         shownSound = {};
         syncSoundBox();
         if (onSoundChanged) onSoundChanged();

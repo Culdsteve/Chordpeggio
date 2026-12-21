@@ -99,6 +99,12 @@ int main (int argc, char** argv)
         if (juce::String (argv[1]) == "--dice-demo")
         {
             std::mt19937 rng ((unsigned) juce::String (argv[2]).getIntValue());
+            for (int a = 4; a < argc; ++a)   // v13: diceStyle=N (and other settings) before the roll
+            {
+                auto kv = juce::String (argv[a]);
+                if (p.apvts.getParameter (kv.upToFirstOccurrenceOf ("=", false, false)) != nullptr)
+                    setParam (p, kv.upToFirstOccurrenceOf ("=", false, false), kv.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
+            }
             what = randomizeAll (p, rng);
         }
         else
@@ -1243,6 +1249,85 @@ int main (int argc, char** argv)
             arranged += any;
         }
         check (arranged > 0 && arranged < 30, "ROLL ALL arranges a song some of the time (" + juce::String (arranged) + "/30)");
+    }
+
+    // ---- v13: bells and plucks on the modal synth, dice styles, style themes
+    {
+        std::printf ("v13: modal bells & plucks, dice styles, style themes\n");
+        auto apply = [&] (const juce::String& name)
+        {
+            for (auto& fp : getFactoryPresets()) if (fp.name == name) { fp.apply (p); return true; }
+            return false;
+        };
+        check (p.apvts.getParameter ("preferModal") != nullptr && p.apvts.getParameter ("diceStyle") != nullptr, "Modal Bells & Plucks switch and dice Style");
+        setParam (p, "preferModal", 1);
+        const bool harpLoaded = apply ("Init - Harp & Strings");
+        check (harpLoaded && p.getSectionSynthName (cp::ArpSection) == "Modal Concert Harp" && ! p.sectionWantsSoundFont (cp::ArpSection),
+               "a harp preset plays the modal harp on the built-in synth (" + p.getSectionSynthName (cp::ArpSection) + ")");
+        p.setSectionSynthByName (cp::MelodySection, "Celesta");
+        check (p.getSectionSynthName (cp::MelodySection) == "Modal Celesta", "picking Celesta gives the modal celesta");
+        p.setSectionSynthByName (cp::MelodySection, "French Horns");
+        check (p.getSectionSynthName (cp::MelodySection) == "French Horns", "other sounds stay as picked");
+        setParam (p, "preferModal", 0);
+        apply ("Init - Harp & Strings");
+        check (p.getSectionSynthName (cp::ArpSection) == "Concert Harp", "Modal Bells & Plucks off: the older harp");
+        setParam (p, "preferModal", 1);
+
+        // styles
+        auto names = diceStyleNames();
+        auto problems = diceStyleProblems();
+        for (auto& pr : problems) std::printf ("    %s\n", pr.toRawUTF8());
+        check (names.size() >= 19 && problems.isEmpty(), "dice styles: " + juce::String (names.size() - 1) + " styles, every category and sound exists");
+        bool soundsOk = true, bpmOk = true; int rolls = 0, drumsOnInAmbient = 0, modalArps = 0;
+        std::mt19937 rng (13);
+        for (int st = 1; st < names.size(); ++st)
+            for (int k = 0; k < 3; ++k)
+            {
+                setParam (p, "diceStyle", (float) st);
+                auto text = randomizeAll (p, rng);
+                ++rolls;
+                for (int s : { (int) cp::MelodySection, (int) cp::ArpSection, (int) cp::ChordSection, (int) cp::BassSection, (int) cp::CounterSection })
+                {
+                    auto allowed = diceStyleSounds (st, s);
+                    // a pick may have been swapped for its modal version
+                    juce::StringArray ok (allowed);
+                    for (auto& a : allowed) ok.add (p.preferredSound (a));
+                    if (! ok.contains (p.getSectionSynthName (s))) { soundsOk = false; std::printf ("    %s %d: %s\n", names[st].toRawUTF8(), s, p.getSectionSynthName (s).toRawUTF8()); }
+                }
+                modalArps += p.getSectionSynthName (cp::ArpSection).startsWith ("Modal");
+                const float bpm = p.apvts.getRawParameterValue ("bpm")->load();
+                if (! text.contains (names[st])) bpmOk = false;
+                if (names[st] == "Relaxing Ambient" || names[st] == "Sorrow & Lament")
+                    drumsOnInAmbient += p.apvts.getRawParameterValue (PID::sec (cp::DrumsSection, "enabled"))->load() > 0.5f;
+                if (names[st] == "Relaxing Ambient" && bpm > 80.5f) bpmOk = false;
+                if (names[st] == "Battle & War" && bpm < 119.5f) bpmOk = false;
+            }
+        check (soundsOk, "styled rolls use the style's sounds (" + juce::String (rolls) + " rolls)");
+        check (bpmOk && drumsOnInAmbient == 0, "styled rolls: tempo in the style's range, no drums in ambient and laments");
+        check (modalArps > rolls / 3, "styled rolls often play the arp on modal bells and plucks (" + juce::String (modalArps) + "/" + juce::String (rolls) + ")");
+        setParam (p, "diceStyle", 0);
+
+        // the style themes
+        int themes = 0, withModal = 0, songs = 0;
+        juce::StringArray seen; bool unique = true;
+        for (auto& fp : getFactoryPresets()) { if (seen.contains (fp.name)) { unique = false; std::printf ("    duplicate %s\n", fp.name.toRawUTF8()); } seen.add (fp.name); }
+        for (auto& fp : getFactoryPresets())
+        {
+            static const juce::StringArray v13Names = {
+                "Undead - Lich King's Crypt", "Undead - Dancing Skeletons", "Undead - Vampire's Masquerade", "Undead - Phantom Ship", "Dungeon FX - Dripping Cavern", "Dungeon FX - Treasure Vault", "Dungeon FX - Trap Room", "Dungeon FX - Hidden Rune Door", "Dungeon FX - Torchlit Labyrinth", "Monster - Troll Toll Bridge", "Monster - Spider Queen's Nest", "Monster - Ogre Warlord", "Monster - Wyvern Peaks", "Monster - Minotaur's Maze", "Monster - Hydra Battle", "Monster - Kraken from the Deep", "Monster - Golem Awakens", "Monster - Werewolf Moonrise", "Monster - Lizardmen Ambush", "Monster - Cyclops Cave", "Monster - Gorgon's Lair", "Monster - Treant Awakening", "Monster - Dragon's Hoard Fury", "Monster - Swamp Bog Lurker", "Royal - Coronation Day", "Royal - Midnight Ballroom", "Royal - Queen's Garden Party", "Royal - Knight's Tournament Day", "Battle - Siege of the Citadel", "Battle - Lancers at Full Gallop", "Boss - The Dark Lord Rises", "Heroic - Legend Begins", "Tavern - Mead Hall Night", "Village - Harvest Festival", "Elven - Moon Elf Sanctum", "Magic - Wizard's Tower", "Magic - Spell Duel", "Cutscene - Prophecy Revealed", "Ambient - Crystal Grotto", "Ambient - Starlit Camp", "Ambient - Temple Garden Rain", "Ambient - Frozen Peaks", "Ambient - Ancient Ruins Dusk", "Cozy - Potion Shop", "Treasure - Quest Complete Fanfare", "Sea - Sails at Dawn", "Sorrow - Fallen Comrade", "Baroque - Fugue for the Court", "Desert - Silk Road Caravan", "Spooky - Witch's Cauldron Night" };
+            if (! v13Names.contains (fp.name)) continue;
+            fp.apply (p);
+            ++themes;
+            bool modal = false;
+            for (int s = 0; s < cp::NumSections; ++s)
+                modal |= p.apvts.getRawParameterValue (PID::sec (s, "enabled"))->load() > 0.5f && (p.getSectionSynthName (s).startsWith ("Modal") || p.getSectionSynthName (s).startsWith ("Granular"));
+            withModal += modal;
+            if (! modal) std::printf ("    no modal sound: %s\n", fp.name.toRawUTF8());
+            songs += p.apvts.getRawParameterValue ("songParts")->load() > 0.5f;
+        }
+        check (unique, "every factory preset has its own name");
+        check (themes == 50 && withModal >= 40 && songs >= 35,
+               "50 style themes load, most with modal or granular sounds (" + juce::String (withModal) + "), " + juce::String (songs) + " arranged as songs");
     }
 
     std::printf ("%s (%d failures)\n", failures ? "SELF-TEST FAILED" : "All plugin checks passed", failures);

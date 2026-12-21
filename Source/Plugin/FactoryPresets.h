@@ -15,6 +15,13 @@ void resetToDefaults (ChordpeggioProcessor&);
 juce::String randomizeSection (ChordpeggioProcessor&, int section, std::mt19937& rng);
 /** Large die: random key, tempo and harmony, then every section's die at once. */
 juce::String randomizeAll (ChordpeggioProcessor&, std::mt19937& rng);
+/** v13: the dice styles ("Random (any style)", "Undead & Haunted", "Dungeon FX", ...). The "diceStyle"
+    parameter picks one; both dice then roll patterns, sounds and tempo in that style. */
+juce::StringArray diceStyleNames();
+/** The sounds a style's dice pick from for one section (empty for Random), and any style entry naming
+    a category, sound, kit or enhancer preset that does not exist (for the self-test). */
+juce::StringArray diceStyleSounds (int style, int section);
+juce::StringArray diceStyleProblems();
 
 /** v12: song arrangements: which song patterns each section plays in (and Song Patterns on). */
 juce::StringArray arrangementNames();

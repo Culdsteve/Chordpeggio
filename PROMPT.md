@@ -1356,3 +1356,60 @@ synthesis, about 20 presets, with before/after demos against the current bells a
   granular sounds ring, stereo width, no clipping) and plugin checks (params, presets, song
   export starts the melody on pattern 2, arp only in patterns 2 and 4, state round trip, old
   sessions, dice arrangements).
+
+## v13 additions
+
+The user's v13 request, as given:
+
+> New synthesis sounds much better for bells and plucks. I want to always use that synth for the
+> bells, plucks, shrill percussion instruments over the other synth. I really like how the plugin is
+> working now. One more feature though, category select for the big dice. It'll create something in
+> the selected style, for instance undead, during fx, or any of the other categories. It'll create
+> sequences that match that style then. You can also leave it at random too for style. Can you make
+> new presets based off the old ones that really demonstrate what it can do? Like make new themes for
+> all the monsters, dungeon fx, ambient scenes, royal stuff, all the categories basically. You can
+> delete the old audio examples and post new ones with these new presets. Post audio examples and
+> Download link.
+
+(and a correction sent while it was being built: "Dungeon not during" — the style is *Dungeon FX*.)
+
+### Bells, plucks and bright percussion on the modal synth
+
+- New modal material **String** (12 harmonic partials, plucked near the end; higher partials fade
+  faster) for plucked strings. 16 new modal plucks (Concert Harp, Moon Harp, Titan Harp, Harp Bass,
+  Lute, Lute Bright, Elven Lute, Mandolin, Hammered Dulcimer, Fairy Dulcimer, Harpsichord, Kantele,
+  Crystal Lyre, Elven Zither, Pizzicato, Contrabass Pizzicato) and 10 new modal bells/percussion
+  (Glockenspiel, Starglass Marimba, Rune Kalimba, Spirit Bells, Fog Bells, Bone Chimes, Crystal Cave,
+  Anvil, Woodblock, Triangle).
+- `modalVersionOf(name)` maps 37 older bell / pluck / mallet / bright percussion sounds to their modal
+  versions. With the **Modal Bells & Plucks** switch (parameter `preferModal`, default on) presets,
+  both dice and the sound menus use the modal version, so those sounds stay on the built-in synth
+  instead of the SoundFont. Saved sessions load as saved. Drum kits play their woodblock, anvil and
+  gong pieces on the modal synth.
+- Every modal sound is level-matched and its strike peaks no more than 5 dB over the strings.
+
+### Dice styles
+
+- Parameter `diceStyle` (menu beside ROLL ALL): Random, or one of 19 styles: Undead & Haunted, Dungeon
+  FX, Monster Lair, Spooky & Cursed, Royal Court, Battle & War, Boss Fight, Heroic Adventure, Tavern &
+  Village, Elven & Mystic, Magic & Spells, Cutscene & Cinematic, Relaxing Ambient, Cozy & Magical,
+  Treasure & Victory, Sea Sky & Travel, Sorrow & Lament, Baroque & Court Dance, Distant Lands & Desert.
+- Each style lists the categories each track's patterns come from, the sounds for each track, the
+  drum kits, a tempo range, enhancer presets, how likely the melody / counter / bass / drums are to
+  play, and how often the chords are a held pad. ROLL ALL and each track's die use it. Preferences
+  (style, modal switch) survive loading presets.
+
+### Style themes
+
+- 50 new presets, one or more per style: 15 monsters, 5 dungeon FX, 4 undead, 4 royal, 5 ambient
+  scenes and one or two each for battle, boss, heroic, tavern, village, elven, magic, cutscene, cozy,
+  treasure, sea, sorrow, baroque, desert and spooky. Most are songs (intro, verse, chorus, ending
+  patterns) with tracks coming in and dropping out.
+
+### Tests
+
+- Engine: all modal sounds render cleanly and peak at most 6.5 dB over the strings; every mapping
+  points at a real sound; the modal harp has a plucked attack and a ringing decay.
+- Plugin: the switch maps (and can be turned off); every style's categories, sounds, kits and enhancer
+  presets exist; 57 styled rolls use only their style's sounds and tempo, with no drums in ambient and
+  laments; the 50 themes load; every factory preset name is unique.

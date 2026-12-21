@@ -605,9 +605,13 @@ static void runV10Checks()
     {
         const double strings = chordPeakDb (*findSynthPreset ("String Ensemble"));
         double worst = -100; std::string worstName;
-        for (const char* nm : { "Concert Harp", "Lute", "Hammered Dulcimer", "Harpsichord", "Bard's Mandolin", "Celesta", "Glockenspiel",
-                                "Music Box", "Tubular Bells", "Kalimba", "Crystal Chimes", "Moon Harp", "Crystal Lyre", "Elven Lute" })
+        std::vector<std::string> names { "Concert Harp", "Lute", "Hammered Dulcimer", "Harpsichord", "Bard's Mandolin", "Celesta", "Glockenspiel",
+                                         "Music Box", "Tubular Bells", "Kalimba", "Crystal Chimes", "Moon Harp", "Crystal Lyre", "Elven Lute" };
+        // v13: and every modal sound (the bells and plucks presets now use)
+        for (auto& sp : synthPresets()) if (std::string (sp.category).rfind ("Modal", 0) == 0) names.push_back (sp.name);
+        for (auto& nmS : names)
         {
+            const char* nm = nmS.c_str();
             double d = chordPeakDb (*findSynthPreset (nm)) - strings;
             if (d > 5.0) std::printf ("    %s peaks %+.1f dB over the strings\n", nm, d);
             if (d > worst) { worst = d; worstName = nm; }
@@ -769,7 +773,7 @@ static void runV12Checks()
         for (auto& sp : synthPresets())
         {
             std::string c = sp.category;
-            if (c != "Modal Bells & Percussion" && c != "Granular Textures") continue;
+            if (c != "Modal Bells & Percussion" && c != "Granular Textures" && c != "Modal Strings & Plucks") continue;
             HybridSynth sy; sy.prepare (44100, 44100); sy.params = sp.params;
             std::vector<float> a (44100 * 2), b (44100 * 2);
             sy.render ({ MidiEvent::noteOn (1, 64, 110, 0), MidiEvent::noteOn (1, 67, 100, 0) }, a.data(), b.data(), 44100);
@@ -794,6 +798,27 @@ static void runV12Checks()
         double side = 0, mid = 0;
         for (size_t i = 44100; i < gl.size(); ++i) { side += std::pow (gl[i] - grr[i], 2); mid += std::pow (gl[i] + grr[i], 2); }
         check (side > mid * 0.05, "granular cloud has stereo width");
+    }
+
+    // ---- v13: bells, plucks and bright percussion have modal versions
+    {
+        int mapped = 0; bool allExist = true;
+        for (auto& sp : synthPresets())
+            if (const char* mv = modalVersionOf (sp.name))
+            {
+                ++mapped;
+                if (findSynthPreset (mv) == nullptr) { allExist = false; std::printf ("    missing %s\n", mv); }
+            }
+        check (mapped >= 35 && allExist, ("every bell / pluck / bright percussion sound has a modal version (" + std::to_string (mapped) + ")").c_str());
+        check (modalVersionOf ("Modal Concert Harp") == nullptr && modalVersionOf ("French Horns") == nullptr, "modal sounds and other sounds stay as they are");
+        // the plucked-string material: a sharp attack that decays like a harp
+        HybridSynth h; h.prepare (44100, 44100); h.params = synth ("Modal Concert Harp");
+        std::vector<float> l (44100 * 2), r (44100 * 2);
+        h.render ({ MidiEvent::noteOn (1, 57, 110, 0), MidiEvent::noteOff (1, 57, 4410) }, l.data(), r.data(), 44100);
+        h.render ({}, l.data() + 44100, r.data() + 44100, 44100);
+        const double a = rms (l, 0, 2205), b = rms (l, 22050, 26460), c = rms (l, 66150, 70560);
+        std::printf ("    harp rms %.4f %.4f %.4f\n", a, b, c);
+        check (a > 0.01 && b < a && c < b && c > a * 0.005, "modal harp (string material): plucked attack, then a ringing decay");
     }
 }
 

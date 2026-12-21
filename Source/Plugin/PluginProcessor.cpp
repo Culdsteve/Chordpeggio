@@ -2,6 +2,7 @@
 #include "PluginEditor.h"
 #include "AudioExport.h"
 #include "../Engine/Presets.h"
+#include "FactoryPresets.h"
 #include <map>
 
 using namespace cp;
@@ -113,6 +114,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout ChordpeggioProcessor::create
     // v12: song patterns: every section moves to its next pattern together; song length
     boolean ("songSync", "Song Patterns Together", true);
     integer ("songParts", "Song Length (patterns, 0 = auto)", 0, kMaxPatterns, 0);
+    // v13: bells, plucks and bright percussion play on the modal synth; the big dice's style
+    boolean ("preferModal", "Modal Bells & Plucks", true);
+    choice ("diceStyle", "Dice Style", diceStyleNames(), 0);
     choice ("retrig", "Retrigger", { "Restart", "Continue", "Host" }, 0);
     boolean ("sound", "Sound", true);
     integer ("outCh", "MIDI Out Channel", 1, 16, 1);
@@ -256,7 +260,8 @@ ChordpeggioProcessor::ChordpeggioProcessor()
                                           "French Horns", "Orchestral Battle Kit" };
     for (int i = 0; i < NumSections; ++i)
     {
-        sectionSynthNames[(size_t) i] = defaults[i];
+        const char* mv = modalVersionOf (defaults[i]);   // v13: the harps start on the modal synth
+        sectionSynthNames[(size_t) i] = mv != nullptr ? mv : defaults[i];
         for (auto& sp : synthPresets())
             if (sectionSynthNames[(size_t) i] == sp.name) pendingSynth[(size_t) i] = sp.params;
     }
@@ -1170,8 +1175,17 @@ void ChordpeggioProcessor::setSectionSynth (int section, const SynthParams& sp, 
     updateAutoPrograms();
 }
 
-bool ChordpeggioProcessor::setSectionSynthByName (int section, const juce::String& name)
+juce::String ChordpeggioProcessor::preferredSound (const juce::String& name) const
 {
+    auto* on = apvts.getRawParameterValue ("preferModal");
+    if (on != nullptr && on->load() < 0.5f) return name;
+    const char* mv = modalVersionOf (name.trimCharactersAtEnd ("*").toStdString());
+    return mv != nullptr ? juce::String (mv) : name;
+}
+
+bool ChordpeggioProcessor::setSectionSynthByName (int section, const juce::String& nameIn)
+{
+    const auto name = section == DrumsSection ? nameIn : preferredSound (nameIn);
     if (section == DrumsSection)
     {
         if (findDrumKit (name.toStdString()) < 0) return false;

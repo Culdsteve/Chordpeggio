@@ -1,4 +1,5 @@
 #include "HybridSynth.h"
+#include <map>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -654,6 +655,9 @@ const MaterialDef& material (int m)
              { 1.0f, 0.7f, 0.45f, 0.5f, 0.35f, 0.28f, 0.2f, 0.18f, 0.12f } },
         // tine / kalimba / music-box comb
         { 4, { 1.0f, 5.9f, 9.1f, 16.7f }, { 1.0f, 0.25f, 0.1f, 0.06f } },
+        // v13: plucked string (harp, lute, dulcimer, harpsichord): harmonic partials, plucked near the end
+        { 12, { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 11.0f, 12.0f },
+              { 1.0f, 0.82f, 0.62f, 0.46f, 0.33f, 0.22f, 0.13f, 0.05f, 0.06f, 0.08f, 0.07f, 0.05f } },
     };
     return defs[std::clamp (m, 0, (int) ModalMaterial::NumMaterials - 1)];
 }
@@ -1021,6 +1025,30 @@ const SynthParams* findSynthPreset (const std::string& nameIn)
     return nullptr;
 }
 
+const char* modalVersionOf (const std::string& name)
+{
+    static const std::map<std::string, const char*> m = {
+        // plucked strings
+        { "Concert Harp", "Modal Concert Harp" }, { "Moon Harp", "Modal Moon Harp" }, { "Titan Hammer Harp", "Modal Titan Harp" },
+        { "Harp Bass", "Modal Harp Bass" }, { "Lute", "Modal Lute" }, { "Bard's Lute Bright", "Modal Lute Bright" },
+        { "Elven Lute", "Modal Elven Lute" }, { "Bard's Mandolin", "Modal Mandolin" }, { "Hammered Dulcimer", "Modal Hammered Dulcimer" },
+        { "Fairy Dulcimer", "Modal Fairy Dulcimer" }, { "Harpsichord", "Modal Harpsichord" }, { "Baroque Harpsichord", "Modal Harpsichord" },
+        { "Court Harpsichord Duo", "Modal Harpsichord" }, { "Kantele", "Modal Kantele" }, { "Crystal Lyre", "Modal Crystal Lyre" },
+        { "Elven Zither", "Modal Elven Zither" }, { "Pizzicato", "Modal Pizzicato" }, { "Contrabass Pizzicato", "Modal Contrabass Pizzicato" },
+        // bells, mallets and tines
+        { "Celesta", "Modal Celesta" }, { "Glockenspiel", "Modal Glockenspiel" }, { "Music Box", "Modal Music Box" },
+        { "Merchant's Music Box", "Modal Music Box" }, { "Tubular Bells", "Modal Tubular Bells" }, { "Marimba", "Modal Marimba" },
+        { "Starglass Marimba", "Modal Starglass Marimba" }, { "Crystal Chimes", "Modal Crystal Chimes" }, { "Crystal Cave", "Modal Crystal Cave" },
+        { "Kalimba", "Modal Kalimba" }, { "Rune Kalimba", "Modal Rune Kalimba" }, { "Spirit Bells", "Modal Spirit Bells" },
+        { "Fog Bells", "Modal Fog Bells" }, { "Bone Chimes", "Modal Bone Chimes" },
+        // bright and ringing percussion
+        { "Tam-Tam Gong", "Modal Temple Gong" }, { "Concert Timpani", "Modal Concert Timpani" }, { "Anvil Strike", "Modal Anvil" },
+        { "Anvil Forge Hit", "Modal Anvil" }, { "Woodblock", "Modal Woodblock" },
+    };
+    auto it = m.find (name);
+    return it == m.end() ? nullptr : it->second;
+}
+
 const std::vector<DrumKitDef>& drumKits()
 {
     // rows: Kick, Stick, Snare, Clap, Lo Tom, Mid Tom, Hi Tom, Cl Hat, Op Hat, Tamb, Crash, Ride
@@ -1082,7 +1110,9 @@ void DrumKitSynth::setKit (int index)
             names.push_back (nm);
             auto sy = std::make_unique<HybridSynth>();
             sy->prepare (sr, block);
-            if (auto* p = findSynthPreset (nm)) sy->params = *p;
+            // v13: woodblocks, anvils and gongs in the kits ring on the modal synth
+            const char* mv = modalVersionOf (nm);
+            if (auto* p = findSynthPreset (mv != nullptr ? std::string (mv) : nm)) sy->params = *p;
             synths.push_back (std::move (sy));
             synthOfRow[(size_t) r] = (int) synths.size() - 1;
         }
