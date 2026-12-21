@@ -11,12 +11,19 @@ namespace cp
 {
 struct TimedNote { double startQ, lengthQ; int note, velocity; int source = -1; int channel = 1; };
 
+/** v9: the patterns 2..4 the user drew or edited, per section (unowned ones are made from pattern 1). */
+struct UserPatternSet
+{
+    std::array<std::array<Pattern, 3>, NumSections> patterns;
+    std::array<std::array<bool, 3>, NumSections> owned {};
+};
+
 /** Renders the engine for `quarters` with `heldNotes` held the whole time
     (or the record clip playing if `recordOnly`). Returns the notes produced. */
 std::vector<TimedNote> renderNotes (const EngineSettings& settings,
                                     const std::array<Pattern, NumSections>& patterns,
                                     const std::vector<int>& heldNotes, double quarters,
-                                    bool recordOnly = false);
+                                    bool recordOnly = false, const UserPatternSet* user = nullptr);
 
 /** Renders audio with the hybrid synth. Output is interleaved-free stereo. */
 void renderAudio (const EngineSettings& settings, const std::array<Pattern, NumSections>& patterns,
@@ -29,7 +36,8 @@ void renderAudioMulti (const EngineSettings& settings, const std::array<Pattern,
                        const std::array<SynthParams, NumSections>& synths, const std::vector<int>& heldNotes,
                        double quarters, double sampleRate, double tailSeconds,
                        std::vector<float>& left, std::vector<float>& right, bool recordOnly = false,
-                       const MixerSettings* mixer = nullptr, int drumKit = 0);
+                       const MixerSettings* mixer = nullptr, int drumKit = 0,
+                       const UserPatternSet* user = nullptr);
 
 /** Renders per-section synths for a block of tagged events (helper shared with the plugin). */
 void renderSections (std::array<HybridSynth, NumSections>& synths, const std::vector<MidiEvent>& events,

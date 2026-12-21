@@ -124,7 +124,7 @@ void drums (ChordpeggioProcessor& p, const char* name, const char* kit = "Orches
 void evolve (ChordpeggioProcessor& p, int section, int patterns, bool varLoop, Behavior b = Behavior::Off)
 {
     set (p, PID::sec (section, "patterns"), (float) patterns);
-    set (p, PID::sec (section, "varLoop"), varLoop ? 1.0f : 0.0f);
+    for (int k = 0; k < 4; ++k) p.setPatternVar (section, k, varLoop);
     set (p, PID::sec (section, "behavior"), (float) (int) b);
 }
 
@@ -146,6 +146,7 @@ void resetToDefaults (ChordpeggioProcessor& p)
             if (r->getParameterID() != "play" && r->getParameterID() != "latch")
                 r->setValueNotifyingHost (r->getDefaultValue());
     p.setPattern (RecordSection, {});
+    p.clearPatternExtras();   // v9: patterns 2..4 follow the new pattern 1 again, plain 1 2 3 4 order
     // Classic presets are Arp + Chord only; the band presets switch Melody, Bass, Counter and Drums on themselves.
     set (p, PID::sec (MelodySection, "enabled"), 0);
     set (p, PID::sec (BassSection, "enabled"), 0);
@@ -1077,8 +1078,15 @@ juce::String randomizeSection (ChordpeggioProcessor& p, int section, std::mt1993
         if (section == DrumsSection) { set (p, PID::sec (section, "gate"), 0.5f); set (p, PID::sec (section, "density"), 1.0f); }
         if (section == CounterSection) { set (p, PID::sec (section, "gate"), 0.95f); set (p, PID::sec (section, "rests"), 0.0f); set (p, PID::sec (section, "octave"), chance (rng, 0.3f) ? -1.0f : 0.0f); }
     }
-    set (p, PID::sec (section, "varLoop"), chance (rng, 0.4f) ? 1.0f : 0.0f);
-    set (p, PID::sec (section, "patterns"), (float) (chance (rng, 0.5f) ? 1 : irand (rng, 2, 4)));
+    for (int k = 0; k < 4; ++k) p.setPatternVar (section, k, chance (rng, 0.4f));
+    const int npat = chance (rng, 0.5f) ? 1 : irand (rng, 2, 4);
+    set (p, PID::sec (section, "patterns"), (float) npat);
+    p.clearPatternExtras (section);
+    if (npat >= 2 && chance (rng, 0.4f))   // v9: sometimes a pattern order such as 1 2 1 3
+    {
+        static const char* orders[] = { "1 2 1 2", "1 1 2 1", "1 2 1 3", "1 2 3 1", "1 1 2 2", "1 2 1 3 1 2 4 3" };
+        p.setOrderText (section, orders[irand (rng, 0, npat >= 3 ? 5 : 2)]);
+    }
     return sectionName (section) + ": " + pat + (sound.isNotEmpty() ? " / " + sound : juce::String());
 }
 

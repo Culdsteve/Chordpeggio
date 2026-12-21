@@ -50,6 +50,25 @@ private:
     bool dragging = false;
 };
 
+/** v9: the numbered squares 1..4. Click one to see / edit that pattern; a dim square adds it.
+    The square that is playing gets a bright outline; a dot marks a pattern you edited. */
+class PatternSquares : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    PatternSquares (ChordpeggioProcessor& p, int s) : proc (p), section (s) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void refresh();
+    std::function<void (int)> onPick;          // square k (0..3) left-clicked
+    std::function<void (int, int)> onMenu;     // square k right-clicked, menu result
+    juce::Colour accent { 0xff00f5d4 };
+private:
+    ChordpeggioProcessor& proc;
+    int section;
+    int count = 1, view = 0, playing = -1, owned = 0, vars = 0;
+    int squareAt (juce::Point<int> p) const;
+};
+
 class SectionPanel : public juce::Component
 {
 public:
@@ -90,7 +109,9 @@ private:
     juce::TextButton muteButton { "M" }, soloButton { "S" }, editSoundButton { "Edit" };
     // v6: variation after each loop, 1-4 patterns that take turns, instrument behaviour
     juce::ToggleButton varLoopButton { "Var" };
-    juce::TextButton patternsButton { "Pat 1" };
+    PatternSquares patternSquares;
+    juce::Label orderLabel;
+    juce::TextEditor orderEditor;   // v9: the order the patterns play in, e.g. 1 2 1 3
     juce::ComboBox behaviorBox;
     juce::Label timerLabel;
     juce::Array<juce::PluginDescription> vstChoices;
@@ -103,7 +124,6 @@ private:
     using ComboAtt = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     std::unique_ptr<ButtonAtt> enableAtt, quantizeAtt, overdubAtt, muteAtt, soloAtt;
     std::unique_ptr<ComboAtt> rateAtt, lenAtt, extraAtt1, extraAtt2, extraAtt3, behaviorAtt;
-    std::unique_ptr<ButtonAtt> varLoopAtt;
     std::unique_ptr<juce::FileChooser> chooser;
 
     bool isLine() const { return section == cp::MelodySection || section == cp::BassSection || section == cp::CounterSection; }
@@ -116,6 +136,10 @@ private:
     int lineOffset() const { return section == cp::MelodySection ? cp::kMelodyRowOffset : section == cp::CounterSection ? cp::kCounterRowOffset : cp::kBassRowOffset; }
     const std::vector<cp::LinePreset>& linePresets() const;
 
+    int viewed() const { return juce::jlimit (0, 3, proc.viewPattern[(size_t) section]); }
+    /** Shows pattern k (0..3) in the grid; picking one above the count adds patterns up to it. */
+    void showPattern (int k, bool announce = true);
+    void commitOrder();
     void applyPreset();
     void generate();
     void invert();

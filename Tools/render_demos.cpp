@@ -98,6 +98,7 @@ struct Band
     int bars = 4;
     int kit = 0;          // Drums: built-in kit
     int renderBars = 0;   // 0 = two passes of the loop
+    UserPatternSet user;  // v9: hand-made patterns 2..4
 };
 
 static void bandLine (Band& b, int section, const char* name)
@@ -165,7 +166,15 @@ static void bandDrums (Band& b, const char* name, const char* kit)
 static void evolve (Band& b, int section, int patterns, bool varLoop, Behavior beh = Behavior::Off)
 {
     auto& ss = b.s.section[(size_t) section];
-    ss.patterns = patterns; ss.varLoop = varLoop; ss.behavior = beh;
+    ss.patterns = patterns; ss.varLoop = varLoop; ss.varMore = { varLoop, varLoop, varLoop }; ss.behavior = beh;
+}
+/** v9: the order the section's patterns play in, e.g. "1 2 1 3". */
+static void order (Band& b, int section, const char* text)
+{
+    auto& ss = b.s.section[(size_t) section];
+    ss.orderLen = 0;
+    for (const char* c = text; *c != 0; ++c)
+        if (*c >= '1' && *c <= '4' && ss.orderLen < 16) ss.order[(size_t) ss.orderLen++] = (int8_t) (*c - '1');
 }
 /** Bars until every section has played its whole cycle of patterns and loop variations. */
 static int cycleBars (const Band& b)
@@ -174,7 +183,7 @@ static int cycleBars (const Band& b)
     for (int i = 0; i < NumSections; ++i)
     {
         auto& ss = b.s.section[(size_t) i];
-        if (ss.enabled && i != RecordSection) bars = std::max (bars, ss.bars * ss.patterns * (ss.varLoop ? 2 : 1));   // first variation of each
+        if (ss.enabled && i != RecordSection) bars = std::max (bars, ss.bars * ss.orderLength() * (ss.anyVar() ? 2 : 1));   // first variation of each
     }
     return bars;
 }
@@ -243,7 +252,11 @@ static void stuckNoteFuzz (int& doubleOn, int& leftover)
         st.followMode = (FollowMode) (r() % 3);
         st.chordStyle = (ChordStyle) (r() % 7);
         st.globalOctave = (int) (r() % 3) - 1;
-        for (int sec = 0; sec < NumSections; ++sec) { st.section[(size_t) sec].behavior = (Behavior) (r() % 6); st.section[(size_t) sec].varLoop = r() % 2; st.section[(size_t) sec].patterns = 1 + (int) (r() % 4); }
+        for (int sec = 0; sec < NumSections; ++sec) { st.section[(size_t) sec].behavior = (Behavior) (r() % 6); st.section[(size_t) sec].varLoop = r() % 2; st.section[(size_t) sec].patterns = 1 + (int) (r() % 4);
+            for (auto& v : st.section[(size_t) sec].varMore) v = r() % 2;
+            st.section[(size_t) sec].orderLen = (int) (r() % 6);
+            for (auto& o : st.section[(size_t) sec].order) o = (int8_t) (r() % 4);
+            if (r() % 3 == 0) { e.userOwned[(size_t) sec][1] = true; e.userPatterns[(size_t) sec][1] = generateArp (r, st.timeSig, Rate::Sixteenth, 1); } }
         int bo = 4;
         e.patterns[ArpSection] = makeArpPattern (arpPresets()[r() % arpPresets().size()], st.timeSig, 1);
         auto& pr = chordProgressions()[r() % chordProgressions().size()];
@@ -441,7 +454,7 @@ static void runV7Checks()
         SectionSettings ss; ss.varLoop = true; ss.patterns = 1;
         std::string seq;
         for (int c = 0; c < 7; ++c) { int p, v; Engine::variantFor (ss, c, p, v); seq += std::to_string (p * 4 + v); }
-        ss.patterns = 2;
+        ss.patterns = 2; ss.varMore = { true, true, true };   // v9: each pattern has its own Var switch
         std::string seq2;
         for (int c = 0; c < 8; ++c) { int p, v; Engine::variantFor (ss, c, p, v); seq2 += std::to_string (p * 4 + v); }
         check (seq == "0123123" && seq2 == "04152637", ("Var: original once, then 3 variations in turn (" + seq + ", " + seq2 + ")").c_str());
@@ -511,6 +524,62 @@ static void runV7Checks()
         for (auto& a : arpPresets()) if (std::string (a.category) == "Battle Drums" || std::string (a.category) == "Percussion") gone = false;
         for (auto& b : bassPresets()) if (std::string (b.category) == "Battle Drums" || std::string (b.category) == "Percussion") gone = false;
         check (gone && moved >= 30, ("battle drums and percussion moved to the Drums section (" + std::to_string (moved) + " grooves)").c_str());
+    }
+}
+
+static void runV9Checks()
+{
+    std::printf ("v9 checks\n");
+    auto seqOf = [] (const SectionSettings& ss, int n)
+    {
+        std::string out;
+        for (int c = 0; c < n; ++c) { int p, v; Engine::variantFor (ss, c, p, v); out += (c ? " " : "") + std::to_string (p * 4 + v); }
+        return out;
+    };
+    {
+        // order 1 2 1 3 with Var on pattern 1 only (values are pattern * 4 + variation)
+        SectionSettings ss; ss.patterns = 1; ss.varLoop = true;
+        ss.orderLen = 4; ss.order[0] = 0; ss.order[1] = 1; ss.order[2] = 0; ss.order[3] = 2;
+        auto a = seqOf (ss, 9);
+        check (ss.patternCount() == 3 && ss.orderLength() == 4, "order 1 2 1 3 makes 3 patterns, 4 loops per pass");
+        check (a == "0 4 1 8 2 4 3 8 1", ("order 1 2 1 3, Var on pattern 1 only (" + a + ")").c_str());
+        ss.varLoop = false; ss.varMore = { false, true, false };
+        auto b = seqOf (ss, 8);
+        check (b == "0 4 0 8 0 4 0 9", ("Var on pattern 3 only (" + b + ")").c_str());
+        SectionSettings plain; plain.patterns = 3;
+        check (seqOf (plain, 6) == "0 4 8 0 4 8", "no order = 1 2 3 in turn");
+    }
+    {
+        // a hand-made pattern 2 plays instead of the one made from pattern 1
+        EngineSettings s;
+        for (int i = 0; i < NumSections; ++i) s.section[(size_t) i].enabled = i == ArpSection;
+        s.section[ArpSection].bars = 1;
+        std::array<Pattern, NumSections> pats, solo;
+        pats[ArpSection] = makeArpPattern (arpPresets()[0], s.timeSig, 1);
+        auto mine = makeArpPattern (arpPresets()[5], s.timeSig, 1);
+        solo[ArpSection] = mine;
+        UserPatternSet u; u.owned[ArpSection][0] = true; u.patterns[ArpSection][0] = mine;
+        auto so = s; so.section[ArpSection].orderLen = 1; so.section[ArpSection].order[0] = 1;   // order "2"
+        auto a = renderNotes (so, pats, { 60, 64, 67 }, 8.0, false, &u);
+        auto b = renderNotes (s, solo, { 60, 64, 67 }, 8.0);
+        bool same = a.size() == b.size() && ! a.empty();
+        for (size_t i = 0; same && i < a.size(); ++i) same = a[i].note == b[i].note && std::abs (a[i].startQ - b[i].startQ) < 1e-6;
+        check (same, "a hand-made pattern 2 plays as drawn (order \"2\")");
+        auto c = renderNotes (so, pats, { 60, 64, 67 }, 8.0);   // not hand-made: made from pattern 1
+        bool differs = c.size() != b.size();
+        for (size_t i = 0; ! differs && i < c.size(); ++i) differs = c[i].note != b[i].note;
+        check (differs && ! c.empty(), "without it pattern 2 is made from pattern 1");
+        // order 1 2: bar 1 = pattern 1, bar 2 = the hand-made pattern
+        auto s12 = s; s12.section[ArpSection].orderLen = 2; s12.section[ArpSection].order[0] = 0; s12.section[ArpSection].order[1] = 1;
+        auto d = renderNotes (s12, pats, { 60, 64, 67 }, 8.0, false, &u);
+        auto e1 = renderNotes (s, pats, { 60, 64, 67 }, 4.0);
+        std::vector<int> bar2, mineBar;
+        for (auto& n : d) if (n.startQ >= 3.99 && n.startQ < 7.99) bar2.push_back (n.note);
+        for (auto& n : b) if (n.startQ < 3.99) mineBar.push_back (n.note);
+        size_t bar1 = 0; for (auto& n : d) if (n.startQ < 3.99) ++bar1;
+        e1.erase (std::remove_if (e1.begin(), e1.end(), [] (const TimedNote& n) { return n.startQ >= 3.99; }), e1.end());
+        if (! (bar2 == mineBar && bar1 == e1.size())) std::printf ("    bar2 %zu mine %zu bar1 %zu e1 %zu\n", bar2.size(), mineBar.size(), bar1, e1.size());
+        check (bar2 == mineBar && bar1 == e1.size(), "order 1 2: pattern 1, then the hand-made pattern 2");
     }
 }
 
@@ -875,6 +944,7 @@ static void runChecks()
     runV5Checks();
     runV7Checks();
     runV8Checks();
+    runV9Checks();
 }
 
 int main (int argc, char** argv)
@@ -983,7 +1053,7 @@ int main (int argc, char** argv)
         std::array<SynthParams, NumSections> sp;
         for (int i = 0; i < NumSections; ++i) sp[(size_t) i] = i == DrumsSection ? SynthParams {} : synth (b.sounds[(size_t) i]);
         std::vector<float> l, r;
-        renderAudioMulti (b.s, b.pats, sp, recordOnly ? std::vector<int>{} : b.held, quarters, 44100, 3.0, l, r, recordOnly, m, b.kit);
+        renderAudioMulti (b.s, b.pats, sp, recordOnly ? std::vector<int>{} : b.held, quarters, 44100, 3.0, l, r, recordOnly, m, b.kit, &b.user);
         float peak = 0; for (auto x : l) peak = std::max (peak, std::abs (x));
         normalize (l, r);
         save (dir + "/" + file + ".wav", writeWav (l, r, 44100));
@@ -994,7 +1064,7 @@ int main (int argc, char** argv)
     {
         float peak = renderBand (b, false, b.file, &mix);
         double quarters = (b.renderBars > 0 ? b.renderBars : b.bars * 2) * b.s.timeSig.quartersPerBar();
-        auto notes = renderNotes (b.s, b.pats, b.held, quarters);
+        auto notes = renderNotes (b.s, b.pats, b.held, quarters, false, &b.user);
         // One format-1 MIDI file per demo, one track per section (like "Song MIDI" in the plugin).
         std::vector<MidiTrack> tracks;
         for (int s : { MelodySection, ArpSection, ChordSection, BassSection, CounterSection, DrumsSection })

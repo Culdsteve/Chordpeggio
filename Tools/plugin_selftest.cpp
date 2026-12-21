@@ -526,6 +526,7 @@ int main (int argc, char** argv)
         setParam (p, "bpm", 120);
         setParam (p, PID::sec (cp::MelodySection, "bars"), 1);
         setParam (p, PID::sec (cp::MelodySection, "varLoop"), 1);
+        setParam (p, PID::sec (cp::MelodySection, "var2"), 1);
         setParam (p, PID::sec (cp::MelodySection, "patterns"), 1);
         auto seq = variantTrace (cp::MelodySection, 48000 * 15 / 512);   // ~7.5 bars at 120
         static const int want1[] = { 0, 1, 2, 3, 1, 2, 3 };
@@ -545,6 +546,7 @@ int main (int argc, char** argv)
         check (ok, "Var + 2 patterns: every pattern gets variations after its first pass: " + txt);
         // Patterns without Var: 1 -> 2 -> 3 -> 1 ...
         setParam (p, PID::sec (cp::MelodySection, "varLoop"), 0);
+        setParam (p, PID::sec (cp::MelodySection, "var2"), 0);
         setParam (p, PID::sec (cp::MelodySection, "patterns"), 3);
         seq = variantTrace (cp::MelodySection, 48000 * 9 / 512);
         bool cyc = seq.size() >= 4;
@@ -801,6 +803,74 @@ int main (int argc, char** argv)
         }
         else std::printf ("  (skipped the shared-VST check: set CHORDPEGGIO_TEST_VST3 to a VST3 file)\n");
         for (int i = 0; i < cp::NumSections; ++i) p.setSectionWantsShared (i, true);
+    }
+
+
+    // ---- v9: pattern squares, pattern order, Var per pattern, hand-made patterns 2..4
+    {
+        onlyEnabled ({ cp::MelodySection });
+        setParam (p, "bpm", 120);
+        setParam (p, PID::sec (cp::MelodySection, "bars"), 1);
+        setParam (p, PID::sec (cp::MelodySection, "patterns"), 1);
+        for (int k = 0; k < 4; ++k) p.setPatternVar (cp::MelodySection, k, false);
+        p.setPatternVar (cp::MelodySection, 0, true);   // Var on pattern 1 only
+        p.setOrderText (cp::MelodySection, "1, 2, 1, 3");
+        check (p.getOrderText (cp::MelodySection) == "1 2 1 3" && (int) rawp (PID::sec (cp::MelodySection, "patterns").toRawUTF8()) == 3,
+               "order '1, 2, 1, 3' is kept as 1 2 1 3 and raises Patterns to 3");
+        auto seq = variantTrace (cp::MelodySection, 48000 * 19 / 512);   // ~9.5 bars
+        static const int want[] = { 0, 4, 1, 8, 2, 4, 3, 8, 1 };
+        bool ok = seq.size() >= 8;
+        for (size_t i = 0; i < seq.size() && i < 9; ++i) if (seq[i] != want[i]) ok = false;
+        juce::String txt; for (int v : seq) txt << (v / 4 + 1) << (v % 4 ? "V" + juce::String (v % 4) : juce::String()) << " ";
+        check (ok, "order 1 2 1 3 plays in that order, Var only on pattern 1: " + txt);
+
+        // a hand-made pattern 2 plays as drawn and survives save / load and undo
+        auto mine = cp::makeLinePattern (cp::melodyPresets()[3], p.buildSettings().timeSig, 1, cp::kMelodyRowOffset, cp::kMelodyRows);
+        auto made = p.getPatternN (cp::MelodySection, 1);
+        check (! p.isPatternOwned (cp::MelodySection, 1) && ! made.empty(), "pattern 2 is made from pattern 1 until it is edited");
+        p.setPatternN (cp::MelodySection, 1, mine);
+        check (p.isPatternOwned (cp::MelodySection, 1) && p.getPatternN (cp::MelodySection, 1).toString() == mine.toString(),
+               "editing pattern 2 makes it your own");
+        p.setOrderText (cp::MelodySection, "2");
+        auto pr = play (48000 * 4 / 512);
+        p.setOrderText (cp::MelodySection, "1 2 1 3");
+        check (! pr.notes.empty(), "order '2' plays the hand-made pattern (" + juce::String ((int) pr.notes.size()) + " notes)");
+        auto xml = p.createStateXml (false);
+        p.clearPatternExtras();
+        setParam (p, PID::sec (cp::MelodySection, "patterns"), 1);
+        check (! p.isPatternOwned (cp::MelodySection, 1) && p.getOrderText (cp::MelodySection).isEmpty(), "clearing patterns 2-4 and the order");
+        p.restoreStateXml (*xml);
+        check (p.isPatternOwned (cp::MelodySection, 1) && p.getPatternN (cp::MelodySection, 1).toString() == mine.toString()
+               && p.getOrderText (cp::MelodySection) == "1 2 1 3" && p.getPatternVar (cp::MelodySection, 0) && ! p.getPatternVar (cp::MelodySection, 1),
+               "the order, the hand-made pattern 2 and each pattern's Var are saved with the session");
+        // song MIDI export plays the order with the hand-made pattern
+        auto song = p.renderAllSections();
+        check (song[(size_t) cp::MelodySection].size() > 0 && p.songQuarters() >= 4.0 * 4 * 2, "song export covers the whole order with its variations ("
+               + juce::String (p.songQuarters() / 4.0) + " bars)");
+        // undo brings back the order and the pattern
+        p.pushUndoSnapshot();
+        p.setOrderText (cp::MelodySection, "3 3 1");
+        p.resetPatternN (cp::MelodySection, 1);
+        p.pushUndoSnapshot();
+        p.undo();
+        check (p.getOrderText (cp::MelodySection) == "1 2 1 3" && p.isPatternOwned (cp::MelodySection, 1), "undo brings back the order and pattern 2");
+        // a v8 session (one Var switch) turns Var on for every pattern
+        auto old = p.createStateXml (false);
+        if (auto* st = old->getChildByName (p.apvts.state.getType()))
+        {
+            for (int i = st->getNumChildElements(); --i >= 0;)
+                if (st->getChildElement (i)->getStringAttribute ("id").contains ("_var") && ! st->getChildElement (i)->getStringAttribute ("id").endsWith ("varLoop"))
+                    st->removeChildElement (st->getChildElement (i), true);
+            for (auto* pe : st->getChildIterator())
+                if (pe->getStringAttribute ("id") == PID::sec (cp::BassSection, "varLoop")) pe->setAttribute ("value", 1.0);
+        }
+        p.restoreStateXml (*old);
+        check (p.getPatternVar (cp::BassSection, 1) && p.getPatternVar (cp::BassSection, 3) && ! p.getPatternVar (cp::ArpSection, 2),
+               "older sessions: their one Var switch now covers every pattern");
+        // factory presets start clean: pattern 1 only, plain order
+        for (auto& f : getFactoryPresets()) if (f.name.startsWith ("Band")) { f.apply (p); break; }
+        check (! p.isPatternOwned (cp::MelodySection, 1) && p.getOrderText (cp::MelodySection).isEmpty() && p.viewPattern[cp::MelodySection] == 0,
+               "a factory preset clears the hand-made patterns and the order");
     }
 
     std::printf ("%s (%d failures)\n", failures ? "SELF-TEST FAILED" : "All plugin checks passed", failures);

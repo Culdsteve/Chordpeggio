@@ -186,21 +186,27 @@ Pattern loopVariation (const Pattern& p, int s, const EngineSettings& st, int k,
 }
 } // namespace
 
-void Engine::buildVariants (const EngineSettings& st, const Pattern& base, int s, SectionVariants& out)
+void Engine::buildVariants (const EngineSettings& st, const Pattern& base, int s, SectionVariants& out,
+                            const std::array<const Pattern*, 3>& user)
 {
     const auto& ss = st.section[(size_t) s];
     const int perBar = stepsPerBar (st.timeSig, ss.rate);
     const int bars = std::clamp (ss.bars, 1, kMaxBars);
     Pattern b = base;
     b.trimTo (perBar * bars);
-    out.count = std::clamp (ss.patterns, 1, 4);
-    out.varLoop = ss.varLoop;
+    out.count = ss.patternCount();
+    for (int k = 0; k < 4; ++k) out.var[(size_t) k] = ss.varOn (k);
+    out.varLoop = ss.anyVar();
     out.pattern[0] = b;
     for (int k = 1; k < 4; ++k)
-        out.pattern[(size_t) k] = k < out.count ? sequencePattern (b, s, st, k, perBar, bars) : Pattern();
+    {
+        if (k >= out.count) { out.pattern[(size_t) k] = Pattern(); continue; }
+        if (user[(size_t) k - 1] != nullptr) { out.pattern[(size_t) k] = *user[(size_t) k - 1]; out.pattern[(size_t) k].trimTo (perBar * bars); }
+        else out.pattern[(size_t) k] = sequencePattern (b, s, st, k, perBar, bars);   // made from pattern 1
+    }
     for (int k = 0; k < 4; ++k)
         for (int vi = 0; vi < kVariations; ++vi)
-            out.variation[(size_t) k][(size_t) vi] = (ss.varLoop && k < out.count)
+            out.variation[(size_t) k][(size_t) vi] = (out.var[(size_t) k] && k < out.count)
                 ? loopVariation (out.pattern[(size_t) k], s, st, k, vi, perBar, bars) : Pattern();
 }
 } // namespace cp

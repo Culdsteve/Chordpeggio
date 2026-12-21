@@ -300,8 +300,9 @@ juce::String SequencerGrid::noteLabel (const SeqNote& n) const
 
 void SequencerGrid::refresh()
 {
-    pattern = proc.getPattern (section);
     settings = proc.buildSettings();
+    const int view = juce::jlimit (0, 3, proc.viewPattern[(size_t) section]);
+    pattern = view == 0 || proc.isPatternOwned (section, view) ? proc.getPatternN (section, view) : Pattern();
     pool = proc.engine.getLabelPool();
     if (pool.empty())
     {
@@ -315,21 +316,35 @@ void SequencerGrid::refresh()
         degreeOffset = proc.engine.getLabelDegreeOffset();
     }
     playStep = proc.engine.getPlayStep (section);
-    // v7: while it plays, the grid shows the pattern / variation that is playing. Under the mouse
-    // (or while editing) it shows Pattern 1, the one you edit.
-    shownVariant = 0;
+    // v9: the grid shows the pattern picked with the numbered squares (1 = the generated one).
+    // Patterns 2..4 are made from pattern 1 until you edit them. While the shown pattern plays one
+    // of its Var variations, the grid shows that variation, except under the mouse (where you edit).
+    shownVariant = view * 4;
     {
         auto& ss = settings.section[(size_t) section];
         const int pv = proc.engine.getPlayingVariant (section);
         const bool editing = isMouseOverOrDragging (true) || drag != Drag::None;
-        if (playStep >= 0 && pv > 0 && ! editing && (ss.patterns > 1 || ss.varLoop) && ! pattern.empty())
+        const bool showVar = playStep >= 0 && pv > 0 && pv / 4 == view && (pv % 4) != 0 && ! editing;
+        if (view > 0 || showVar)
         {
+            auto base = proc.getPattern (section);
+            auto user = proc.userPatternSet();
+            std::array<const Pattern*, 3> up {};
+            for (int k = 0; k < 3; ++k) if (user.owned[(size_t) section][(size_t) k]) up[(size_t) k] = &user.patterns[(size_t) section][(size_t) k];
+            auto st = settings;
+            st.section[(size_t) section].patterns = 4;   // every square has a pattern to show
             juce::String vs;
-            vs << pattern.toString() << "|" << ss.patterns << (int) ss.varLoop << ss.seed << ss.bars << (int) ss.rate
+            vs << base.toString() << "|" << ss.seed << ss.bars << (int) ss.rate << (int) ss.varLoop
+               << (int) ss.varMore[0] << (int) ss.varMore[1] << (int) ss.varMore[2]
                << settings.timeSig.num << settings.timeSig.den << settings.key << settings.scale;
-            if (vs != variantsSig) { variantsSig = vs; Engine::buildVariants (settings, pattern, section, variants); }
-            pattern = Engine::variantPattern (variants, pattern, pv / 4, pv % 4);
-            shownVariant = pv;
+            for (auto* u : up) vs << "|" << (u != nullptr ? juce::String (u->toString()) : juce::String ("-"));
+            if (vs != variantsSig) { variantsSig = vs; Engine::buildVariants (st, base, section, variants, up); }
+            if (view > 0) pattern = variants.pattern[(size_t) view];
+            if (showVar && ! base.empty())
+            {
+                pattern = Engine::variantPattern (variants, base, view, pv % 4);
+                shownVariant = pv;
+            }
         }
     }
     preview = Engine::previewSection (settings, pattern, section);
@@ -640,19 +655,22 @@ void SequencerGrid::paint (juce::Graphics& g)
         g.drawText (why, area, juce::Justification::centred);
     }
     {
-        // which of the section's patterns / loop variations is playing now
+        // which of the section's patterns / loop variations is shown and playing now
         auto& ss = settings.section[(size_t) section];
         const int pv = proc.engine.getPlayingVariant (section);
-        if ((ss.patterns > 1 || ss.varLoop) && pv >= 0)
+        const int view = shownVariant / 4;
+        if (ss.patternCount() > 1 || ss.anyVar() || view > 0)
         {
             juce::String badge;
-            if (ss.patterns > 1) badge << "Pattern " << (pv / 4 + 1) << "/" << ss.patterns;
-            if (ss.varLoop) badge << (badge.isEmpty() ? "" : "  ") << ((pv % 4) ? "Variation " + juce::String (pv % 4) : juce::String ("Original"));
-            if (pv != shownVariant) badge << "  (editing Pattern 1)";
+            badge << "Pattern " << (view + 1);
+            if (shownVariant % 4) badge << "  Variation " << (shownVariant % 4);
+            else if (ss.varOn (view)) badge << "  Original";
+            if (view > 0 && ! proc.isPatternOwned (section, view)) badge << "  (made from 1)";
+            if (pv >= 0 && playStep >= 0 && pv / 4 != view) badge << "  - playing " << (pv / 4 + 1);
             g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
             const float bw = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), badge) + 12.0f;
             auto br = juce::Rectangle<float> (area.getRight() - bw - 4, area.getY() + 4, bw, 16);
-            g.setColour (col.withAlpha (pv % 4 ? 0.9f : 0.55f));
+            g.setColour (col.withAlpha (shownVariant % 4 ? 0.9f : 0.55f));
             g.fillRoundedRectangle (br, 4.0f);
             g.setColour (col.getPerceivedBrightness() > 0.6f ? juce::Colours::black : juce::Colours::white);
             g.drawText (badge, br, juce::Justification::centred, false);
@@ -692,8 +710,16 @@ void SequencerGrid::paint (juce::Graphics& g)
 
 void SequencerGrid::edit (std::function<void (Pattern&)> fn)
 {
-    proc.editPattern (section, [&] (Pattern& p) { fn (p); });
-    pattern = proc.getPattern (section);
+    const int view = juce::jlimit (0, 3, proc.viewPattern[(size_t) section]);
+    if (view == 0) proc.editPattern (section, [&] (Pattern& p) { fn (p); });
+    else
+    {
+        // editing pattern 2..4 makes it the user's own (it stops following pattern 1)
+        auto p = pattern;
+        fn (p);
+        proc.setPatternN (section, view, p);
+    }
+    pattern = proc.getPatternN (section, view);
     lastSignature = {};
     refresh();
     if (onPatternEdited) onPatternEdited();
@@ -939,6 +965,7 @@ void SequencerGrid::filesDropped (const juce::StringArray& files, int, int)
     {
         if (! isInterestedInFileDrag ({ f })) continue;
         juce::String err;
+        proc.viewPattern[(size_t) section] = 0;   // v9: imports go to pattern 1
         if (proc.importMidi (section, juce::File (f), err))
         {
             if (section == RecordSection) fitRecordView();

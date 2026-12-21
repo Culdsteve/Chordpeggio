@@ -107,7 +107,7 @@ const std::vector<ArpPreset>& SectionPanel::stepPresets() const
 }
 
 SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
-    : grid (p, s), proc (p), section (s), dragButton (p, s)
+    : grid (p, s), proc (p), section (s), patternSquares (p, s), dragButton (p, s)
 {
     auto& st = proc.apvts;
     const juce::String title = sectionName (section).toUpperCase();
@@ -295,22 +295,56 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
     editSoundButton.onClick = [this] { if (onEditSound) onEditSound (section); };
     addAndMakeVisible (editSoundButton);
 
-    // ---- v6: Var (variation after each loop), Pat (patterns), Behavior
-    varLoopButton.setTooltip ("Var: each pattern plays as written the first time, then every later pass plays a variation of it "
-                              "(3 variations take turns: A, A1, A2, A3, A1...). With several patterns each one gets its own variations");
-    varLoopAtt = std::make_unique<ButtonAtt> (st, PID::sec (section, "varLoop"), varLoopButton);
-    addAndMakeVisible (varLoopButton);
-    patternsButton.setTooltip ("Patterns (1-4): after each loop the section moves on to its next pattern - a new sequence "
-                               "in other notes of the scale that fits the one before - then back to the first. Click to cycle 1-4");
-    patternsButton.onClick = [this]
+    // ---- v9: pattern squares 1-4, Var per pattern, pattern order. v6: Behavior
+    varLoopButton.setTooltip ("Var for the pattern shown: it plays as written the first time, then every later pass plays a "
+                              "variation of it (3 variations take turns: A, A1, A2, A3, A1...). Each pattern has its own Var switch");
+    varLoopButton.onClick = [this]
     {
-        const int cur = (int) proc.apvts.getRawParameterValue (PID::sec (section, "patterns"))->load();
-        const int next = cur % 4 + 1;
-        setParam (PID::sec (section, "patterns"), (float) next);
-        if (onMessage) onMessage (sectionName (section) + (next == 1 ? juce::String (": 1 pattern (just the loop)")
-                                                                    : ": " + juce::String (next) + " patterns take turns, one per loop"));
+        const bool on = varLoopButton.getToggleState();
+        proc.setPatternVar (section, viewed(), on);
+        if (onMessage) onMessage (sectionName (section) + " pattern " + juce::String (viewed() + 1)
+                                  + (on ? ": Var on - later passes play variations of it" : ": Var off - it always plays as written"));
     };
-    addAndMakeVisible (patternsButton);
+    addAndMakeVisible (varLoopButton);
+    patternSquares.setTooltip ("Patterns: click a number to see and edit that pattern. 1 is the generated one (Gen, presets and "
+                               "imports always go to 1); 2-4 are made from 1 until you edit them. Click a dim square to add it. "
+                               "Right-click for more");
+    patternSquares.onPick = [this] (int k) { showPattern (k); };
+    patternSquares.onMenu = [this] (int k, int r)
+    {
+        auto pid = PID::sec (section, "patterns");
+        if (r == 1) { proc.resetPatternN (section, k); if (onMessage) onMessage ("Pattern " + juce::String (k + 1) + " is made from pattern 1 again"); }
+        if (r == 2) { proc.setPatternN (section, k, proc.getPattern (section)); if (onMessage) onMessage ("Pattern 1 copied into pattern " + juce::String (k + 1)); }
+        if (r == 3)
+        {
+            // remove this pattern and the ones above it (and take them out of the order)
+            setParam (pid, (float) juce::jmax (1, k));
+            for (int j = k; j < 4; ++j) proc.resetPatternN (section, j);
+            auto order = ChordpeggioProcessor::parseOrder (proc.getOrderText (section));
+            juce::StringArray kept;
+            for (int o : order) if (o < k) kept.add (juce::String (o + 1));
+            proc.setOrderText (section, kept.joinIntoString (" "));
+            if (viewed() >= k) showPattern (k - 1, false);
+            if (onMessage) onMessage (sectionName (section) + ": " + juce::String (juce::jmax (1, k)) + (k == 1 ? " pattern" : " patterns"));
+        }
+        if (r == 4) { proc.setPatternN (section, k, {}); if (onMessage) onMessage ("Pattern " + juce::String (k + 1) + " cleared - draw it from scratch"); }
+        grid.refresh();
+    };
+    addAndMakeVisible (patternSquares);
+    orderLabel.setText ("Order", juce::dontSendNotification);
+    orderLabel.setFont (juce::Font (juce::FontOptions (11.0f)));
+    orderLabel.setJustificationType (juce::Justification::centredRight);
+    addAndMakeVisible (orderLabel);
+    orderEditor.setTooltip ("Pattern order: the patterns play in this order, one per loop, then it repeats. "
+                            "Type numbers 1-4, e.g. 1 2 1 3. Empty = 1 2 3 4 in turn");
+    orderEditor.setTextToShowWhenEmpty ("1 2 3 4", juce::Colours::grey);
+    orderEditor.setInputRestrictions (40, "1234 ,-");
+    orderEditor.setJustification (juce::Justification::centredLeft);
+    orderEditor.setIndents (4, 3);
+    orderEditor.onReturnKey = [this] { commitOrder(); grid.grabKeyboardFocus(); };
+    orderEditor.onFocusLost = [this] { commitOrder(); };
+    orderEditor.onEscapeKey = [this] { orderEditor.setText (proc.getOrderText (section), false); };
+    addAndMakeVisible (orderEditor);
     if (auto* prm = dynamic_cast<juce::AudioParameterChoice*> (st.getParameter (PID::sec (section, "behavior"))))
         for (int i = 0; i < prm->choices.size(); ++i)
             behaviorBox.addItem (i == 0 ? juce::String ("Behavior: Off") : "Behave: " + prm->choices[i], i + 1);
@@ -493,6 +527,8 @@ void SectionPanel::themeChanged()
     for (auto* k : knobs) k->setAccent (c);
     for (juce::Button* b : std::initializer_list<juce::Button*> { &enableButton, &paintButton, &notesButton, &quantizeButton, &overdubButton, &varLoopButton })
         b->setColour (juce::ToggleButton::tickColourId, c);
+    patternSquares.accent = c;
+    patternSquares.repaint();
     recButton.setColour (juce::TextButton::buttonOnColourId, c);
     muteButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffd04040));
     soloButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffe0b030));
@@ -590,12 +626,122 @@ int SectionPanel::bars() const
 
 void SectionPanel::applyToSelection (const Pattern& full)
 {
-    if (grid.selectedBar < 0) proc.setPattern (section, full);
-    else proc.setPattern (section, mergeRange (proc.getPattern (section), full, barRange (grid.selectedBar, perBar(), bars())));
+    const int k = viewed();
+    if (grid.selectedBar < 0) proc.setPatternN (section, k, full);
+    else proc.setPatternN (section, k, mergeRange (proc.getPatternN (section, k), full, barRange (grid.selectedBar, perBar(), bars())));
     grid.refresh();
 }
 
 static juce::String barText (int b) { return b < 0 ? juce::String() : " (bar " + juce::String (b + 1) + ")"; }
+
+void SectionPanel::showPattern (int k, bool announce)
+{
+    k = juce::jlimit (0, 3, k);
+    const int count = proc.buildSettings().section[(size_t) section].patternCount();
+    if (k >= count) setParam (PID::sec (section, "patterns"), (float) (k + 1));   // a dim square adds patterns up to it
+    proc.viewPattern[(size_t) section] = k;
+    varLoopButton.setToggleState (proc.getPatternVar (section, k), juce::dontSendNotification);
+    grid.refresh();
+    patternSquares.refresh();
+    if (announce && onMessage)
+        onMessage (sectionName (section) + ": pattern " + juce::String (k + 1)
+                   + (k == 0 ? juce::String (" (the generated one)")
+                             : proc.isPatternOwned (section, k) ? juce::String (" (your edit)")
+                                                                : juce::String (" (made from pattern 1 - edit it to make it your own)"))
+                   + (k >= count ? juce::String ("  - added") : juce::String()));
+}
+
+void SectionPanel::commitOrder()
+{
+    auto before = proc.getOrderText (section);
+    proc.setOrderText (section, orderEditor.getText());
+    auto after = proc.getOrderText (section);
+    orderEditor.setText (after, false);
+    if (before != after && onMessage)
+        onMessage (sectionName (section) + " pattern order: " + (after.isEmpty() ? juce::String ("1 2 3 4 in turn") : after));
+    patternSquares.refresh();
+}
+
+// ---------------------------------------------------------------------------
+int PatternSquares::squareAt (juce::Point<int> p) const
+{
+    const int w = (getWidth() - 6) / 4;
+    for (int k = 0; k < 4; ++k)
+        if (p.x >= k * (w + 2) && p.x < k * (w + 2) + w) return k;
+    return -1;
+}
+
+void PatternSquares::refresh()
+{
+    auto ss = proc.buildSettings().section[(size_t) section];
+    int c = ss.patternCount(), v = juce::jlimit (0, 3, proc.viewPattern[(size_t) section]);
+    int pv = proc.engine.getPlayingVariant (section);
+    int pl = proc.engine.getPlayStep (section) >= 0 && pv >= 0 ? pv / 4 : -1;
+    int ow = 0, vr = 0;
+    for (int k = 1; k < 4; ++k) if (proc.isPatternOwned (section, k)) ow |= 1 << k;
+    for (int k = 0; k < 4; ++k) if (ss.varOn (k)) vr |= 1 << k;
+    if (c != count || v != view || pl != playing || ow != owned || vr != vars)
+    {
+        count = c; view = v; playing = pl; owned = ow; vars = vr;
+        repaint();
+    }
+}
+
+void PatternSquares::paint (juce::Graphics& g)
+{
+    const int w = (getWidth() - 6) / 4;
+    const int h = juce::jmin (getHeight(), w + 2);
+    const int y = (getHeight() - h) / 2;
+    for (int k = 0; k < 4; ++k)
+    {
+        auto r = juce::Rectangle<float> ((float) (k * (w + 2)), (float) y, (float) w, (float) h).reduced (0.5f);
+        const bool exists = k < count;
+        if (k == view)        g.setColour (accent);
+        else if (exists)      g.setColour (accent.withAlpha (0.22f));
+        else                  g.setColour (juce::Colours::white.withAlpha (0.05f));
+        g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (k == playing ? juce::Colours::white : accent.withAlpha (exists ? 0.6f : 0.2f));
+        g.drawRoundedRectangle (r, 3.0f, k == playing ? 2.0f : 1.0f);
+        g.setColour (k == view ? (accent.getPerceivedBrightness() > 0.6f ? juce::Colours::black : juce::Colours::white)
+                               : juce::Colours::white.withAlpha (exists ? 0.9f : 0.3f));
+        g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+        g.drawText (juce::String (k + 1), r, juce::Justification::centred, false);
+        if (exists && (owned >> k & 1))   // edited by hand
+        {
+            g.setColour (k == view ? juce::Colours::black.withAlpha (0.6f) : accent);
+            g.fillEllipse (r.getRight() - 6.0f, r.getY() + 2.0f, 4.0f, 4.0f);
+        }
+        if (exists && (vars >> k & 1))    // Var on
+        {
+            g.setColour (k == view ? juce::Colours::black.withAlpha (0.6f) : accent);
+            g.fillRect (r.getX() + 3.0f, r.getBottom() - 3.0f, r.getWidth() - 6.0f, 1.5f);
+        }
+    }
+}
+
+void PatternSquares::mouseDown (const juce::MouseEvent& e)
+{
+    const int k = squareAt (e.getPosition());
+    if (k < 0) return;
+    if (e.mods.isPopupMenu())
+    {
+        if (k == 0 || k >= count) { if (onPick) onPick (k); return; }
+        juce::PopupMenu m;
+        m.addSectionHeader ("Pattern " + juce::String (k + 1));
+        m.addItem (1, "Make it from pattern 1 again", (owned >> k & 1) != 0);
+        m.addItem (2, "Copy pattern 1 into it");
+        m.addItem (4, "Clear it (draw from scratch)");
+        m.addSeparator();
+        m.addItem (3, k == 1 ? "Remove patterns 2-4" : "Remove pattern " + juce::String (k + 1) + (k < 3 ? " and above" : ""));
+        juce::Component::SafePointer<PatternSquares> safe (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe, k] (int r)
+        {
+            if (safe != nullptr && r > 0 && safe->onMenu) safe->onMenu (k, r);
+        });
+        return;
+    }
+    if (onPick) onPick (k);
+}
 
 void SectionPanel::rollDice()
 {
@@ -610,6 +756,7 @@ void SectionPanel::rollDice()
 
 void SectionPanel::applyPreset()
 {
+    showPattern (0, false);   // v9: presets load into pattern 1
     auto s = proc.buildSettings();
     const int sel = grid.selectedBar;
     if (isStep() || isLine())
@@ -685,6 +832,7 @@ void SectionPanel::applyPreset()
 
 void SectionPanel::generate()
 {
+    showPattern (0, false);   // v9: whatever is generated is pattern 1
     auto s = proc.buildSettings();
     auto& ss = s.section[(size_t) section];
     switch (section)
@@ -705,7 +853,7 @@ void SectionPanel::generate()
 void SectionPanel::invert()
 {
     auto s = proc.buildSettings();
-    auto cur = proc.getPattern (section);
+    auto cur = proc.getPatternN (section, viewed());
     if (cur.empty()) { if (onMessage) onMessage ("Nothing to invert - load a preset or draw some notes first"); return; }
     Pattern out;
     if (section == ChordSection)
@@ -717,7 +865,7 @@ void SectionPanel::invert()
     }
     else
         out = invertArp (cur, rng, perBar(), bars(), grid.selectedBar, isStep() ? stepRows() - 1 : lineRows() - 1);
-    proc.setPattern (section, out);
+    proc.setPatternN (section, viewed(), out);
     grid.refresh();
     if (onMessage) onMessage (juce::String (section == ChordSection ? "Chords re-voiced with random inversions from the first chord"
                                                                     : "Inverted from bar 1") + barText (grid.selectedBar));
@@ -726,11 +874,11 @@ void SectionPanel::invert()
 void SectionPanel::vary()
 {
     auto st = proc.buildSettings();
-    auto cur = proc.getPattern (section);
+    auto cur = proc.getPatternN (section, viewed());
     if (cur.empty()) { if (onMessage) onMessage ("Nothing to vary - load a preset or draw some notes first"); return; }
     Pattern out = section == ChordSection ? varyChords (cur, rng, perBar(), bars(), grid.selectedBar, 13, st.scale)
                                           : varyArp (cur, rng, perBar(), bars(), grid.selectedBar, isStep() ? stepRows() - 1 : lineRows() - 1);
-    proc.setPattern (section, out);
+    proc.setPatternN (section, viewed(), out);
     grid.refresh();
     if (onMessage) onMessage ("Variation" + barText (grid.selectedBar));
 }
@@ -747,9 +895,15 @@ void SectionPanel::refresh()
 {
     grid.refresh();
     syncSoundBox();
+    patternSquares.refresh();
     {
-        const auto pt = "Pat " + juce::String ((int) proc.apvts.getRawParameterValue (PID::sec (section, "patterns"))->load());
-        if (patternsButton.getButtonText() != pt) patternsButton.setButtonText (pt);
+        const bool v = proc.getPatternVar (section, viewed());
+        if (varLoopButton.getToggleState() != v) varLoopButton.setToggleState (v, juce::dontSendNotification);
+        if (! orderEditor.hasKeyboardFocus (true))
+        {
+            auto ot = proc.getOrderText (section);
+            if (orderEditor.getText() != ot) orderEditor.setText (ot, false);
+        }
     }
     if (section == RecordSection)
     {
@@ -818,8 +972,10 @@ void SectionPanel::resized()
         if (section == ChordSection) place (header2, notesButton, 64);
         place (header2, editSoundButton, 42);
         header2.removeFromLeft (4);
-        place (header2, varLoopButton, 48);
-        place (header2, patternsButton, 46);
+        place (header2, patternSquares, 4 * 20 + 3 * 2);
+        place (header2, varLoopButton, 46);
+        place (header2, orderLabel, 34);
+        place (header2, orderEditor, 64);
         placeR (header2, dragButton, 46);
         placeR (header2, exportButton, 56);
         placeR (header2, importButton, 56);
@@ -838,8 +994,10 @@ void SectionPanel::resized()
         place (header, overdubButton, 78);
         place (header, fitButton, 40);
         place (header, paintButton, 60);
-        place (header, varLoopButton, 48);
-        place (header, patternsButton, 46);
+        place (header, patternSquares, 4 * 20 + 3 * 2);
+        place (header, varLoopButton, 46);
+        place (header, orderLabel, 34);
+        place (header, orderEditor, 64);
         place (header, behaviorBox, 150);
         placeR (header, dragButton, 46);
         placeR (header, exportButton, 56);

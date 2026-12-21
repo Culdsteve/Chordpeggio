@@ -11,7 +11,7 @@ namespace
 template <typename BlockFn>
 void runEngine (const EngineSettings& settings, const std::array<Pattern, NumSections>& patterns,
                 const std::vector<int>& held, double quarters, double sr, double tailSeconds,
-                bool recordOnly, BlockFn&& onBlock)
+                bool recordOnly, const UserPatternSet* user, BlockFn&& onBlock)
 {
     Engine eng;
     eng.settings = settings;
@@ -26,6 +26,11 @@ void runEngine (const EngineSettings& settings, const std::array<Pattern, NumSec
             eng.settings.section[(size_t) sec].enabled = false;
     }
     eng.patterns = patterns;
+    if (user != nullptr)
+    {
+        eng.userPatterns = user->patterns;
+        eng.userOwned = user->owned;
+    }
     eng.prepare (sr);
 
     const int block = 256;
@@ -56,13 +61,14 @@ void runEngine (const EngineSettings& settings, const std::array<Pattern, NumSec
 } // namespace
 
 std::vector<TimedNote> renderNotes (const EngineSettings& settings, const std::array<Pattern, NumSections>& patterns,
-                                    const std::vector<int>& held, double quarters, bool recordOnly)
+                                    const std::vector<int>& held, double quarters, bool recordOnly,
+                                    const UserPatternSet* user)
 {
     const double sr = 48000.0;
     const double samplesPerQ = sr * 60.0 / settings.bpm;
     std::vector<TimedNote> notes;
     std::map<int, size_t> open;
-    runEngine (settings, patterns, held, quarters, sr, 0.0, recordOnly, [&] (long long s, int, const std::vector<MidiEvent>& out)
+    runEngine (settings, patterns, held, quarters, sr, 0.0, recordOnly, user, [&] (long long s, int, const std::vector<MidiEvent>& out)
     {
         for (auto& e : out)
         {
@@ -98,7 +104,7 @@ void renderAudio (const EngineSettings& settings, const std::array<Pattern, NumS
     synth.params = synthParams;
     left.clear(); right.clear();
     std::vector<float> l (256), r (256);
-    runEngine (settings, patterns, held, quarters, sr, tailSeconds, recordOnly, [&] (long long, int n, const std::vector<MidiEvent>& out)
+    runEngine (settings, patterns, held, quarters, sr, tailSeconds, recordOnly, nullptr, [&] (long long, int n, const std::vector<MidiEvent>& out)
     {
         synth.render (out, l.data(), r.data(), n);
         left.insert (left.end(), l.begin(), l.begin() + n);
@@ -144,7 +150,7 @@ void renderAudioMulti (const EngineSettings& settings, const std::array<Pattern,
                        const std::array<SynthParams, NumSections>& params, const std::vector<int>& held,
                        double quarters, double sr, double tailSeconds,
                        std::vector<float>& left, std::vector<float>& right, bool recordOnly,
-                       const MixerSettings* mixer, int drumKit)
+                       const MixerSettings* mixer, int drumKit, const UserPatternSet* user)
 {
     MasterBus master;
     master.prepare (sr);
@@ -162,7 +168,7 @@ void renderAudioMulti (const EngineSettings& settings, const std::array<Pattern,
     left.clear(); right.clear();
     std::vector<float> l (256), r (256), tl, tr;
     std::vector<MidiEvent> scratch;
-    runEngine (settings, patterns, held, quarters, sr, tailSeconds, recordOnly, [&] (long long, int n, const std::vector<MidiEvent>& out)
+    runEngine (settings, patterns, held, quarters, sr, tailSeconds, recordOnly, user, [&] (long long, int n, const std::vector<MidiEvent>& out)
     {
         renderSections (*synths, out, l.data(), r.data(), n, scratch, tl, tr, ArpSection, mixer, nullptr, drums.get());
         if (mixer != nullptr) master.process (*mixer, l.data(), r.data(), n);

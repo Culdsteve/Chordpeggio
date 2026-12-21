@@ -538,18 +538,24 @@ void Engine::killAll (int offset, std::vector<MidiEvent>& out)
 // ---- Var Loop / Patterns ---------------------------------------------------------------
 void Engine::variantFor (const SectionSettings& ss, long long cycle, int& p, int& var)
 {
-    // patterns play in turn; the first pass of each is the original, every later pass a variation
-    const int count = std::clamp (ss.patterns, 1, 4);
+    // patterns play in the section's order (1 2 1 3 ...); the first time a pattern plays it is the
+    // original, every later time a variation when that pattern's Var is on
+    const int len = std::max (1, ss.orderLength());
     const long long c = std::max (0LL, cycle);
-    p = (int) (c % count);
-    const long long rep = c / count;
-    var = (ss.varLoop && rep > 0) ? (int) ((rep - 1) % kVariations) + 1 : 0;
+    const int idx = (int) (c % len);
+    const long long full = c / len;
+    p = ss.orderAt (idx);
+    int perPass = 0, before = 0;
+    for (int i = 0; i < len; ++i)
+        if (ss.orderAt (i) == p) { ++perPass; if (i < idx) ++before; }
+    const long long rep = full * perPass + before;
+    var = (ss.varOn (p) && rep > 0) ? (int) ((rep - 1) % kVariations) + 1 : 0;
 }
 
 const Pattern& Engine::variantPattern (const SectionVariants& v, const Pattern& base, int p, int var)
 {
     p = std::clamp (p, 0, std::max (0, v.count - 1));
-    if (var > 0 && v.varLoop) return v.variation[(size_t) p][(size_t) std::clamp (var - 1, 0, kVariations - 1)];
+    if (var > 0 && v.var[(size_t) p]) return v.variation[(size_t) p][(size_t) std::clamp (var - 1, 0, kVariations - 1)];
     if (p > 0) return v.pattern[(size_t) p];
     return base;   // pattern 1 is always the live, editable one
 }
@@ -560,7 +566,7 @@ const Pattern& Engine::patternFor (int s, long long cycle)
     int p, var;
     variantFor (settings.section[(size_t) s], cycle, p, var);
     p = std::clamp (p, 0, std::max (0, v.count - 1));
-    if (! v.varLoop) var = 0;
+    if (! v.var[(size_t) p]) var = 0;
     playingVariant[(size_t) s].store (p * 4 + var);
     return variantPattern (v, patterns[(size_t) s], p, var);
 }
@@ -584,14 +590,16 @@ void Engine::refreshVariants()
     {
         auto& ss = settings.section[(size_t) s];
         auto& v = variants[(size_t) s];
-        if (ss.patterns <= 1 && ! ss.varLoop) { v.count = 1; v.varLoop = false; v.signature = 0; continue; }
+        if (ss.patternCount() <= 1 && ! ss.varLoop) { v.count = 1; v.varLoop = false; v.var = {}; v.signature = 0; continue; }
         uint64_t sig = hashPattern (patterns[(size_t) s]);
-        for (int x : { ss.patterns, ss.varLoop ? 1 : 0, ss.seed, ss.bars, (int) ss.rate, settings.timeSig.num,
-                       settings.timeSig.den, settings.key, settings.scale })
+        for (int k = 0; k < 3; ++k)
+            sig = sig * 31 ^ (userOwned[(size_t) s][(size_t) k] ? hashPattern (userPatterns[(size_t) s][(size_t) k]) + (uint64_t) k : 7);
+        for (int x : { ss.patternCount(), ss.varLoop ? 1 : 0, ss.varMore[0] ? 1 : 0, ss.varMore[1] ? 1 : 0, ss.varMore[2] ? 1 : 0,
+                       ss.seed, ss.bars, (int) ss.rate, settings.timeSig.num, settings.timeSig.den, settings.key, settings.scale })
             sig = sig * 1099511628211ULL ^ (uint64_t) (x + 77);
         if (sig == 0) sig = 1;
         if (sig == v.signature) continue;
-        buildVariants (settings, patterns[(size_t) s], s, v);
+        buildVariants (settings, patterns[(size_t) s], s, v, userPatternsOf (s));
         v.signature = sig;
     }
 }

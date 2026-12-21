@@ -14,6 +14,7 @@ inline juce::String sec (int section, const char* name)
     static const char* prefixes[] = { "arp", "chd", "rec", "mel", "bas", "cnt", "drm" };
     return juce::String (prefixes[section]) + "_" + name;
 }
+inline juce::String sec (int section, const juce::String& name) { return sec (section, name.toRawUTF8()); }
 }
 
 /** Display name of a section ("Melody", "Arp", ...). */
@@ -80,6 +81,30 @@ public:
 
     cp::Pattern getPattern (int section);
     void setPattern (int section, const cp::Pattern& p);
+
+    // v9: patterns 1..4 of a section (k = 0..3). Pattern 1 is the generated / drawn one; 2..4 are
+    // made from it until the user edits them, then they keep the user's notes.
+    cp::Pattern getPatternN (int section, int k);
+    void setPatternN (int section, int k, const cp::Pattern& p);
+    template <typename Fn> void editPatternN (int section, int k, Fn&& fn)
+    {
+        if (k <= 0) { editPattern (section, fn); return; }
+        auto pat = getPatternN (section, k);
+        fn (pat);
+        setPatternN (section, k, pat);
+    }
+    bool isPatternOwned (int section, int k);
+    void resetPatternN (int section, int k);          // back to "made from pattern 1"
+    void clearPatternExtras (int section = -1);       // user patterns 2..4 and the order (-1 = all)
+    bool getPatternVar (int section, int k) const;
+    void setPatternVar (int section, int k, bool on);
+    /** The order the patterns play in, as text ("1 2 1 3"); empty = 1, 2, .. Patterns. */
+    juce::String getOrderText (int section) const;
+    void setOrderText (int section, const juce::String& text);
+    static std::vector<int> parseOrder (const juce::String& text);
+    cp::UserPatternSet userPatternSet();
+    /** Which square the grid shows (0..3), per section; the panel and grid share it. */
+    std::array<int, cp::NumSections> viewPattern {};
     template <typename Fn> void editPattern (int section, Fn&& fn)
     {
         const juce::SpinLock::ScopedLockType sl (engineLock);
@@ -208,6 +233,11 @@ private:
     juce::MidiBuffer vstMidi;
     float p (const juce::String& id) const;
 
+    std::array<std::atomic<uint64_t>, cp::NumSections> orderPacked {};
+    static uint64_t packOrder (const std::vector<int>& order);
+    static void unpackOrder (uint64_t v, cp::SectionSettings& ss);
+    void writePatternExtras (juce::XmlElement& x, const juce::String& prefix = {});
+    void readPatternExtras (const juce::XmlElement& x, const juce::String& prefix = {});
     juce::SpinLock engineLock, synthLock;
     std::unique_ptr<std::array<cp::HybridSynth, cp::NumSections>> synths;
     cp::DrumKitSynth drumKit;

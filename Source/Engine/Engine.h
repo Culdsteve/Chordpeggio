@@ -101,8 +101,25 @@ struct SectionSettings
     int seed = 1;          // picks which notes rest / accent / get random lengths
     bool mute = false;     // section keeps its place in time but sends no notes
     bool solo = false;     // when any section is soloed, only soloed sections sound
-    bool varLoop = false;  // Var: after its first pass every pattern plays variations (A, A1, A2, A3, A1 ...)
-    int patterns = 1;      // 1..4 patterns played one after another, one per loop
+    bool varLoop = false;  // Var for pattern 1: after its first pass it plays variations (A, A1, A2, A3, A1 ...)
+    std::array<bool, 3> varMore {};   // v9: Var for patterns 2, 3 and 4 (each pattern has its own switch)
+    int patterns = 1;      // 1..4 patterns
+    // v9: the order the patterns play in, e.g. 1 2 1 3 (stored 0-based); empty = 1, 2, ... patterns
+    std::array<int8_t, 16> order {};
+    int orderLen = 0;
+
+    bool varOn (int p) const { return p <= 0 ? varLoop : varMore[(size_t) std::min (p - 1, 2)]; }
+    bool anyVar() const { return varLoop || varMore[0] || varMore[1] || varMore[2]; }
+    /** How many patterns exist: the Patterns setting, raised to the highest one the order uses. */
+    int patternCount() const
+    {
+        int c = std::clamp (patterns, 1, 4);
+        for (int i = 0; i < orderLen; ++i) c = std::max (c, (int) order[(size_t) i] + 1);
+        return std::min (c, 4);
+    }
+    /** Loops in one pass of the order. */
+    int orderLength() const { return orderLen > 0 ? orderLen : patternCount(); }
+    int orderAt (int i) const { return orderLen > 0 ? std::clamp ((int) order[(size_t) (i % orderLen)], 0, 3) : i % patternCount(); }
     Behavior behavior = Behavior::Off;
 };
 
@@ -248,6 +265,15 @@ public:
 
     EngineSettings settings;
     std::array<Pattern, NumSections> patterns;
+    /** v9: patterns 2..4 the user has drawn or edited (else they are made from pattern 1). */
+    std::array<std::array<Pattern, 3>, NumSections> userPatterns;
+    std::array<std::array<bool, 3>, NumSections> userOwned {};
+    std::array<const Pattern*, 3> userPatternsOf (int s) const
+    {
+        std::array<const Pattern*, 3> u {};
+        for (int k = 0; k < 3; ++k) if (userOwned[(size_t) s][(size_t) k]) u[(size_t) k] = &userPatterns[(size_t) s][(size_t) k];
+        return u;
+    }
 
     // --- Record section control (call from any thread; applied on next block) ---
     enum class RecState { Idle, Armed, Recording };
@@ -304,13 +330,15 @@ public:
         std::array<Pattern, 4> pattern;     // [0] = the drawn pattern
         std::array<std::array<Pattern, kVariations>, 4> variation;   // the Var variations of each pattern
         int count = 1;
-        bool varLoop = false;
+        bool varLoop = false;               // any pattern has Var on
+        std::array<bool, 4> var {};         // which patterns have Var on
         uint64_t signature = 0;
     };
     /** Rebuilds the patterns 2..4 and variations of any section whose pattern or settings changed. */
     void refreshVariants();
     /** Builds the patterns and variations of one section (pure: used by the grid too). */
-    static void buildVariants (const EngineSettings& s, const Pattern& base, int section, SectionVariants& out);
+    static void buildVariants (const EngineSettings& s, const Pattern& base, int section, SectionVariants& out,
+                               const std::array<const Pattern*, 3>& userPatterns = {});
     /** Which pattern / variation (0 = original, 1..kVariations) loop number `cycle` plays. */
     static void variantFor (const SectionSettings& ss, long long cycle, int& patternIndex, int& variation);
     const SectionVariants& getVariants (int section) const { return variants[(size_t) section]; }
