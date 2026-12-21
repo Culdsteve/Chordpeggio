@@ -49,6 +49,9 @@ const std::vector<LinePreset>& counterPresets()
         { "Wonder & Adventure", "Sky Ship Descant",     R::Eighth, "7 _ 9 _ 7 _ _ _ | 6 _ 7 _ 4 _ _ _ | 5 _ 7 _ 5 _ _ _ | 4 _ _ _ _ _ _ ." },
         { "Wonder & Adventure", "Overworld Answer",     R::Eighth, ". . . . 2 3 4 _ | 2 _ _ _ _ _ _ _ | . . . . 3 4 5 _ | 4 _ _ _ _ _ _ _" },
         { "Wonder & Adventure", "Treasure Shimmer",     R::Sixteenth, "7 . 9 . 11 _ _ _ 9 . 7 . 9 _ _ _ | 6 . 7 . 9 _ _ _ 7 . 6 . 4 _ _ _" },
+#define CP_COUNTER_V9
+#include "LinePresetsV9.inc"
+#undef CP_COUNTER_V9
     }; regroupByCategory (v); return v; }();
     return c;
 }

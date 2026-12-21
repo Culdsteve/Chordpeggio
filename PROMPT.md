@@ -1,4 +1,4 @@
-# Chordpeggio v8: Build Prompt (Fantasy Orchestral Edition: Counter Melodies, Thru / Follow Anything, Octave)
+# Chordpeggio v9: Build Prompt (Fantasy Orchestral Edition: Pattern Squares & Order, Huge Fantasy Library)
 
 > Give this prompt to an AI coding assistant, or to a developer, to build Chordpeggio
 > from scratch. The code in this repository is one implementation of it.
@@ -35,6 +35,12 @@
 > v8 lets generated phrases **start late and end early** instead of always filling the loop
 > from the first bar to the last, and makes a **section's sound choice change only that
 > section** (per-section "use the shared VST"). See [v8 additions](#v8-additions).
+> v9 adds **numbered pattern squares** (click 1-4 to see and edit that pattern, pattern 1 is
+> always the generated one), a **Var switch per pattern**, a **pattern order** box
+> (e.g. `1 2 1 3`) on every section, and a big **fantasy content pack**: rest-area pads with
+> simple arps, monster intros, spooky undead themes, brass fanfares, taverns, low-strings
+> pre-battle themes, elven forests, baroque, shops, synth pads, new fantasy instruments and
+> magic / dungeon / monster sound effects. See [v9 additions](#v9-additions).
 
 ---
 
@@ -1011,3 +1017,131 @@ The fix:
 - Self-test: loads a real VST3 as the shared instrument (`CHORDPEGGIO_TEST_VST3`), changes
   the Melody's sound and checks every other section stays on the shared VST; gives the Arp
   its own VST and checks nothing else changes.
+
+## v9 additions
+
+The user's v9 request, as given:
+
+> Chordpeggio update
+>
+> Add more presets, need pads with simple arpeggios above them creating relaxing magical
+> fantasy ambient themes for resting areas or respite or magical fountains or peaceful weapon
+> shop scenes. Add some more battle or monster intro theme music for lizard men, golem,
+> werewolf, cyclops, etc. spooky themes for ghoul, ghast, wight, skeleton warrior, etc. more
+> magical sound effects and dungeon effects like bubbling creek, magical aura, mysterious
+> light, sirens singing, etc. need more royal fanfare brass heavy presets, add some more
+> tavern music presets, some low strings tough sounding getting ready for battle presets. Add
+> more peaceful elven forest themes with flutes and pads or strings. Add some baroque themes.
+> More item shop themes. Really add lots of fantasy presets to all the preset categories. Even
+> add some new fantasy instrument presets as well. More synth pads for sure.
+> Add squares with numbers inside them that signify the pattern numbers so you can click on
+> those to Jump to that pattern to edit it or see it. With this variation button can be turned
+> on or off for each pattern. Pattern 1 takes you back to the original generated MIDI so
+> anything generated now will always be considered pattern 1. Add progressions next to
+> patterns. Like 1, 2, 1, 3 for example so you can make patterns repeat now for every section.
+> Delete the old audio examples and Add lots of new audio examples and download link when
+> finish
+
+(It also reported that Windows Defender flagged the download again; see section 4.)
+
+### 1. Pattern squares
+
+The **Pat** button is replaced by four numbered squares, **1 2 3 4**, on every section
+(next to **Var** and the new **Order** box).
+
+- **Click a square** to show that pattern in the grid. Everything you draw, erase, Invert,
+  Vary or Clear then applies to that pattern.
+- **Pattern 1** is the generated / drawn pattern. **Gen**, section presets, Import and
+  factory presets always write pattern 1 and jump back to it.
+- Patterns 2-4 are **made from pattern 1** (as in v6) until you edit one. Once edited it is
+  **your own** (a dot in its square) and keeps your notes even when pattern 1 changes.
+- A **dim square** is beyond the section's pattern count: clicking it adds patterns up to it.
+- **Right-click** a square (2-4): *Make it from pattern 1 again*, *Copy pattern 1 into it*,
+  *Clear it (draw from scratch)*, *Remove pattern N and above*.
+- The square that is **playing** gets a bright outline; a small bar under a number means its
+  Var is on.
+- The grid badge says which pattern is shown, whether it is made from pattern 1, the
+  variation playing and which pattern plays if it isn't the shown one. While the shown
+  pattern plays one of its variations the grid shows that variation, except under the mouse.
+
+### 2. Var per pattern
+
+**Var** now belongs to the shown pattern: each pattern has its own switch (parameters
+`<sec>_varLoop` for pattern 1, `<sec>_var2..4`). A pattern with Var on plays as written the
+first time it comes round, then variations 1, 2, 3 in turn; a pattern with Var off always
+plays as written. Sessions from v8 and older (one Var switch) open with Var on every pattern
+when it was on.
+
+### 3. Pattern order
+
+An **Order** box next to the squares takes the order the patterns play in, one per loop, e.g.
+`1 2 1 3` (commas or spaces; up to 16 steps; empty = 1, 2, .., N in turn). A number above
+the pattern count raises the count. Variations count per pattern: with Var on pattern 1
+only, `1 2 1 3` plays 1, 2, 1·V1, 3, 1·V2, 2, 1·V3, 3, 1·V1 ...
+
+- Stored per section (packed into an atomic, so the audio thread reads it without locks) and
+  saved with sessions, presets and undo. Factory presets and section dice reset it (the dice
+  sometimes roll an order such as `1 2 1 3`).
+- Song MIDI, stems, MP3 and section MIDI exports render the whole order (with variations)
+  and the hand-made patterns.
+
+### 4. Downloads without the "virus detected" warning
+
+The zip built by the cross-compiler (clang-cl + lld, no Rich header) kept tripping Windows
+Defender's machine-learning heuristics. The download is now the **Visual Studio (MSVC)
+build from GitHub Actions**, published as the GitHub release `windows-build` on every push:
+`https://github.com/Culdsteve/Chordpeggio/releases/download/windows-build/Chordpeggio-Windows-x64.zip`.
+The zip carries the VST3 (scanner inside), the standalone app, the scanner, README, INSTALL
+and the audio examples.
+
+### 5. Content pack
+
+New sounds (69), in two new categories and the existing ones:
+
+- **Synth Pads**: Moonlit Saw, Glass Choir, Warm Analog, Shimmer, Dreamweaver, Starfall,
+  Crystal Cavern, Sorcerer's Haze, Soft Square, Fountain Mist, Twilight Synth Strings, Dark
+  Matter, Sunbeam, PWM Dusk, Elysian Fields, Frost Bloom.
+- **Fantasy Instruments**: Moon Harp, Fairy Dulcimer, Dragonbone Flute, Crystal Lyre, Elven
+  Zither, Dwarven Horn, Spirit Bells, Wyrm Cello, Faerie Ocarina, Starglass Marimba, Goblin
+  Squeezebox, Rune Kalimba, Sylvan Panpipes, Titan Hammer Harp, Wisp Lantern Glass.
+- Strings (Low Strings Ominous, Cello Ostinato Marcato, Baroque Strings, Tavern Fiddle),
+  brass (Royal Brass Ensemble, Fanfare Trumpets Bright, Imperial Trombones, Brass Swell),
+  woodwinds (Elven Alto Flute, Forest Piccolo, Baroque Recorder), keys (Baroque
+  Harpsichord, Chamber Organ, Tavern Accordion, Merchant's Music Box, Bard's Lute Bright),
+  Sirens Choir.
+- Effects: FX Magical Aura, Mysterious Light, Sirens Singing, Fountain Sparkle, Wishing Well,
+  Enchantment, Fairy Dust Trail, Rune Glow; dungeon ambience Bubbling Creek, Underground
+  Waterfall, Steam Vents, Echoing Cavern Wind, Glowing Moss Grotto; monster FX Lizardman
+  Hiss, Golem Footsteps, Werewolf Howl, Cyclops Roar, Ghoul Moan, Wight Whisper, Ghast
+  Shriek, Bone March Rattle.
+- Every new sound is loudness-matched with `measure_loudness`.
+
+New patterns: 60 arps (new categories **Rest & Respite**, **Baroque**, **Shops &
+Merchants**, **Tavern**, **Monster Intros**, **Spooky & Undead**, plus elven, fanfare and
+low-strings ostinatos), 48 progressions, 25 melodies, 17 bass lines, 11 counter melodies and
+18 drum grooves.
+
+New factory presets (97), in new menu groups:
+
+- **Rest, Respite & Fountains**: a Pad-style chord on a synth pad with a simple arp above it
+  (Healing Fountain, Inn at Twilight, Save Crystal, Peaceful Weapon Shop, Sanctuary, Moonlit
+  Campfire, Wishing Well, Gentle Waters ...).
+- **Monster Intros** (Lizardmen Ambush, Golem Awakens, Werewolf Moonrise, Cyclops Rampage,
+  Troll Bridge, Harpy Nest, Ogre Warlord, Basilisk Gaze), **Spooky Undead** (Ghoul Feast,
+  Ghast Hollow, Wight Barrow, Skeleton Warriors, Phantom Ballroom ...).
+- **Royal Fanfares (brass)**, **Tavern**, **Before the Battle (low strings)**, **Elven
+  Forest** (flutes over pads or strings), **Baroque**, **Item, Potion & Weapon Shops**,
+  **Synth Pads**, **Fantasy Instruments**, and more **Magic FX**, **Dungeon FX** and
+  **Monster FX**.
+- Several use the new pattern order (e.g. `1 2 1 3`) and per-pattern Var.
+
+### 6. Tests and demos
+
+- Engine checks: order `1 2 1 3` with Var on pattern 1 only gives `0 4 1 8 2 4 3 8 1`
+  (pattern × 4 + variation); Var on pattern 3 only; a hand-made pattern 2 plays as drawn;
+  order `1 2` plays pattern 1 then the hand-made pattern; the stuck-note fuzz also rolls
+  orders, per-pattern Var and hand-made patterns.
+- Plugin self-test: the order text is cleaned and raises the pattern count; playback follows
+  the order; edited patterns survive save / load and undo; v8 sessions get Var on every
+  pattern; factory presets clear the order and hand-made patterns.
+- The audio examples are all new (50), covering the new presets and the pattern features.

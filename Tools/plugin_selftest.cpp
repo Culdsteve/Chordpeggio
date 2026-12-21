@@ -76,6 +76,19 @@ int main (int argc, char** argv)
     ChordpeggioProcessor p;
     p.setPlayConfigDetails (0, 2, 48000, 512);
     p.prepareToPlay (48000, 512);
+    // Helper for docs screenshots: --session "<factory preset>" <file> writes that preset as a session file.
+    if (argc >= 4 && juce::String (argv[1]) == "--session")
+    {
+        for (auto& f : getFactoryPresets())
+            if (f.name == juce::String (argv[2]))
+            {
+                f.apply (p);
+                if (auto x = p.createStateXml (false)) { juce::File (argv[3]).getParentDirectory().createDirectory(); x->writeTo (juce::File (argv[3])); }
+                return 0;
+            }
+        std::printf ("no factory preset %s\n", argv[2]);
+        return 1;
+    }
     std::printf ("Plugin self-test\n");
 
     // 1. Hold C major: arp + chord with Follow (default)

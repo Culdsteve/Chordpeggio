@@ -156,6 +156,28 @@ void resetToDefaults (ChordpeggioProcessor& p)
     set (p, "thru", (float) (int) Thru::Arp);
 }
 
+namespace
+{
+/** v9: a pad (Chord section, Pad style) with a simple arpeggio floating above it. */
+void padArp (ChordpeggioProcessor& p, int key, const char* arpName, const char* prog, const char* arpSnd, const char* padSnd, double bpm)
+{
+    resetToDefaults (p);
+    set (p, "key", (float) key);
+    arp (p, arpName, 2);
+    chords (p, prog);
+    set (p, "thru", 0);
+    set (p, "chordStyle", (float) (int) ChordStyle::Pad);
+    set (p, PID::sec (ChordSection, "velocity"), 0.7f);
+    set (p, PID::sec (ArpSection, "velocity"), 0.85f);
+    synth (p, arpSnd);
+    snd (p, ChordSection, padSnd);
+    set (p, "bpm", (float) bpm);
+}
+
+/** v9: the order a section's patterns play in, e.g. "1 2 1 3". */
+void order (ChordpeggioProcessor& p, int section, const char* text) { p.setOrderText (section, text); }
+} // namespace
+
 // Key indices: C=0 C#=1 D=2 D#=3 E=4 F=5 F#=6 G=7 G#=8 A=9 A#=10 B=11
 const std::vector<FactoryPreset>& getFactoryPresets()
 {
@@ -927,6 +949,361 @@ const std::vector<FactoryPreset>& getFactoryPresets()
             counter (p, "Low Strings Ostinato", "Cello & Bass Section");
             set (p, "thru", 0); set (p, "chordStyle", (float) (int) ChordStyle::Pad);
             evolve (p, CounterSection, 2, true, Behavior::Bass); evolve (p, MelodySection, 2, true, Behavior::Strings); set (p, "bpm", 120); } },
+        // ===================================================================== v9
+        // ---- Rest, respite & fountains: a pad with a simple arpeggio floating above it
+        { "Respite - Healing Fountain", [] (ChordpeggioProcessor& p)
+          { padArp (p, 7, "Fountain Ripples", "Healing Fountain", "Moon Harp", "Fountain Mist Pad", 72); } },
+        { "Respite - Inn at Twilight", [] (ChordpeggioProcessor& p)
+          { padArp (p, 2, "Quiet Hearth", "Inn at Twilight", "Elven Lute", "Warm Analog Pad", 76); } },
+        { "Respite - Save Crystal", [] (ChordpeggioProcessor& p)
+          { padArp (p, 0, "Save Point Glow", "Save Crystal", "Crystal Lyre", "Glass Choir Pad", 70); } },
+        { "Respite - Peaceful Weapon Shop", [] (ChordpeggioProcessor& p)
+          { padArp (p, 5, "Peaceful Weapon Shop", "Quiet Weapon Shop", "Bard's Lute Bright", "Soft Square Pad", 84);
+            bass (p, "Resting Roots"); snd (p, BassSection, "Harp Bass"); } },
+        { "Respite - Sanctuary", [] (ChordpeggioProcessor& p)
+          { padArp (p, 9, "Sanctuary Steps", "Sanctuary", "Spirit Bells", "Elysian Fields Pad", 66); } },
+        { "Respite - Moonlit Campfire", [] (ChordpeggioProcessor& p)
+          { padArp (p, 2, "Resting Campfire", "Moonlit Campfire", "Kantele", "Moonlit Saw Pad", 74); } },
+        { "Respite - Starlit Rest", [] (ChordpeggioProcessor& p)
+          { padArp (p, 4, "Starlit Respite", "Respite in the Glade", "Celesta", "Starfall Pad", 68); } },
+        { "Respite - Temple Garden", [] (ChordpeggioProcessor& p)
+          { padArp (p, 7, "Healing Spring", "Temple Garden", "Rune Kalimba", "Dreamweaver Pad", 64); } },
+        { "Respite - Moonlit Pond", [] (ChordpeggioProcessor& p)
+          { padArp (p, 11, "Moonlit Pond", "Moon Elf Sanctum", "Moon Harp", "PWM Dusk Pad", 70); } },
+        { "Respite - Wishing Well", [] (ChordpeggioProcessor& p)
+          { padArp (p, 3, "Wishing Well", "Healing Fountain", "Spirit Bells", "Shimmer Pad", 72);
+            counter (p, "Fountain Echo", "Faerie Ocarina"); set (p, "thru", 0); } },
+        { "Respite - Gentle Waters", [] (ChordpeggioProcessor& p)
+          { padArp (p, 5, "Gentle Waters", "Inn at Twilight", "Fairy Dulcimer", "Sunbeam Pad", 78);
+            mel (p, "Fountain of Renewal"); snd (p, MelodySection, "Elven Alto Flute"); set (p, "thru", 0);
+            evolve (p, ArpSection, 2, true); order (p, ArpSection, "1 1 2 1"); } },
+        { "Respite - Innkeeper's Lullaby", [] (ChordpeggioProcessor& p)
+          { padArp (p, 7, "Quiet Hearth", "Inn at Twilight", "Concert Harp", "Hall Strings Soft", 70);
+            mel (p, "Innkeeper's Lullaby"); snd (p, MelodySection, "Faerie Ocarina"); bass (p, "Soft Root Fifth"); snd (p, BassSection, "Harp Bass");
+            set (p, "thru", 0); } },
+        // ---- Monster intros
+        { "Monster Intro - Lizardmen Ambush", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); mel (p, "Lizardman Warcry"); arp (p, "Lizardmen Ambush"); chords (p, "Lizardmen Swamp");
+            bass (p, "Swamp Creep"); band (p, "Dwarven Horn", "Spiccato Strings", "Low Strings Ominous", "Cello & Bass Section");
+            drums (p, "Lizardmen Drums", "Taiko Ensemble"); set (p, "thru", 0);
+            evolve (p, MelodySection, 2, true, Behavior::Brass); order (p, MelodySection, "1 2 1 2"); set (p, "bpm", 138); } },
+        { "Monster Intro - Golem Awakens", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "The Golem Rises"); arp (p, "Golem Awakens", 2); chords (p, "Stone Golem");
+            bass (p, "Golem Steps"); band (p, "Imperial Trombones", "Titan Hammer Harp", "Dark Matter Pad", "Tuba Section");
+            drums (p, "Golem Footfalls", "Dungeon Percussion"); set (p, "thru", 0); set (p, "chordStyle", (float) (int) ChordStyle::Power);
+            set (p, "bpm", 84); } },
+        { "Monster Intro - Werewolf Moonrise", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Howl at the Moon"); arp (p, "Werewolf Moonrise"); chords (p, "Werewolf Hunt");
+            bass (p, "Werewolf Chase Bass"); band (p, "Wyrm Cello", "Spiccato Strings", "Tremolo Strings", "Cello & Bass Section");
+            drums (p, "Werewolf Pounce", "Orchestral Battle Kit"); set (p, "thru", 0);
+            evolve (p, ArpSection, 2, true, Behavior::Strings); order (p, ArpSection, "1 2 1 3"); set (p, "bpm", 150); } },
+        { "Monster Intro - Cyclops Rampage", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Cyclops Charge"); arp (p, "Cyclops Stomp"); chords (p, "Cyclops Cave");
+            bass (p, "Golem Steps"); band (p, "War Horns", "Low Brass", "Epic Brass Stabs", "Tuba");
+            drums (p, "Cyclops Rampage", "Taiko Ensemble"); set (p, "thru", 0); set (p, "chordStyle", (float) (int) ChordStyle::Power);
+            evolve (p, DrumsSection, 2, true, Behavior::Percussion); set (p, "bpm", 120); } },
+        { "Monster Intro - Troll Bridge", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); arp (p, "Troll Toll Crossing"); chords (p, "Ogre Warlord"); bass (p, "Golem Steps");
+            band (p, "Bassoon Reedy", "Bassoon", "Low Strings Ominous", "Tuba"); counter (p, "Monster Approaches", "Imperial Trombones");
+            drums (p, "Golem Footfalls", "Dungeon Percussion"); set (p, "thru", 0); set (p, "bpm", 100); } },
+        { "Monster Intro - Harpy Nest", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); arp (p, "Harpy Swoop"); chords (p, "Basilisk Den"); bass (p, "Werewolf Chase Bass");
+            band (p, "FX Sirens Singing", "Tremolo Strings", "Tremolo Strings", "Cello & Bass Section");
+            drums (p, "Werewolf Pounce", "Orchestral Battle Kit"); set (p, "thru", 0); set (p, "bpm", 144); } },
+        { "Monster Intro - Ogre Warlord", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); mel (p, "Cyclops Charge"); arp (p, "Ogre Lumber"); chords (p, "Ogre Warlord");
+            bass (p, "Low Strings Resolve"); band (p, "Dwarven Horn", "Cello Ostinato Marcato", "Brass Swell", "Tuba Section");
+            drums (p, "Gathering Armies", "Marching Army Kit"); set (p, "thru", 0); set (p, "bpm", 112); } },
+        { "Monster Intro - Basilisk Gaze", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Basilisk Gaze"); chords (p, "Basilisk Den"); bass (p, "Swamp Creep");
+            band (p, "Oboe", "Glass Harmonica", "Sorcerer's Haze", "Sub Drone Bass"); counter (p, "Monster Approaches", "Wyrm Cello");
+            set (p, "thru", 0); set (p, "bpm", 96); } },
+        // ---- Spooky undead
+        { "Spooky - Ghoul Feast", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Ghoul's Dance"); arp (p, "Ghoul Crawl"); chords (p, "Ghoul Banquet", "Waltz 1-2-3");
+            bass (p, "Skeleton Shuffle"); band (p, "Glass Harmonica", "Pizzicato", "Vampire Castle Organ", "Contrabass Pizzicato");
+            drums (p, "Ghoul Heartbeat", "Dungeon Percussion"); set (p, "thru", 0); set (p, "bpm", 104); } },
+        { "Spooky - Ghast Hollow", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); arp (p, "Ghast Lullaby"); chords (p, "Ghast Hollow"); set (p, "chordStyle", (float) (int) ChordStyle::Pad);
+            synth (p, "Music Box"); snd (p, ChordSection, "Dark Matter Pad");
+            counter (p, "Monster Approaches", "FX Ghoul Moan"); set (p, "thru", 0); set (p, "bpm", 70); } },
+        { "Spooky - Wight Barrow", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 11); mel (p, "Wight's Lament"); arp (p, "Wight Procession", 2); chords (p, "Wight Barrow");
+            bass (p, "Crypt Pedal"); band (p, "Sirens Choir", "Tubular Bells", "Undead Choir", "Low Choir Bass");
+            drums (p, "Wight Funeral Toll", "Dungeon Percussion"); set (p, "thru", 0); set (p, "bpm", 60); } },
+        { "Spooky - Skeleton Warriors", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); mel (p, "Bones Rise Again"); arp (p, "Skeleton Warrior March"); chords (p, "Skeleton Warriors");
+            bass (p, "Skeleton Shuffle"); band (p, "Marimba", "Pizzicato", "Low Strings Ominous", "Contrabass Pizzicato");
+            drums (p, "Skeleton Warrior Drums", "Dungeon Percussion"); set (p, "thru", 0);
+            evolve (p, MelodySection, 2, true); order (p, MelodySection, "1 1 2 1"); set (p, "bpm", 126); } },
+        { "Spooky - Phantom Ballroom", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); set (p, "tsNum", 3); arp (p, "Crypt Music Box"); chords (p, "Phantom Ballroom", "Waltz 1-2-3");
+            mel (p, "Ghoul's Dance"); band (p, "Solo Violin", "Music Box", "Vampire Castle Organ", "Cello & Bass Section");
+            set (p, "thru", 0); set (p, "bpm", 92); } },
+        { "Spooky - Banshee Spiral", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 6); arp (p, "Banshee Spiral"); chords (p, "Ghast Hollow"); bass (p, "Crypt Pedal");
+            band (p, "FX Wight Whisper", "Glass Harmonica", "Ghostly Whispers", "Sub Drone Bass"); set (p, "thru", 0); set (p, "bpm", 80); } },
+        { "Spooky - Necromancer's Clock", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 8); arp (p, "Necromancer's Clock"); chords (p, "Wight Barrow"); bass (p, "Crypt Pedal");
+            band (p, "Bone Chimes", "Celesta", "Catacomb Drone", "Low Choir Bass"); counter (p, "Pad Breath", "Monks Low Chant");
+            drums (p, "Ghoul Heartbeat", "Dungeon Percussion"); set (p, "thru", 0); set (p, "bpm", 76); } },
+        // ---- Royal fanfares (brass heavy)
+        { "Fanfare - Throne Room", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 10); mel (p, "Throne Room Herald"); arp (p, "Throne Room Entrance"); chords (p, "Throne Room Fanfare");
+            bass (p, "Royal Steps"); band (p, "Fanfare Trumpets Bright", "Royal Brass Ensemble", "Brass Swell", "Tuba Section");
+            counter (p, "Trombone Countertheme", "Imperial Trombones"); drums (p, "Fanfare Snare Roll", "Marching Army Kit");
+            set (p, "thru", 0); evolve (p, MelodySection, 2, true, Behavior::Brass); set (p, "bpm", 104); } },
+        { "Fanfare - For the Crown", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 3); mel (p, "Fanfare for the Crown"); arp (p, "Royal Proclamation"); chords (p, "King's Arrival");
+            bass (p, "Coronation Steps"); band (p, "Royal Trumpets", "Herald Brass Section", "Royal Brass Ensemble", "Tuba");
+            counter (p, "Horn Echo Fanfare", "French Horns"); drums (p, "Throne Room Timpani", "Marching Army Kit");
+            set (p, "thru", 0); set (p, "bpm", 112); } },
+        { "Fanfare - Banners of Gold", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Herald of the Crown"); arp (p, "Banner Raising"); chords (p, "Banners of Gold");
+            bass (p, "Royal Steps"); band (p, "Fanfare Trumpets Bright", "Imperial Trombones", "Royal Brass Ensemble", "Tuba Section");
+            drums (p, "Royal Snare March", "Marching Army Kit"); set (p, "thru", 0); set (p, "chordStyle", (float) (int) ChordStyle::Power);
+            set (p, "bpm", 120); } },
+        { "Fanfare - Royal Tournament", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Coronation Trumpets"); arp (p, "Brass Triplet Salute"); chords (p, "Royal Tournament");
+            bass (p, "Grand Stairs"); band (p, "Trumpet Herald", "Royal Brass Ensemble", "French Horns", "Low Brass");
+            counter (p, "Trombone Countertheme", "Imperial Trombones"); drums (p, "Fanfare Snare Roll", "Marching Army Kit");
+            set (p, "thru", 0); evolve (p, MelodySection, 3, true, Behavior::Brass); order (p, MelodySection, "1 2 1 3"); set (p, "bpm", 126); } },
+        { "Fanfare - King's Arrival", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); arp (p, "Herald's Call"); chords (p, "King's Arrival"); bass (p, "Coronation Steps");
+            band (p, "Royal Trumpets", "Fanfare Trumpets Bright", "Brass Swell", "Tuba Section"); counter (p, "Horn Echo Fanfare", "Horn Section Warm");
+            drums (p, "Throne Room Timpani", "Orchestral Battle Kit"); set (p, "thru", 0); set (p, "bpm", 96); } },
+        // ---- Tavern
+        { "Tavern - Brewer's Reel", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Brewer's Reel"); arp (p, "Ale House Reel"); chords (p, "Ale and Song");
+            bass (p, "Barrel Roll Bass"); band (p, "Tavern Fiddle", "Bard's Lute Bright", "Tavern Accordion", "Contrabass Pizzicato");
+            drums (p, "Mead Hall Thump", "Medieval Folk Kit"); set (p, "thru", 0); evolve (p, MelodySection, 2, true, Behavior::Strings);
+            set (p, "bpm", 138); } },
+        { "Tavern - One More Round", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "One More Round"); arp (p, "Tankard Strum"); chords (p, "Mead Hall Chorus");
+            bass (p, "Oompah Tavern"); band (p, "Tavern Accordion", "Bard's Mandolin", "Hurdy-Gurdy", "Tuba");
+            counter (p, "Squeezebox Answer", "Goblin Squeezebox"); drums (p, "Tavern Stomp & Clap", "Medieval Folk Kit");
+            set (p, "thru", 0); set (p, "bpm", 120); } },
+        { "Tavern - Barmaid's Waltz", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); set (p, "tsNum", 3); mel (p, "Inn by the River"); arp (p, "Hearthside Waltz"); chords (p, "Barmaid's Waltz", "Waltz 1-2-3");
+            bass (p, "Oompah Tavern"); band (p, "Tavern Fiddle", "Lute", "Tavern Accordion", "Contrabass Pizzicato");
+            set (p, "thru", 0); set (p, "bpm", 108); } },
+        { "Tavern - Dancing on the Tables", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Barrel Dance"); arp (p, "Bard on the Barrel"); chords (p, "Dancing on the Tables");
+            bass (p, "Barrel Roll Bass"); band (p, "Tin Whistle", "Bard's Mandolin", "Tavern Accordion", "Contrabass Pizzicato");
+            drums (p, "Jig Tambourine", "Medieval Folk Kit"); set (p, "thru", 0); set (p, "bpm", 144); } },
+        { "Tavern - Rogue's Corner", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Last Call Shuffle"); chords (p, "Rogue's Corner"); bass (p, "Skeleton Shuffle");
+            band (p, "Clarinet", "Lute", "Goblin Squeezebox", "Contrabass Pizzicato"); counter (p, "Squeezebox Answer", "Bassoon Reedy");
+            drums (p, "Hearth Brushes", "Medieval Folk Kit"); set (p, "thru", 0); set (p, "bpm", 100); } },
+        { "Tavern - Drinking Song", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); mel (p, "Tavern Jig"); arp (p, "Drinking Song Bounce"); chords (p, "Ale and Song");
+            bass (p, "Oompah Tavern"); band (p, "Bard's Fiddle", "Lute", "Tavern Accordion", "Tuba");
+            drums (p, "Tavern Stomp & Clap", "Medieval Folk Kit"); set (p, "thru", 0);
+            evolve (p, MelodySection, 2, false); order (p, MelodySection, "1 1 2 1"); set (p, "bpm", 132); } },
+        // ---- Before the battle: low strings
+        { "Pre-Battle - The Armies Gather", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Pre-Battle Cellos"); chords (p, "The Armies Gather"); bass (p, "Pre-Battle Pulse");
+            set (p, PID::sec (ArpSection, "octave"), -1); band (p, "War Horns", "Cello Ostinato Marcato", "Low Strings Ominous", "Cello & Bass Section");
+            counter (p, "Low Strings Brace", "Low Strings"); drums (p, "Low Toms Before Battle", "Taiko Ensemble");
+            set (p, "thru", 0); evolve (p, ArpSection, 2, true, Behavior::Strings); order (p, ArpSection, "1 1 2 1"); set (p, "bpm", 132); } },
+        { "Pre-Battle - Steel Resolve", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); arp (p, "Sharpening Blades"); chords (p, "Steel Resolve"); bass (p, "Low Strings Resolve");
+            set (p, PID::sec (ArpSection, "octave"), -1); band (p, "Brass Swell", "Cello Ostinato Marcato", "Low Strings Ominous", "Low Strings");
+            drums (p, "Gathering Armies", "Orchestral Battle Kit"); set (p, "thru", 0); set (p, "bpm", 120); } },
+        { "Pre-Battle - War Council", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); mel (p, "Rally the Troops"); arp (p, "War Council"); chords (p, "Before the Battle");
+            bass (p, "Marching Cellos"); band (p, "Horn Section Warm", "Cello Ostinato Marcato", "Low Strings Ominous", "Cello & Bass Section");
+            counter (p, "Low Strings Brace", "Wyrm Cello"); drums (p, "Low Toms Before Battle", "Taiko Ensemble");
+            set (p, "thru", 0); set (p, "bpm", 108); } },
+        { "Pre-Battle - Gathering Storm", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); arp (p, "Gathering Storm"); chords (p, "Before the Battle"); bass (p, "Pre-Battle Pulse");
+            set (p, PID::sec (ArpSection, "octave"), -1); band (p, "Low Brass", "Spiccato Strings", "Tremolo Strings", "Cello & Bass Section");
+            drums (p, "Suspense Pulse", "Taiko Ensemble"); set (p, "thru", 0); set (p, "bpm", 140); } },
+        { "Pre-Battle - March to the Front", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Blades Drawn"); arp (p, "March to the Front"); chords (p, "Steel Resolve");
+            bass (p, "Marching Cellos"); band (p, "War Horns", "Cello Ostinato Marcato", "Royal Brass Ensemble", "Low Strings");
+            drums (p, "War March", "Marching Army Kit"); set (p, "thru", 0); evolve (p, MelodySection, 2, true, Behavior::Brass);
+            set (p, "bpm", 116); } },
+        // ---- Elven forest: flutes over pads or strings
+        { "Elven - Elvenwood Flute", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); mel (p, "Elvenwood Flute"); arp (p, "Silverleaf Harp"); chords (p, "Elven Woodland");
+            set (p, "chordStyle", (float) (int) ChordStyle::Pad); band (p, "Elven Alto Flute", "Moon Harp", "Elysian Fields Pad", "Harp Bass");
+            counter (p, "Forest Strings Answer", "Hall Strings Soft"); set (p, "thru", 0); set (p, "bpm", 80); } },
+        { "Elven - Leaves on the Wind", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Leaves on the Wind"); arp (p, "Forest Canopy Light"); chords (p, "Silvan Sunrise");
+            band (p, "Forest Piccolo", "Elven Zither", "Hall Strings Soft", "Harp Bass"); set (p, "thru", 0); set (p, "bpm", 92); } },
+        { "Elven - Moonlit Clearing", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Moonlit Clearing"); arp (p, "Treetop Lanterns"); chords (p, "Moon Elf Sanctum");
+            set (p, "chordStyle", (float) (int) ChordStyle::Pad); band (p, "Elven Flute", "Crystal Lyre", "Moonlit Saw Pad", "Sub Drone Bass");
+            set (p, "thru", 0); set (p, "bpm", 70); } },
+        { "Elven - Silverbirch Song", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Silverbirch Song"); arp (p, "Silverleaf Harp"); chords (p, "Whispering Willows");
+            band (p, "Sylvan Panpipes", "Concert Harp", "Court Strings", "Harp Bass"); counter (p, "Flute Descant Weave", "Forest Piccolo");
+            set (p, "thru", 0); evolve (p, MelodySection, 2, true, Behavior::Woodwinds); set (p, "bpm", 86); } },
+        { "Elven - Elder Grove", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Elder Grove Hymn", 2); chords (p, "Elven Woodland"); set (p, "chordStyle", (float) (int) ChordStyle::Pad);
+            synth (p, "Elven Voices"); snd (p, ChordSection, "Glass Choir Pad"); mel (p, "Elven Air"); snd (p, MelodySection, "Elven Alto Flute");
+            set (p, "thru", 0); set (p, "bpm", 64); } },
+        { "Elven - Treetop Village", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); mel (p, "Elvenwood Flute"); arp (p, "Treetop Lanterns"); chords (p, "Silvan Sunrise");
+            bass (p, "Floating Fifths"); band (p, "Faerie Ocarina", "Fairy Dulcimer", "Elven Pad", "Harp Bass");
+            drums (p, "Soft Fountain Chimes", "Medieval Folk Kit"); set (p, "thru", 0); set (p, "bpm", 96); } },
+        // ---- Baroque
+        { "Baroque - Harpsichord Prelude", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); arp (p, "Harpsichord Prelude", 2); chords (p, "Circle of Fifths Prelude");
+            set (p, PID::sec (ChordSection, "enabled"), 1); synth (p, "Baroque Harpsichord"); snd (p, ChordSection, "Chamber Organ");
+            set (p, PID::sec (ChordSection, "velocity"), 0.45f); bass (p, "Walking Continuo"); snd (p, BassSection, "Cello & Bass Section");
+            set (p, "thru", 0); set (p, "bpm", 92); } },
+        { "Baroque - Court Gavotte", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Court Gavotte"); arp (p, "Alberti Court"); chords (p, "Pachelbel's Court");
+            bass (p, "Walking Continuo"); band (p, "Baroque Recorder", "Baroque Harpsichord", "Baroque Strings", "Cello & Bass Section");
+            counter (p, "Continuo Answer", "Bassoon Reedy"); set (p, "thru", 0); set (p, "bpm", 100); } },
+        { "Baroque - Passacaglia", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); set (p, "tsNum", 3); mel (p, "Harpsichord Air"); arp (p, "Broken Chord Etude"); chords (p, "Lament Bass Passacaglia", "Waltz 1-2-3");
+            bass (p, "Ground Bass"); band (p, "Solo Violin", "Baroque Harpsichord", "Baroque Strings", "Cello & Bass Section");
+            set (p, "thru", 0); set (p, "bpm", 84); } },
+        { "Baroque - Little Fugue", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Little Fugue"); arp (p, "Fugue Subject", 2); chords (p, "Folia of the Knights");
+            bass (p, "Ground Bass"); band (p, "Chamber Organ", "Baroque Harpsichord", "Chamber Organ", "Low Strings");
+            counter (p, "Imitation at the Fifth", "Pipe Organ"); set (p, "thru", 0); set (p, "bpm", 96); } },
+        { "Baroque - Royal Chapel", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 10); mel (p, "Royal Procession"); arp (p, "Toccata Run"); chords (p, "Royal Chapel Chorale");
+            bass (p, "Harpsichord Octaves"); band (p, "Trumpet Herald", "Baroque Harpsichord", "Pipe Organ", "Cello & Bass Section");
+            drums (p, "Baroque Timpani Cadence", "Marching Army Kit"); set (p, "thru", 0); set (p, "bpm", 88); } },
+        { "Baroque - Minuet in the Gardens", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); set (p, "tsNum", 3); arp (p, "Courtly Minuet"); chords (p, "Minuet in the Gardens", "Waltz 1-2-3");
+            mel (p, "Court Gavotte"); band (p, "Baroque Recorder", "Baroque Harpsichord", "Baroque Strings", "Cello & Bass Section");
+            set (p, "thru", 0); set (p, "bpm", 112); } },
+        // ---- Item & weapon shops
+        { "Shop - Item Shop", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); mel (p, "Welcome, Traveler!"); arp (p, "Item Shop Bounce"); chords (p, "Item Shop");
+            bass (p, "Shopkeeper Stroll"); band (p, "Faerie Ocarina", "Merchant's Music Box", "Soft Square Pad", "Contrabass Pizzicato");
+            drums (p, "Shop Bell Shuffle", "Medieval Folk Kit"); set (p, "thru", 0); set (p, "bpm", 112); } },
+        { "Shop - Potion Seller", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Potions and Charms"); arp (p, "Potion Shelf"); chords (p, "Potion Seller");
+            bass (p, "Shopkeeper Stroll"); band (p, "Clarinet", "Starglass Marimba", "Wisp Lantern Glass", "Contrabass Pizzicato");
+            set (p, "thru", 0); set (p, "bpm", 104); } },
+        { "Shop - Weapon Smithy", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); arp (p, "Blacksmith's Rhythm"); chords (p, "Weapon Smithy"); bass (p, "Barrel Roll Bass");
+            band (p, "Dwarven Horn", "Bard's Lute Bright", "Hurdy-Gurdy Drone", "Contrabass Pizzicato");
+            drums (p, "Anvil Forge", "Medieval Folk Kit"); set (p, "thru", 0); set (p, "bpm", 100); } },
+        { "Shop - Magic Emporium", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); set (p, "tsNum", 3); arp (p, "Magic Shop Twinkle"); chords (p, "Magic Emporium", "Waltz 1-2-3");
+            band (p, "Celesta", "Rune Kalimba", "Shimmer Pad", "Harp Bass"); counter (p, "Fountain Echo", "Spirit Bells");
+            set (p, "thru", 0); set (p, "bpm", 96); } },
+        { "Shop - Traveling Merchant", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Haggling Tune"); arp (p, "Counting Coins"); chords (p, "Traveling Merchant");
+            bass (p, "Shopkeeper Stroll"); band (p, "Goblin Squeezebox", "Bard's Mandolin", "Tavern Accordion", "Contrabass Pizzicato");
+            drums (p, "Jig Tambourine", "Medieval Folk Kit"); set (p, "thru", 0); evolve (p, MelodySection, 2, true); order (p, MelodySection, "1 2 1 1"); set (p, "bpm", 120); } },
+        { "Shop - Desert Bazaar", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Bazaar Haggle"); chords (p, "Desert Bazaar"); bass (p, "Swamp Creep");
+            band (p, "Oboe", "Lute", "Hurdy-Gurdy Drone", "Contrabass Pizzicato"); drums (p, "Castanet Flourish", "Medieval Folk Kit");
+            set (p, "thru", 0); set (p, "bpm", 108); } },
+        { "Shop - Armorer", [] (ChordpeggioProcessor& p)
+          { padArp (p, 2, "Armorer's Polish", "Weapon Smithy", "Bard's Lute Bright", "Warm Analog Pad", 96);
+            bass (p, "Shopkeeper Stroll"); snd (p, BassSection, "Contrabass Pizzicato"); drums (p, "Anvil Forge", "Medieval Folk Kit"); } },
+        // ---- Synth pads
+        { "Synth Pad - Moonlit Saw", [] (ChordpeggioProcessor& p)
+          { padArp (p, 9, "Slow Bloom", "Moon Elf Sanctum", "Crystal Chimes", "Moonlit Saw Pad", 70); } },
+        { "Synth Pad - Dreamweaver", [] (ChordpeggioProcessor& p)
+          { padArp (p, 4, "Starlit Respite", "Elven Woodland", "Wisp Lantern Glass", "Dreamweaver Pad", 64); } },
+        { "Synth Pad - Dark Matter", [] (ChordpeggioProcessor& p)
+          { padArp (p, 1, "Creeping Shadow", "Ghast Hollow", "Glass Harmonica", "Dark Matter Pad", 60); } },
+        { "Synth Pad - Sunbeam", [] (ChordpeggioProcessor& p)
+          { padArp (p, 7, "Healing Spring", "Silvan Sunrise", "Celesta", "Sunbeam Pad", 76); } },
+        { "Synth Pad - Sorcerer's Haze", [] (ChordpeggioProcessor& p)
+          { padArp (p, 6, "Moonwell", "Basilisk Den", "Spirit Bells", "Sorcerer's Haze", 66); } },
+        { "Synth Pad - Frost Bloom", [] (ChordpeggioProcessor& p)
+          { padArp (p, 11, "Frozen Lake Shimmer", "Frozen Peaks", "Crystal Lyre", "Frost Bloom Pad", 72); } },
+        { "Synth Pad - Crystal Cavern", [] (ChordpeggioProcessor& p)
+          { padArp (p, 8, "Glowing Crystals", "Healing Fountain", "Starglass Marimba", "Crystal Cavern Pad", 68); } },
+        { "Synth Pad - PWM Dusk", [] (ChordpeggioProcessor& p)
+          { padArp (p, 3, "Quiet Hearth", "Whispering Willows", "Moon Harp", "PWM Dusk Pad", 74); } },
+        // ---- Fantasy instruments showcase
+        { "Fantasy Instrument - Dragonbone Flute", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); mel (p, "Moonlit Clearing"); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Moon Elf Sanctum");
+            set (p, "chordStyle", (float) (int) ChordStyle::Pad); band (p, "Dragonbone Flute", "Moon Harp", "Elysian Fields Pad", "Sub Drone Bass");
+            set (p, "thru", 0); set (p, "bpm", 66); } },
+        { "Fantasy Instrument - Wyrm Cello", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Wight's Lament"); arp (p, "Lullaby Harp"); chords (p, "Fallen Hero");
+            band (p, "Wyrm Cello", "Moon Harp", "Hall Strings Soft", "Low Strings"); set (p, "thru", 0); set (p, "bpm", 70); } },
+        { "Fantasy Instrument - Fairy Dulcimer", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arp (p, "Silverleaf Harp"); chords (p, "Silvan Sunrise"); synth (p, "Fairy Dulcimer");
+            snd (p, ChordSection, "Elven Pad"); set (p, "chordStyle", (float) (int) ChordStyle::Pad); set (p, "bpm", 90); } },
+        { "Fantasy Instrument - Titan Hammer Harp", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); arp (p, "Golem Awakens", 2); chords (p, "Stone Golem"); synth (p, "Titan Hammer Harp");
+            snd (p, ChordSection, "Dark Matter Pad"); set (p, "chordStyle", (float) (int) ChordStyle::Pad); set (p, "bpm", 80); } },
+        { "Fantasy Instrument - Rune Kalimba", [] (ChordpeggioProcessor& p)
+          { padArp (p, 5, "Item Shop Bounce", "Magic Emporium", "Rune Kalimba", "Soft Square Pad", 100); } },
+        { "Fantasy Instrument - Sylvan Panpipes", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); mel (p, "Silverbirch Song"); arp (p, "Forest Canopy Light"); chords (p, "Whispering Willows");
+            band (p, "Sylvan Panpipes", "Elven Zither", "Glass Choir Pad", "Harp Bass"); set (p, "thru", 0); set (p, "bpm", 88); } },
+        // ---- more magic & dungeon effects (hold a key or press PLAY)
+        { "Magic FX - Magical Aura", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Healing Fountain");
+            synth (p, "FX Magical Aura"); set (p, "bpm", 60); } },
+        { "Magic FX - Mysterious Light", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); arp (p, "Treetop Lanterns"); chords (p, "Moon Elf Sanctum"); synth (p, "FX Mysterious Light");
+            set (p, "bpm", 70); } },
+        { "Magic FX - Sirens Singing", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); mel (p, "Moonlit Clearing"); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Moon Elf Sanctum");
+            set (p, "chordStyle", (float) (int) ChordStyle::Pad); band (p, "FX Sirens Singing", "Concert Harp", "Sirens Choir", "Sub Drone Bass");
+            set (p, PID::sec (BassSection, "enabled"), 0); set (p, "thru", 0); set (p, "bpm", 64); } },
+        { "Magic FX - Fountain Sparkle", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); arp (p, "Fountain Ripples"); chords (p, "Healing Fountain"); synth (p, "FX Fountain Sparkle");
+            snd (p, ChordSection, "Fountain Mist Pad"); set (p, "chordStyle", (float) (int) ChordStyle::Pad); set (p, "bpm", 90); } },
+        { "Magic FX - Enchantment", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arp (p, "Spell Glissando Up"); chords (p, "Spell Chord"); synth (p, "FX Enchantment");
+            set (p, "bpm", 84); } },
+        { "Magic FX - Fairy Dust Trail", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); arp (p, "Magic Shop Twinkle"); chords (p, "Spell Chord"); set (p, PID::sec (ArpSection, "octave"), 1);
+            synth (p, "FX Fairy Dust Trail"); set (p, "bpm", 100); } },
+        { "Magic FX - Rune Glow", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Wight Barrow");
+            synth (p, "FX Rune Glow"); set (p, "bpm", 60); } },
+        { "Magic FX - Wishing Well", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 3); arp (p, "Wishing Well"); chords (p, "Healing Fountain"); synth (p, "FX Wishing Well");
+            set (p, "bpm", 72); } },
+        { "Dungeon FX - Bubbling Creek", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); arpSteps (p, Rate::Sixteenth, "4 . 6 9 . 5 . 8 . . 3 7 . 5 9 .", 1); chords (p, "Healing Fountain");
+            synth (p, "Bubbling Creek"); snd (p, ChordSection, "Underground Waterfall"); set (p, PID::sec (ChordSection, "velocity"), 0.45f);
+            set (p, PID::sec (ArpSection, "density"), 1.3f); set (p, "bpm", 96); } },
+        { "Dungeon FX - Underground Waterfall", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Tonic Drone");
+            synth (p, "Underground Waterfall"); set (p, "bpm", 60); } },
+        { "Dungeon FX - Steam Vents", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); arpSteps (p, Rate::Eighth, "0 - - . . . . . . . 1 - . . . .", 2); set (p, PID::sec (ChordSection, "enabled"), 0);
+            synth (p, "Steam Vents"); set (p, "bpm", 80); } },
+        { "Dungeon FX - Cavern Wind", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 5); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Two-Chord Pendulum");
+            synth (p, "Echoing Cavern Wind"); set (p, "bpm", 56); } },
+        { "Dungeon FX - Glowing Moss Grotto", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 9); arp (p, "Glowing Crystals"); chords (p, "Moon Elf Sanctum"); synth (p, "Spirit Bells");
+            snd (p, ChordSection, "Glowing Moss Grotto"); set (p, "chordStyle", (float) (int) ChordStyle::Pad); set (p, "bpm", 64); } },
+        { "Monster FX - Lizardman Hiss", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arpSteps (p, Rate::Eighth, "0 - . . . . 1 - . . . . . . . .", 2); set (p, PID::sec (ChordSection, "enabled"), 0);
+            synth (p, "FX Lizardman Hiss"); set (p, "bpm", 90); } },
+        { "Monster FX - Golem Footsteps", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 0); arpSteps (p, Rate::Quarter, "0 . 0 . 0 . 0 .", 2); set (p, PID::sec (ArpSection, "octave"), -2);
+            set (p, PID::sec (ChordSection, "enabled"), 0); synth (p, "FX Golem Footsteps"); set (p, "bpm", 70); } },
+        { "Monster FX - Werewolf Howl", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 2); arpSteps (p, Rate::Quarter, "0 - - - . . . . 2 - - - . . . .", 2); set (p, PID::sec (ChordSection, "enabled"), 0);
+            synth (p, "FX Werewolf Howl"); set (p, "bpm", 72); } },
+        { "Monster FX - Cyclops Roar", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); arpSteps (p, Rate::Quarter, "0 - - . . . . .", 2); set (p, PID::sec (ArpSection, "octave"), -1);
+            set (p, PID::sec (ChordSection, "enabled"), 0); synth (p, "FX Cyclops Roar"); set (p, "bpm", 80); } },
+        { "Monster FX - Ghoul Moan", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 1); arpSteps (p, Rate::Quarter, "0 - - - . . 1 - - . . . . . . .", 2); set (p, PID::sec (ChordSection, "enabled"), 0);
+            synth (p, "FX Ghoul Moan"); set (p, "bpm", 70); } },
+        { "Monster FX - Ghast Shriek", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 6); arpSteps (p, Rate::Eighth, "2 - . . . . . . . . . . . . . .", 2); set (p, PID::sec (ChordSection, "enabled"), 0);
+            synth (p, "FX Ghast Shriek"); set (p, "bpm", 90); } },
+        { "Monster FX - Wight Whisper", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 11); arpSteps (p, Rate::Eighth, "0 - - . 2 - - . . . 1 - - - . .", 2); set (p, PID::sec (ChordSection, "enabled"), 0);
+            synth (p, "FX Wight Whisper"); set (p, "bpm", 80); } },
+        { "Monster FX - Skeleton March", [] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 4); arpSteps (p, Rate::Sixteenth, "0 . 2 . 1 . . 3 0 . 2 . 4 . . .", 1); set (p, PID::sec (ChordSection, "enabled"), 0);
+            synth (p, "FX Bone March Rattle"); set (p, "bpm", 110); } },
     };
     return presets;
 }

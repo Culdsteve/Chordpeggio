@@ -357,6 +357,7 @@ static const std::vector<SynthPreset>& rawSynthPresets()
             p.delay = 0.2f; p.delayTime = 0.1f; p.reverb = 0.35f; p.gain = 0.55f; });
 #include "SynthPresetsExtra.inc"
 #include "SynthPresetsV5.inc"
+#include "SynthPresetsV9.inc"
         regroupByCategory (v);
         return v;
     }();

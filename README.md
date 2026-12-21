@@ -12,7 +12,41 @@ own VST3 orchestral libraries, and records everything you hear.
 
 The full build spec is in [`PROMPT.md`](PROMPT.md).
 
-![Chordpeggio v7 - Melody | Arp, Chord | Bass, and the new Counter | Drums row](docs/screenshot-v7-counter-drums.png)
+![Chordpeggio v9 - pattern squares 1-4, Var and Order on every section](docs/screenshot-v9-pattern-squares.png)
+
+## What's new in v9: pattern squares, pattern order, and a huge fantasy library
+
+**Download:** [Chordpeggio-Windows-x64.zip](https://github.com/Culdsteve/Chordpeggio/releases/download/windows-build/Chordpeggio-Windows-x64.zip), the Visual Studio build made by
+GitHub Actions (this is the fix for the "virus detected" warning, see below).
+
+- **Pattern squares 1 2 3 4** on every section (they replace the Pat button).
+  - Click a number to see and edit that pattern. Drawing, Invert, Vary and Clear work on the
+    pattern shown.
+  - **Pattern 1 is always the generated one.** Gen, presets and Import write pattern 1 and
+    jump back to it.
+  - Patterns 2-4 are made from pattern 1 until you edit them; then they keep your notes (a
+    dot in the square). Click a dim square to add it. Right-click for *make it from 1 again*,
+    *copy 1 into it*, *clear* and *remove*.
+  - The playing pattern gets a bright outline, so you can see the order play.
+- **Var per pattern.** The Var switch belongs to the pattern shown, so pattern 1 can vary
+  while pattern 2 always plays as written (a bar under a number = Var on).
+- **Pattern order** on every section: type `1 2 1 3` (or `1 1 2 1`, up to 16 steps) in the
+  **Order** box and the patterns play in that order, then repeat. Exports follow it too.
+- **A big new content pack**: 97 factory presets, 69 sounds, 60 arps, 48 progressions, 25
+  melodies, 17 bass lines, 11 counter melodies and 18 drum grooves.
+  - **Rest, Respite & Fountains**: a soft pad with a simple arpeggio floating above it, for
+    inns, save points, magical fountains and peaceful weapon shops.
+  - **Monster Intros**: lizardmen, golem, werewolf, cyclops, troll, harpy, ogre, basilisk.
+  - **Spooky Undead**: ghoul, ghast, wight, skeleton warriors, phantom ballroom, banshee.
+  - **Royal Fanfares** (brass heavy), **Tavern**, **Before the Battle** (tough low strings),
+    **Elven Forest** (flutes over pads or strings), **Baroque**, **Item, Potion & Weapon
+    Shops**.
+  - New sound categories **Synth Pads** (16) and **Fantasy Instruments** (Moon Harp,
+    Dragonbone Flute, Wyrm Cello, Fairy Dulcimer, Titan Hammer Harp, Sylvan Panpipes ...).
+  - New effects: **bubbling creek**, **magical aura**, **mysterious light**, **sirens
+    singing**, fountain sparkle, wishing well, cavern wind, steam vents, and monster sounds
+    (lizardman hiss, golem footsteps, werewolf howl, cyclops roar, ghoul moan, wight whisper).
+- All-new audio examples (below).
 
 ## What's new in v8: phrases that breathe, and sounds that stay put
 
@@ -378,40 +412,68 @@ With the Chord section off, they follow the chord you hold.
 
 ## Audio examples
 
-All of these are new for v7. Each was rendered by `chordpeggio_render` with the built-in
+All 50 are new for v9. Each was rendered by `chordpeggio_render` with the built-in
 Orchestral Hybrid Synth and drum kits, every section on its own sound, through the default
 mix. Each has a multi-track `.mid` file next to it in [`docs/audio`](docs/audio), with one
-track per section (Drums on channel 10), like the **Song MIDI** export.
+track per section (Drums on channel 10), like the **Song MIDI** export. They are also in the
+download zip, in `Audio Examples`.
 
 | File | What it shows |
 |------|---------------|
-| `01_kingdom_rises_with_counter_melody.mp3` | Full band: *Herald of the Crown* horn with *Knightly Descant* French-horn **counter melody** (Var), *Crown Jewels*, *Royal Snare March* |
-| `02_counter_against_melody_heroic_duet.mp3` | **Counter, Against Melody**: *Wings of Valor* violins answered by a *Rising Answer* cello that never clashes |
-| `03_battle_drums_now_in_the_drums_section.mp3` | *Taiko War Drums*, an old Bass preset, now a **Drums groove** on the Taiko Ensemble kit, under *Blades Drawn* and *Charging Cellos* |
-| `04_percussion_grooves_frame_drum_tavern.mp3` | Tavern: *Frame Drum Dance* (from Percussion) on the folk kit, with a *Fiddle Harmony* counter |
-| `05_chord_style_chords.mp3` | **Chord Style: Chords**, *Crown Jewels* as full chords… |
-| `06_chord_style_pad.mp3` | …**Pad**: each chord held to the next, soft strings… |
-| `07_chord_style_root_single_notes.mp3` | …**Root**: one note per chord, cello… |
-| `08_chord_style_top_note_single_notes.mp3` | …**Top Note**: the top voice of each chord as a line |
-| `09_chord_style_power_victory.mp3` | **Chord Style: Power** (root, fifth, octave) brass stabs with *Rally the Troops* and *Charge!* drums |
-| `10_thru_melody_through_the_arp.mp3` | **Melody Thru Arp**: the *Silverwood* melody is silent and the arp steps through its notes |
-| `11_thru_melody_through_the_chords_harmonized.mp3` | **Melody Thru Chord**: the chords harmonize every note of *Inn by the River* |
-| `12_thru_counter_through_the_bass.mp3` | **Counter Thru Bass**: the bass follows the counter line's notes |
-| `13_thru_all_through_the_arp.mp3` | **All Thru Arp**: melody, counter, chords and bass all play through the harp arp |
-| `14_follow_melody_follows_the_chords.mp3` | **Follow, target Melody, leader Chord (Both)**: only the melody follows the chords |
-| `15_follow_bass_follows_the_drums.mp3` | **Follow, target Bass, leader Drums (Rhythm)**: the bass plays on the *Orc War Band* hits |
-| `16_var_original_then_3_variations.mp3` | **Var**: 2-bar loops, the original then variations 1, 2 and 3 (melody, arp and drums) |
-| `17_var_with_2_patterns_each_gets_variations.mp3` | **Var + 2 patterns**: P1, P2, then P1 V1, P2 V1… on *Inn by the River* |
-| `18_bass_behavior_arp_becomes_a_bass.mp3` | **Bass behaviour**: the *Steel Clash Ostinato* arp turned into a low, one-note bass line |
-| `19_octave_minus_1_whole_band.mp3` | **Octave -1**: the whole band an octave lower… |
-| `20_octave_0_whole_band.mp3` | …**Octave 0**… |
-| `21_octave_plus_1_whole_band.mp3` | …**Octave +1** (the drums don't move) |
-| `22_ambient_requiem_pads_and_counter.mp3` | Ambient: *Echoing Abyss* as **Pad** chords, *Requiem Line* cello counter, *The Prophecy* |
-| `23_record_playback_each_section_its_own_instrument.mp3` | Example 1 recorded, then played back from the Record section alone: each note on its own section's instrument |
+| `01_respite_healing_fountain_pad_and_arp.mp3` | **Rest & Respite**: *Fountain Ripples* on the new **Moon Harp** over a **Fountain Mist Pad** (*Healing Fountain*, Lydian) |
+| `02_respite_inn_at_twilight.mp3` | *Quiet Hearth* elven lute over a **Warm Analog Pad**, for an inn at night |
+| `03_respite_peaceful_weapon_shop.mp3` | *Peaceful Weapon Shop* arp on a bright lute, **Soft Square Pad** and a harp bass |
+| `04_respite_save_crystal.mp3` | Save point: *Save Point Glow* on the **Crystal Lyre** over a **Glass Choir Pad** |
+| `05_respite_wishing_well_with_counter.mp3` | *Wishing Well* on **Spirit Bells** over a **Shimmer Pad**, with a **Faerie Ocarina** counter echo |
+| `06_respite_temple_garden.mp3` | *Healing Spring* on the **Rune Kalimba** over the **Dreamweaver Pad** (major pentatonic) |
+| `07_monster_intro_lizardmen_ambush.mp3` | **Monster Intro**: *Lizardman Warcry* on the **Dwarven Horn**, *Lizardmen Drums* on taikos; melody order `1 2 1 2` |
+| `08_monster_intro_golem_awakens.mp3` | *The Golem Rises*: **Titan Hammer Harp**, **Imperial Trombones**, power chords and *Golem Footfalls* |
+| `09_monster_intro_werewolf_moonrise.mp3` | *Werewolf Moonrise* spiccato arp in order `1 2 1 3` with Var, **Wyrm Cello** howl melody, *Werewolf Pounce* drums |
+| `10_monster_intro_cyclops_rampage.mp3` | *Cyclops Charge* war horns, power-chord brass stabs and *Cyclops Rampage* taikos |
+| `11_spooky_ghoul_feast.mp3` | **Spooky**: *Ghoul's Dance* waltz in 3/4, glass harmonica, castle organ, pizzicato |
+| `12_spooky_wight_barrow.mp3` | *Wight's Lament* on the new **Sirens Choir**, tubular bells, undead choir and a funeral toll |
+| `13_spooky_skeleton_warriors.mp3` | *Bones Rise Again* marimba (order `1 1 2 1`), low strings and *Skeleton Warrior Drums* |
+| `14_spooky_ghast_hollow.mp3` | *Ghast Lullaby* music box over the **Dark Matter Pad**, with an **FX Ghoul Moan** counter |
+| `15_fanfare_throne_room_brass.mp3` | **Royal Fanfare**: *Throne Room Herald* on **Fanfare Trumpets Bright**, **Royal Brass Ensemble**, trombone counter, snare roll |
+| `16_fanfare_for_the_crown.mp3` | *Fanfare for the Crown*: trumpets, herald brass, horn echo counter, throne-room timpani |
+| `17_tavern_brewers_reel.mp3` | **Tavern**: *Brewer's Reel* on the **Tavern Fiddle**, **Tavern Accordion** chords, *Mead Hall Thump* |
+| `18_tavern_one_more_round.mp3` | *One More Round* on the accordion, oompah tuba, **Goblin Squeezebox** counter, stomps and claps |
+| `19_pre_battle_low_strings_armies_gather.mp3` | **Before the Battle**: *Pre-Battle Cellos* (**Cello Ostinato Marcato**, order `1 1 2 1`), **Low Strings Ominous**, low toms |
+| `20_pre_battle_war_council.mp3` | *Rally the Troops* horn over *War Council* cellos and a **Wyrm Cello** counter |
+| `21_elven_forest_flute_over_pad.mp3` | **Elven Forest**: *Elvenwood Flute* on the **Elven Alto Flute**, **Moon Harp**, **Elysian Fields Pad**, soft string counter |
+| `22_elven_silverbirch_flute_and_strings.mp3` | *Silverbirch Song* on **Sylvan Panpipes** with court strings and a **Forest Piccolo** descant |
+| `23_baroque_harpsichord_prelude.mp3` | **Baroque**: *Harpsichord Prelude* on the **Baroque Harpsichord**, *Circle of Fifths Prelude*, walking continuo |
+| `24_baroque_court_gavotte.mp3` | *Court Gavotte* on the **Baroque Recorder**, Alberti harpsichord, **Baroque Strings**, bassoon continuo |
+| `25_shop_item_shop.mp3` | **Shops**: *Welcome, Traveler!* on the **Faerie Ocarina**, **Merchant's Music Box**, shop-bell shuffle |
+| `26_shop_potion_seller.mp3` | *Potions and Charms*: clarinet, **Starglass Marimba**, **Wisp Lantern Glass** pad |
+| `27_shop_weapon_smithy.mp3` | *Blacksmith's Rhythm* lute, hurdy-gurdy drone and the anvil groove |
+| `28_synth_pad_dreamweaver.mp3` | **Synth Pads**: **Dreamweaver Pad** under *Starlit Respite* |
+| `29_synth_pad_moonlit_saw.mp3` | **Moonlit Saw Pad** with *Slow Bloom* crystal chimes |
+| `30_synth_pad_dark_matter.mp3` | **Dark Matter Pad**, dark and wide, with glass harmonica |
+| `31_synth_pad_sunbeam.mp3` | **Sunbeam Pad** with a *Healing Spring* celesta |
+| `32_fantasy_instruments_dragonbone_flute.mp3` | **Fantasy Instruments**: the **Dragonbone Flute** over an Elysian pad |
+| `33_fantasy_instruments_wyrm_cello_and_moon_harp.mp3` | The **Wyrm Cello** and the **Moon Harp** |
+| `34_fantasy_instruments_titan_hammer_harp.mp3` | The **Titan Hammer Harp** playing *Golem Awakens* over the Dark Matter Pad |
+| `35_fantasy_instruments_panpipes_and_zither.mp3` | **Sylvan Panpipes** and the **Elven Zither** |
+| `36_fx_magical_aura.mp3` | **Magic FX**: **Magical Aura** (hold a chord) |
+| `37_fx_mysterious_light.mp3` | **Mysterious Light** over a misty pad |
+| `38_fx_sirens_singing.mp3` | **Sirens Singing** over the Sirens Choir |
+| `39_fx_bubbling_creek.mp3` | **Dungeon FX**: **Bubbling Creek** over an underground waterfall |
+| `40_fx_fountain_sparkle.mp3` | **Fountain Sparkle** |
+| `41_fx_echoing_cavern_wind.mp3` | **Echoing Cavern Wind** |
+| `42_fx_golem_footsteps.mp3` | **Monster FX**: **Golem Footsteps** |
+| `43_fx_werewolf_howl.mp3` | **Werewolf Howl** |
+| `44_fx_cyclops_roar.mp3` | **Cyclops Roar** |
+| `45_fx_ghoul_moan.mp3` | **Ghoul Moan** |
+| `46_fx_wight_whisper.mp3` | **Wight Whisper** |
+| `47_pattern_order_1_2_1_3.mp3` | **Pattern order `1 2 1 3`**: a 2-bar shop melody, pattern 1 returning between patterns 2 and 3 |
+| `48_var_on_pattern_1_only_order_1_2_1_2.mp3` | **Var on pattern 1 only**, order `1 2 1 2`: pattern 1 varies each time, pattern 2 always plays as written |
+| `49_hand_made_pattern_2_order_1_1_2_1.mp3` | **A hand-made pattern 2**: the arp plays *Item Shop Bounce* three times, then a different hand-drawn pattern 2 (order `1 1 2 1`) |
+| `50_record_playback_each_section_its_own_instrument.mp3` | The tavern band recorded, then played back from the Record section alone, each note on its own section's instrument |
 
 ## Install (Windows)
 
-1. Download **[`release/Chordpeggio-Windows-x64.zip`](release/Chordpeggio-Windows-x64.zip)** and unzip it.
+1. Download **[Chordpeggio-Windows-x64.zip](https://github.com/Culdsteve/Chordpeggio/releases/download/windows-build/Chordpeggio-Windows-x64.zip)** and unzip it.
 2. Copy the `Chordpeggio.vst3` folder to `C:\Program Files\Common Files\VST3\`. Copy the
    whole folder: it contains `ChordpeggioScanner.exe`, which the plugin uses to scan VSTs
    safely. Keep `ChordpeggioScanner.exe` next to `Chordpeggio.exe` as well.
@@ -427,15 +489,20 @@ User files are kept in `Documents\Chordpeggio\` (`Presets`, `Templates`, `MIDI`,
 
 ### "Virus detected" when downloading
 
-Chordpeggio isn't code-signed, so Windows Defender sometimes flags a new build with a
-machine-learning guess (for example *Trojan:Win32/Wacatac.B!ml*). This is a false positive:
-the full source is in this repository and the zip is built from it by the cross-build script.
+Earlier downloads were built on Linux with a cross-compiler. Windows Defender's
+machine-learning scan (*Trojan:Win32/Wacatac.B!ml* and similar) kept flagging them, because
+those files look unusual to it, not because anything is in them.
 
-- To keep the file: **Windows Security > Virus & threat protection > Protection history**,
-  open the Chordpeggio entry, then **Actions > Allow** (or **Restore**). If Chrome blocks it
-  first, open the Downloads page (Ctrl+J) and keep the file from there, if offered.
-- To get it cleared for everyone, submit the zip as a false positive at
-  <https://www.microsoft.com/wdsi/filesubmission>.
+From v9 the download is the **Visual Studio build made by GitHub Actions**, straight from
+this repository's source, published on the
+[windows-build release](https://github.com/Culdsteve/Chordpeggio/releases/tag/windows-build).
+It is still not code-signed, so if Defender or SmartScreen complains anyway:
+
+- **Windows Security > Virus & threat protection > Protection history**, open the
+  Chordpeggio entry, then **Actions > Allow** (or **Restore**). In Chrome, open the
+  Downloads page (Ctrl+J) and keep the file from there.
+- SmartScreen: *More info → Run anyway*.
+- You can submit the zip as a false positive at <https://www.microsoft.com/wdsi/filesubmission>.
 
 ### Different MIDI channels per section (e.g. FL Studio)
 

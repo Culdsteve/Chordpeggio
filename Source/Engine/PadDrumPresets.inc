@@ -119,6 +119,28 @@ const std::vector<ArpPreset>& drumPresets()
         { "Percussion", "Gong & Ride",          R::Sixteenth, "10 . . . 11 . 11 . 11 . 11 . 11 . 11 ." },
         { "Percussion", "Tambourine on 2 & 4",  R::Sixteenth, ". . . . 9 . . . . . . . 9 . . ." },
     };
+    // v9 grooves
+    std::vector<ArpPreset> v9 = {
+        { "Monster Intros", "Lizardmen Drums",      R::Sixteenth, "0 . 4 . 0 0 5 . 0 . 4 . 6 5 4 ." },
+        { "Monster Intros", "Golem Footfalls",      R::Eighth,    "0+10 . . . 0 . . . 0+4 . . . 0 . 4 4" },
+        { "Monster Intros", "Werewolf Pounce",      R::Sixteenth, "0 . . 0 2 . 0 . 0 0 . 0 2 . 2 2" },
+        { "Monster Intros", "Cyclops Rampage",      R::Sixteenth, "0+10 . 0 . 2 . 0 . 0 . 0 0 2 . 4 4" },
+        { "Spooky & Undead", "Skeleton Warrior Drums", R::Sixteenth, "0 . 1 . 2 . 1 . 0 . 1 1 2 . 1 ." },
+        { "Spooky & Undead", "Ghoul Heartbeat",     R::Eighth,    "0 0 . . . . . . 0 0 . . . . . ." },
+        { "Spooky & Undead", "Wight Funeral Toll",  R::Quarter,   "0+11 . . . 0 . . ." },
+        { "Tavern", "Tavern Stomp & Clap",          R::Eighth,    "0 3 0 3 0 3 0 3+9" },
+        { "Tavern", "Jig Tambourine",               R::EighthT,   "0 9 9 2 9 9 0 9 9 2 9 9" },
+        { "Tavern", "Mead Hall Thump",              R::Sixteenth, "0 . 9 . 2 . 9 . 0 0 9 . 2 . 9 9" },
+        { "Royal & Ceremonial", "Fanfare Snare Roll", R::Sixteenth, "0+10 . 2 2 2 2 2 2 0 . 2 . 2 2 2 2" },
+        { "Royal & Ceremonial", "Throne Room Timpani", R::Eighth,  "4 . 4 5 4 . . . 4 . 4 5 6 . 4 ." },
+        { "Rest & Respite", "Soft Fountain Chimes", R::Eighth,    "11 . . . . . 9 . . . 11 . . . . ." },
+        { "Rest & Respite", "Hearth Brushes",       R::Eighth,    "0 7 . 7 1 7 . 7" },
+        { "Battle & War", "Gathering Armies",       R::Sixteenth, "0 . . . 0 . . . 0 . 0 . 4 4 5 5" },
+        { "Battle & War", "Low Toms Before Battle", R::Sixteenth, "4 . . 4 . . 4 . 5 . . 5 . . 4 4" },
+        { "Baroque", "Baroque Timpani Cadence",     R::Eighth,    "4 . 5 . 4 . . . 4 4 5 . 4 . . ." },
+        { "Shops & Merchants", "Shop Bell Shuffle", R::EighthT,   "0 . 1 2 . 1 0 . 1 2 . 11" },
+    };
+    v.insert (v.end(), v9.begin(), v9.end());
     appendMovedDrumLines (v);
     regroupByCategory (v); return v; }();
     return p;

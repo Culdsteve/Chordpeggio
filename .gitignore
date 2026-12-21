@@ -6,5 +6,5 @@ cmake-build-*/
 *.user
 dist/
 *.zip
-!release/*.zip
+
 selftest*

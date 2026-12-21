@@ -1,0 +1,58 @@
+// v9 additions (merged into their categories). Degrees are 0-based scale degrees.
+        // ---- Rest & Respite: calm loops for inns, save points, fountains and peaceful shops
+        { "Rest & Respite", "Inn at Twilight",          Maj,  Sus,    { 0, 3, 0, 4 } },
+        { "Rest & Respite", "Healing Fountain",         Lyd,  Breath, { 0, 1, 0, 4 } },
+        { "Rest & Respite", "Sanctuary",                Maj,  Sus,    { 0, 5, 3, 4 } },
+        { "Rest & Respite", "Respite in the Glade",     Maj,  Breath, { 3, 0, 3, 4 } },
+        { "Rest & Respite", "Quiet Weapon Shop",        Mix,  Half,   { 0, 6, 3, 0 } },
+        { "Rest & Respite", "Moonlit Campfire",         Dor,  Sus,    { 0, 3, 0, 6 } },
+        { "Rest & Respite", "Save Crystal",             Maj,  Sus,    { 0, 2, 5, 3 } },
+        { "Rest & Respite", "Temple Garden",            MajPent, Breath, { 0, 4, 3, 0 } },
+        // ---- Baroque
+        { "Baroque", "Pachelbel's Court",               Maj,  Half,   { 0, 4, 5, 2, 3, 0, 3, 4 } },
+        { "Baroque", "Circle of Fifths Prelude",        Maj,  Half,   { 0, 3, 6, 2, 5, 1, 4, 0 } },
+        { "Baroque", "Lament Bass Passacaglia",         Min,  Lament, { 0, 6, 5, 4 } },
+        { "Baroque", "Harpsichord Gigue",               Min,  Gallop, { 0, 3, 4, 0 } },
+        { "Baroque", "Royal Chapel Chorale",            Maj,  Cere,   { 0, 3, 4, 5, 3, 0, 4, 0 } },
+        { "Baroque", "Minuet in the Gardens",           Maj,  Waltz,  { 0, 4, 0, 3, 0, 4, 4, 0 } },
+        { "Baroque", "Folia of the Knights",            Min,  Proc,   { 0, 4, 0, 6, 2, 6, 0, 4 } },
+        // ---- Shops & Merchants
+        { "Shops & Merchants", "Item Shop",             Maj,  Half,   { 0, 5, 3, 4 } },
+        { "Shops & Merchants", "Potion Seller",         Dor,  Ost,    { 0, 3, 0, 4 } },
+        { "Shops & Merchants", "Weapon Smithy",         Mix,  March,  { 0, 6, 0, 3 } },
+        { "Shops & Merchants", "Magic Emporium",        Lyd,  Waltz,  { 0, 1, 2, 1 } },
+        { "Shops & Merchants", "Traveling Merchant",    Maj,  Gallop, { 0, 3, 4, 0 } },
+        { "Shops & Merchants", "Desert Bazaar",         PhrDom, Ost,  { 0, 1, 0, 6 } },
+        // ---- Tavern
+        { "Tavern", "Ale and Song",                     Maj,  Ost,    { 0, 3, 4, 0 } },
+        { "Tavern", "Dancing on the Tables",            Mix,  Gallop, { 0, 6, 3, 0 } },
+        { "Tavern", "Barmaid's Waltz",                  Maj,  Waltz,  { 0, 4, 0, 3, 0, 4, 3, 0 } },
+        { "Tavern", "Rogue's Corner",                   Dor,  Ost,    { 0, 3, 6, 0 } },
+        { "Tavern", "Mead Hall Chorus",                 Maj,  March,  { 0, 3, 0, 4, 0, 3, 4, 0 } },
+        // ---- Mystic & Elven
+        { "Mystic & Elven", "Elven Woodland",           Lyd,  Breath, { 0, 1, 5, 4 } },
+        { "Mystic & Elven", "Whispering Willows",       Dor,  Sus,    { 0, 3, 2, 0 } },
+        { "Mystic & Elven", "Silvan Sunrise",           Maj,  Breath, { 0, 2, 3, 5 } },
+        { "Mystic & Elven", "Moon Elf Sanctum",         Min,  Sus,    { 0, 5, 2, 6 } },
+        // ---- Monster Intros
+        { "Monster Intros", "Lizardmen Swamp",          Phr,  Drums,  { 0, 1, 0, 1 } },
+        { "Monster Intros", "Stone Golem",              HMin, Heart,  { 0, 0, 5, 4 } },
+        { "Monster Intros", "Werewolf Hunt",            Min,  Gallop, { 0, 5, 6, 4 } },
+        { "Monster Intros", "Cyclops Cave",             Loc,  Drums,  { 0, 1, 4, 0 } },
+        { "Monster Intros", "Ogre Warlord",             HMin, March,  { 0, 5, 0, 4 } },
+        { "Monster Intros", "Basilisk Den",             HungMin, Trem, { 0, 1, 3, 4 } },
+        // ---- Spooky & Undead
+        { "Spooky & Undead", "Ghoul Banquet",           HMin, Waltz,  { 0, 3, 1, 4 } },
+        { "Spooky & Undead", "Ghast Hollow",            Phr,  Trem,   { 0, 1, 6, 0 } },
+        { "Spooky & Undead", "Wight Barrow",            Loc,  Sus,    { 0, 1, 0, 4 } },
+        { "Spooky & Undead", "Skeleton Warriors",       HMin, March,  { 0, 5, 1, 4 } },
+        { "Spooky & Undead", "Phantom Ballroom",        Min,  Waltz,  { 0, 3, 5, 4 } },
+        // ---- Kingdom & Royal: brass-heavy fanfares
+        { "Kingdom & Royal", "Throne Room Fanfare",     Maj,  Royal,  { 0, 3, 4, 0 } },
+        { "Kingdom & Royal", "King's Arrival",          Maj,  Fan,    { 0, 4, 3, 4, 0, 3, 4, 0 } },
+        { "Kingdom & Royal", "Banners of Gold",         Mix,  Fan,    { 0, 6, 3, 4 } },
+        { "Kingdom & Royal", "Royal Tournament",        Maj,  Royal,  { 0, 5, 3, 4 } },
+        // ---- War & Battle: low strings getting ready for battle
+        { "War & Battle", "Before the Battle",          Min,  Ost,    { 0, 0, 5, 4 } },
+        { "War & Battle", "The Armies Gather",          Min,  Heart,  { 0, 6, 5, 6 } },
+        { "War & Battle", "Steel Resolve",              Dor,  Ost,    { 0, 6, 3, 4 } },
