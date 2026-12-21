@@ -89,6 +89,54 @@ int main (int argc, char** argv)
         std::printf ("no factory preset %s\n", argv[2]);
         return 1;
     }
+    // Demo helpers: --dice-demo <seed> <file.wav> rolls the big dice (ROLL ALL) and renders it;
+    // --preset-demo "<factory preset>" <file.wav> renders a factory preset through the real plugin.
+    if (argc >= 4 && (juce::String (argv[1]) == "--dice-demo" || juce::String (argv[1]) == "--preset-demo"))
+    {
+        p.waitForSoundFont (30000);
+        p.prepareToPlay (48000, 512);
+        juce::String what;
+        if (juce::String (argv[1]) == "--dice-demo")
+        {
+            std::mt19937 rng ((unsigned) juce::String (argv[2]).getIntValue());
+            what = randomizeAll (p, rng);
+        }
+        else
+        {
+            bool found = false;
+            for (auto& f : getFactoryPresets()) if (f.name == juce::String (argv[2])) { f.apply (p); found = true; break; }
+            if (! found) { std::printf ("no factory preset %s\n", argv[2]); return 1; }
+            what = argv[2];
+        }
+        for (int a = 4; a < argc; ++a)   // extra id=value parameter settings, e.g. mEnhPreset=5
+        {
+            auto kv = juce::String (argv[a]);
+            if (p.apvts.getParameter (kv.upToFirstOccurrenceOf ("=", false, false)) != nullptr)
+                setParam (p, kv.upToFirstOccurrenceOf ("=", false, false), kv.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
+        }
+        run (p, 4);   // the processor picks up the preset's tempo
+        juce::String err;
+        auto job = p.prepareAudioJob (juce::File (argv[3]));
+        if (job != nullptr && job->quarters > 0)
+        {
+            // loop the song until the demo is at least ~24 s long
+            const double loopQ = job->quarters;
+            int loops = 1;
+            while ((loops * loopQ) * 60.0 / juce::jmax (40.0, job->bpm) < 24.0 && loops < 8) ++loops;
+            for (auto& track : job->notes)
+            {
+                const auto one = track;
+                for (int k = 1; k < loops; ++k)
+                    for (auto n : one) { n.startQ += k * loopQ; track.push_back (n); }
+            }
+            job->quarters = loopQ * loops;
+        }
+        auto written = job != nullptr ? job->run (err) : juce::File();
+        std::printf ("%s | %s | %.0f BPM | %s\n", written.getFullPathName().toRawUTF8(), what.toRawUTF8(),
+                     job != nullptr ? job->bpm : 0.0, err.toRawUTF8());
+        if (auto x = p.createStateXml (false)) x->writeTo (juce::File (argv[3]).withFileExtension ("xml"));
+        return written.existsAsFile() ? 0 : 1;
+    }
     std::printf ("Plugin self-test\n");
 
     // 1. Hold C major: arp + chord with Follow (default)
@@ -1015,6 +1063,87 @@ int main (int argc, char** argv)
             check (p4.sectionWantsSoundFont (cp::BassSection) && p4.getFx (cp::BassSection).reverbMix > 0.0f,
                    "a v9 session: the tuba plays from the SoundFont, with FX");
         }
+    }
+
+    // ---- v11: Rhythm + Harmony per track, the Sound Enhancer, the new presets
+    {
+        std::printf ("v11: Rhythm, Harmony, Sound Enhancer\n");
+        resetToDefaults (p);
+        for (int s : { 0, 1, 3, 4, 5 })
+            check (p.apvts.getParameter (PID::sec (s, "rhy")) != nullptr && p.apvts.getParameter (PID::sec (s, "harmType")) != nullptr,
+                   sectionName (s) + ": Rhythm and Harmony switches");
+        check (p.apvts.getParameter ("mEnhOn") != nullptr && p.apvts.getParameter ("mEnhPreset") != nullptr && p.apvts.getParameter ("mEnhAmt") != nullptr,
+               "master Sound Enhancer parameters");
+        auto countMelody = [&]
+        {
+            for (int s = 0; s < cp::NumSections; ++s) setParam (p, PID::sec (s, "solo"), s == cp::MelodySection ? 1.0f : 0.0f);
+            setParam (p, "play", 1);
+            auto rr = run (p, 400);
+            setParam (p, "play", 0);
+            run (p, 20);
+            return rr;
+        };
+        setParam (p, PID::sec (cp::MelodySection, "enabled"), 1.0f);
+        auto plain = countMelody();
+        setParam (p, PID::sec (cp::MelodySection, "harm"), 1.0f);
+        setParam (p, PID::sec (cp::MelodySection, "harmType"), 0.0f);
+        auto harm = countMelody();
+        check (plain.noteOns > 4 && harm.noteOns >= plain.noteOns * 3 / 2,
+               "Harmony on: the melody plays harmony notes (" + juce::String (plain.noteOns) + " -> " + juce::String (harm.noteOns) + ")");
+        setParam (p, PID::sec (cp::MelodySection, "harm"), 0.0f);
+        setParam (p, PID::sec (cp::MelodySection, "rhy"), 1.0f);
+        setParam (p, PID::sec (cp::MelodySection, "rhyType"), 1.0f);   // straight 16ths
+        auto rhy = countMelody();
+        check (rhy.noteOns > plain.noteOns * 3 / 2, "Rhythm on (16ths): the melody re-plays its notes in rhythm (" + juce::String (rhy.noteOns) + ")");
+        setParam (p, PID::sec (cp::MelodySection, "rhy"), 0.0f);
+        for (int s = 0; s < cp::NumSections; ++s) setParam (p, PID::sec (s, "solo"), 0.0f);
+        // the enhancer changes the sound; amount 0 leaves it alone
+        auto loud = [&] (bool on, float preset)
+        {
+            setParam (p, "mEnhOn", on ? 1.0f : 0.0f);
+            setParam (p, "mEnhPreset", preset);
+            setParam (p, "play", 1);
+            run (p, 100);
+            auto rr = run (p, 300);
+            setParam (p, "play", 0);
+            run (p, 200);
+            return rr.peak;
+        };
+        setParam (p, "mEnhAmt", 1.0f);
+        const float off = loud (false, 0), epic = loud (true, 5);
+        check (epic > 0.01f && std::abs (epic - off) > 0.01f, "Sound Enhancer 'Epic Loud' changes the master (" + juce::String (off, 3) + " -> " + juce::String (epic, 3) + ")");
+        // pans are spread out by default
+        check (p.apvts.getRawParameterValue (PID::sec (cp::ArpSection, "pan"))->load() > 0.1f
+               && p.apvts.getRawParameterValue (PID::sec (cp::ChordSection, "pan"))->load() < -0.1f, "default pans spread the tracks out");
+        int themed = 0, withRhy = 0, withHarm = 0;
+        for (auto& f : getFactoryPresets())
+            if (f.name.startsWith ("Spooky") || f.name.startsWith ("Monster Intro") || f.name.startsWith ("Cozy") || f.name.startsWith ("Ambient")
+                || f.name.startsWith ("Rhythm") || f.name.startsWith ("Harmony") || f.name.startsWith ("Battle") || f.name.startsWith ("Royal") || f.name.startsWith ("Elven"))
+            {
+                f.apply (p);
+                ++themed;
+                for (int s = 0; s < cp::NumSections; ++s)
+                {
+                    withRhy += p.apvts.getRawParameterValue (PID::sec (s, "rhy"))->load() > 0.5f;
+                    withHarm += p.apvts.getRawParameterValue (PID::sec (s, "harm"))->load() > 0.5f;
+                }
+            }
+        check (themed >= 30 && withRhy >= 4 && withHarm >= 4, "v11 theme presets load (" + juce::String (themed) + ", " + juce::String (withRhy)
+               + " rhythm tracks, " + juce::String (withHarm) + " harmony tracks)");
+        // the big dice sometimes turns on Rhythm / Harmony and always the enhancer
+        std::mt19937 rng (11);
+        int dr = 0, dh = 0, de = 0;
+        for (int i = 0; i < 30; ++i)
+        {
+            randomizeAll (p, rng);
+            for (int s = 0; s < cp::NumSections; ++s)
+            {
+                dr += p.apvts.getRawParameterValue (PID::sec (s, "rhy"))->load() > 0.5f;
+                dh += p.apvts.getRawParameterValue (PID::sec (s, "harm"))->load() > 0.5f;
+            }
+            de += p.apvts.getRawParameterValue ("mEnhOn")->load() > 0.5f;
+        }
+        check (dr > 0 && dh > 0 && de == 30, "ROLL ALL: rhythm " + juce::String (dr) + ", harmony " + juce::String (dh) + ", enhancer " + juce::String (de) + "/30");
     }
 
     std::printf ("%s (%d failures)\n", failures ? "SELF-TEST FAILED" : "All plugin checks passed", failures);

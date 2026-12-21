@@ -113,6 +113,10 @@ private:
     juce::Label orderLabel;
     juce::TextEditor orderEditor;   // v9: the order the patterns play in, e.g. 1 2 1 3
     juce::ComboBox behaviorBox;
+    // v11: Rhythm and Harmony switches, each with its type
+    juce::ToggleButton rhyButton { "Rhythm" }, harmButton { "Harmony" };
+    juce::ComboBox rhyTypeBox, harmTypeBox;
+    bool hasShaping() const { return section != cp::RecordSection && section != cp::DrumsSection; }
     juce::Label timerLabel;
     juce::Array<juce::PluginDescription> vstChoices;
     DragMidiButton dragButton;
@@ -122,8 +126,8 @@ private:
 
     using ButtonAtt = juce::AudioProcessorValueTreeState::ButtonAttachment;
     using ComboAtt = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
-    std::unique_ptr<ButtonAtt> enableAtt, quantizeAtt, overdubAtt, muteAtt, soloAtt;
-    std::unique_ptr<ComboAtt> rateAtt, lenAtt, extraAtt1, extraAtt2, extraAtt3, behaviorAtt;
+    std::unique_ptr<ButtonAtt> enableAtt, quantizeAtt, overdubAtt, muteAtt, soloAtt, rhyAtt, harmAtt;
+    std::unique_ptr<ComboAtt> rateAtt, lenAtt, extraAtt1, extraAtt2, extraAtt3, behaviorAtt, rhyTypeAtt, harmTypeAtt;
     std::unique_ptr<juce::FileChooser> chooser;
 
     bool isLine() const { return section == cp::MelodySection || section == cp::BassSection || section == cp::CounterSection; }

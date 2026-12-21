@@ -52,6 +52,9 @@ const std::vector<LinePreset>& counterPresets()
 #define CP_COUNTER_V9
 #include "LinePresetsV9.inc"
 #undef CP_COUNTER_V9
+#define CP_COUNTER_V11
+#include "LinePresetsV11.inc"
+#undef CP_COUNTER_V11
     }; regroupByCategory (v); return v; }();
     return c;
 }

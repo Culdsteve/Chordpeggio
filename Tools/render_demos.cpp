@@ -120,7 +120,7 @@ static TrackSetup trackSetupOf (const Band& b)
         if (gBank == nullptr) prog = -1;
         ts.source[(size_t) s] = prog >= 0 ? 1 : 0;
         ts.sfProgram[(size_t) s] = prog;
-        const char* fxName = b.fx[(size_t) s] != nullptr ? b.fx[(size_t) s] : fxPresetForProgram (prog, s);
+        const char* fxName = b.fx[(size_t) s] != nullptr ? b.fx[(size_t) s] : autoFxPreset (prog, b.sounds[(size_t) s] != nullptr ? b.sounds[(size_t) s] : "", s);
         if (auto* f = findFxPreset (fxName)) ts.fx[(size_t) s] = *f;
         else { std::printf ("missing FX preset %s\n", fxName); ++failures; }
     }
@@ -428,7 +428,7 @@ static void runV5Checks()
         float pk = 0; for (int i = 4800; i < 48000; ++i) pk = std::max (pk, std::abs (l[i]));
         check (pk <= dbToGain (m.limiterCeilingDb) + 1e-4f, ("limiter keeps a hot mix under the ceiling (peak " + std::to_string (pk) + ")").c_str());
         MasterBus b2; b2.prepare (48000);
-        MixerSettings m2; m2.rumbleHz = 80; m2.limiterOn = false; m2.compRatio = 1; m2.compMakeupDb = 0; m2.mudDb = 0;
+        MixerSettings m2; m2.enhOn = false; m2.rumbleHz = 80; m2.limiterOn = false; m2.compRatio = 1; m2.compMakeupDb = 0; m2.mudDb = 0;
         for (int i = 0; i < 48000; ++i) l[i] = r[i] = 0.5f * (float) std::sin (2 * 3.14159 * 25 * i / 48000.0);
         b2.process (m2, l.data(), r.data(), 48000);
         double e2 = 0; for (int i = 24000; i < 48000; ++i) e2 += l[i] * l[i];
@@ -701,6 +701,137 @@ static void runV10Checks()
         renderAudioMulti (b.s, b.pats, sp, b.held, 16, 44100, 2.0, l, r, false, nullptr, 0, nullptr, &ts);
         float pk = 0; for (auto x : l) pk = std::max (pk, std::abs (x));
         check (pk > 0.02f && pk < 1.5f, ("offline render with SoundFont + FX (peak " + std::to_string (pk).substr (0, 4) + ")").c_str());
+    }
+}
+
+// ---- v11: Rhythm and Harmony buttons, master Enhancer, family FX presets, wider panning
+static void runV11Checks()
+{
+    std::printf ("v11 checks\n");
+    check (rhythmTypes().size() >= 18 && harmonyTypeNames().size() == 10, ("rhythm types (" + std::to_string (rhythmTypes().size()) + ") and harmony types").c_str());
+    std::array<Pattern, NumSections> pats;
+    int bo = 4;
+    // whole-bar chords, so Rhythm has long notes to re-strike
+    pats[ChordSection] = makeChordPattern (chordProgressions()[0], chordRhythms()[0], TimeSig {}, Rate::Eighth, bo);
+    pats[MelodySection] = makeLinePattern (melodyPresets()[0], TimeSig {}, 4, kMelodyRowOffset, kMelodyRows);
+    auto only = [] (int sec)
+    {
+        EngineSettings s; s.bpm = 120; s.thru = Thru::Off;
+        for (int i = 0; i < NumSections; ++i) s.section[(size_t) i].enabled = i == sec;
+        s.chordStyle = ChordStyle::Pad;
+        return s;
+    };
+    auto ofSrc = [] (const std::vector<TimedNote>& v, int s) { std::vector<TimedNote> o; for (auto& n : v) if (n.source == s) o.push_back (n); return o; };
+    {
+        auto s = only (ChordSection);
+        auto plain = ofSrc (renderNotes (s, pats, { 60, 64, 67 }, 16.0), ChordSection);
+        s.section[ChordSection].rhythm = true;
+        int gallop = 0; for (size_t i = 0; i < rhythmTypes().size(); ++i) if (std::string (rhythmTypes()[i].name) == "Gallop") gallop = (int) i;
+        s.section[ChordSection].rhythmType = gallop;
+        auto rh = ofSrc (renderNotes (s, pats, { 60, 64, 67 }, 16.0), ChordSection);
+        bool onGrid = true;
+        for (auto& n : rh)
+        {
+            double f = n.startQ - std::floor (n.startQ + 1e-6);
+            if (! (std::abs (f) < 0.03 || std::abs (f - 0.5) < 0.03 || std::abs (f - 0.75) < 0.03 || std::abs (f - 1) < 0.03)) onGrid = false;
+        }
+        check (! plain.empty() && rh.size() >= plain.size() * 4 && onGrid,
+               ("Rhythm Gallop re-strikes held pad chords on 1, the 8th and the last 16th (" + std::to_string (plain.size()) + " -> " + std::to_string (rh.size()) + " notes)").c_str());
+        s.section[ChordSection].rhythmType = 2;   // Pulsing Quarters
+        auto q = ofSrc (renderNotes (s, pats, { 60, 64, 67 }, 16.0), ChordSection);
+        bool quarters = true; for (auto& n : q) if (std::abs (n.startQ - std::round (n.startQ)) > 0.03) quarters = false;
+        check (quarters && q.size() > plain.size() * 2, "Rhythm Pulsing Quarters plays on the beats");
+    }
+    {
+        auto s = only (MelodySection);
+        s.melodyMode = MelodyMode::Scale;
+        auto plain = ofSrc (renderNotes (s, pats, { 60, 64, 67 }, 16.0), MelodySection);
+        s.section[MelodySection].harmony = true; s.section[MelodySection].harmonyType = (int) HarmonyType::ThirdAbove;
+        auto h = ofSrc (renderNotes (s, pats, { 60, 64, 67 }, 16.0), MelodySection);
+        int thirds = 0, inKey = 0;
+        for (auto& m : plain)
+            for (auto& x : h)
+                if (std::abs (x.startQ - m.startQ) < 1e-6 && (x.note - m.note == 3 || x.note - m.note == 4)) { ++thirds; break; }
+        for (auto& x : h) if (snapToScale (x.note, 0, 0) == x.note) ++inKey;
+        check (h.size() == plain.size() * 2 && thirds == (int) plain.size() && inKey == (int) h.size(),
+               ("Harmony 3rd Above: every melody note gets a diatonic 3rd above (" + std::to_string (thirds) + "/" + std::to_string (plain.size()) + ")").c_str());
+        s.section[MelodySection].harmonyType = (int) HarmonyType::Choir;
+        auto c = ofSrc (renderNotes (s, pats, { 60, 64, 67 }, 16.0), MelodySection);
+        check (c.size() == plain.size() * 3, "Harmony Choir adds a 3rd above and a 6th below");
+        s.section[MelodySection].harmonyType = (int) HarmonyType::ChordToneAbove;
+        bool ok = true;
+        for (auto& x : ofSrc (renderNotes (s, pats, { 60, 64, 67 }, 16.0), MelodySection)) if (x.note < 0 || x.note > 127) ok = false;
+        check (ok, "Harmony Chord Tone Above stays in range");
+    }
+    // the Enhancer
+    {
+        const double sr = 44100; const int n = 44100;
+        auto tone = [&] (double hz, float amp, float side)
+        {
+            std::vector<float> l ((size_t) n), r ((size_t) n);
+            for (int i = 0; i < n; ++i) { float x = amp * (float) std::sin (2 * 3.14159265 * hz * i / sr); l[(size_t) i] = x * (1 + side); r[(size_t) i] = x * (1 - side); }
+            return std::make_pair (l, r);
+        };
+        auto run = [&] (MixerSettings m, std::pair<std::vector<float>, std::vector<float>> io)
+        {
+            MasterBus b; b.prepare (sr);
+            b.process (m, io.first.data(), io.second.data(), n);
+            return io;
+        };
+        auto lvl = [&] (const std::vector<float>& x) { return 20 * std::log10 (rms (x, (size_t) n / 2, (size_t) n) + 1e-12); };
+        MixerSettings flat; flat.limiterOn = false; flat.compRatio = 1; flat.compMakeupDb = 0; flat.mudDb = 0; flat.rumbleHz = 20; flat.hissHz = 20000;
+        MixerSettings zero = flat; zero.enhOn = true; zero.enhAmount = 0;
+        double worst = 0;
+        for (double hz : { 100.0, 220.0, 1000.0, 3200.0, 8000.0 })
+        {
+            auto in = tone (hz, 0.3f, 0);
+            worst = std::max (worst, std::abs (lvl (run (zero, in).first) - lvl (in.first)));
+        }
+        check (worst < 0.5, ("Enhancer crossover is flat at amount 0 (within " + std::to_string (worst).substr (0, 4) + " dB)").c_str());
+        MixerSettings off = flat; off.enhOn = false;
+        MixerSettings loud = flat; loud.enhOn = true; loud.enhAmount = 1; loud.enhPreset = 5;   // Epic Loud
+        auto q = tone (1000, 0.05f, 0);
+        const double gain = lvl (run (loud, q).first) - lvl (run (off, q).first);
+        check (gain > 2.0 && gain < 14.0, ("Enhancer Epic Loud lifts a quiet mix (" + std::to_string (gain).substr (0, 4) + " dB)").c_str());
+        MixerSettings wide = flat; wide.enhOn = true; wide.enhAmount = 1; wide.enhPreset = 4;   // Wide Cinematic
+        auto st = tone (5000, 0.2f, 0.3f);
+        auto w = run (wide, st), o = run (off, st);
+        auto sideOf = [&] (const std::pair<std::vector<float>, std::vector<float>>& x)
+        { std::vector<float> d ((size_t) n); for (int i = 0; i < n; ++i) d[(size_t) i] = x.first[(size_t) i] - x.second[(size_t) i]; return lvl (d); };
+        auto lowSt = tone (80, 0.2f, 0.3f);
+        check (sideOf (w) > sideOf (o) + 1.0 && sideOf (run (wide, lowSt)) < sideOf (run (off, lowSt)),
+               "Enhancer Wide Cinematic widens the highs and keeps the lows centred");
+        bool finite = true;
+        for (size_t pi = 0; pi < enhancerPresets().size(); ++pi)
+        {
+            MixerSettings m; m.enhPreset = (int) pi; m.enhAmount = 1;
+            auto x = run (m, tone (440, 0.9f, 0.2f));
+            for (float v : x.first) if (! std::isfinite (v) || std::abs (v) > 1.0f) finite = false;
+        }
+        check (finite && enhancerPresets().size() >= 8, ("all " + std::to_string (enhancerPresets().size()) + " Enhancer presets stay clean and under the limiter").c_str());
+    }
+    // family FX presets
+    {
+        bool all = true;
+        for (const char* nm : { "Brass Section", "Brass Fanfare Bright", "Low Brass Power", "Strings Section", "Strings Lush", "Strings Pizzicato",
+                                "Bass Tight", "Bass Deep Orchestral", "Woodwinds Breath", "Woodwinds Pastoral", "Percussion Punch", "Drums Big Room",
+                                "Timpani & Toms Thunder" })
+            if (findFxPreset (nm) == nullptr) all = false;
+        check (all, "family FX presets: brass, strings, bass, woodwinds, percussion and drums");
+        auto is = [] (const char* a, const char* b) { return std::string (a) == b; };
+        check (is (autoFxPreset (61, "", ArpSection), "Brass Section") && is (autoFxPreset (73, "", MelodySection), "Woodwinds Breath")
+               && is (autoFxPreset (48, "", ChordSection), "Strings Section") && is (autoFxPreset (42, "", BassSection), "Bass Deep Orchestral")
+               && is (autoFxPreset (48, "", DrumsSection), "Drums Big Room") && is (autoFxPreset (47, "", BassSection), "Timpani & Toms Thunder")
+               && is (autoFxPreset (-1, "Elven Flute", MelodySection), "Woodwinds Breath") && is (autoFxPreset (-1, "Moonlit Saw Pad", ChordSection), "Dry (no FX)"),
+               "Auto FX picks the family preset for SoundFont and built-in instruments");
+        bool brassEq = findFxPreset ("Brass Section")->lowCutHz > 50 && findFxPreset ("Bass Tight")->highCutHz < 8000
+                       && findFxPreset ("Woodwinds Breath")->lowCutHz > 100 && findFxPreset ("Drums Big Room")->lowDb > 2;
+        check (brassEq, "family EQ: brass and winds cut the lows, bass rolls off the top, drums get weight");
+    }
+    {
+        MixerSettings m; m.pan = { 0.35f, -0.3f, 0.0f, -0.1f, 0.0f, 0.4f, 0.0f };
+        float al, ar, cl, cr; sectionGains (m, ArpSection, al, ar); sectionGains (m, ChordSection, cl, cr);
+        check (ar > al * 1.4f && cl > cr * 1.4f, "default panning spreads the arp right and the chords left");
     }
 }
 
@@ -1123,6 +1254,7 @@ static void runChecks()
     runV8Checks();
     runV9Checks();
     runV10Checks();
+    runV11Checks();
 }
 
 int main (int argc, char** argv)
@@ -1141,7 +1273,7 @@ int main (int argc, char** argv)
     // The plugin's default mix: section faders and pans, master EQ / compressor / limiter on.
     MixerSettings mix;
     mix.volumeDb = { -3.0f, -4.0f, 0.0f, -1.0f, -2.0f, -4.0f, -3.0f };
-    mix.pan = { 0.15f, -0.1f, 0.0f, -0.15f, 0.0f, 0.1f, 0.0f };
+    mix.pan = { 0.35f, -0.3f, 0.0f, -0.1f, 0.0f, 0.4f, 0.0f };
 
     std::vector<Band> bands;
     // sounds order: Arp, Chord, Record, Melody, Bass, (Counter set by bandCounter), (Drums = kit)

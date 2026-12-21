@@ -55,6 +55,16 @@ enum class Behavior { Off, Strings, Brass, Woodwinds, Percussion, Bass };
 std::vector<std::string> thruNames();
 std::vector<std::string> followModeNames();
 std::vector<std::string> behaviorNames();
+/** v11 Rhythm button: the track re-strikes every note it holds on a rhythm. Hits are placed in
+    quarter notes inside a repeating period that starts on the bar line. */
+struct RhythmHit { double pos; bool accent; };
+struct RhythmType { const char* name; double period; std::vector<RhythmHit> hits; };
+const std::vector<RhythmType>& rhythmTypes();
+std::vector<std::string> rhythmTypeNames();
+/** v11 Harmony button: the track adds harmony voices in the key to every note it plays. */
+enum class HarmonyType { ThirdAbove, ThirdBelow, SixthBelow, TriadAbove, OctaveUp, OctaveDown, FifthAbove, ChordToneAbove,
+                         Choir, TenthBelow };
+std::vector<std::string> harmonyTypeNames();
 enum class Retrigger { Restart, Continue, Host };
 enum class ArpMode { ChordTones, ScaleSteps };
 /** How Melody rows (scale degrees) become pitches. */
@@ -121,6 +131,10 @@ struct SectionSettings
     int orderLength() const { return orderLen > 0 ? orderLen : patternCount(); }
     int orderAt (int i) const { return orderLen > 0 ? std::clamp ((int) order[(size_t) (i % orderLen)], 0, 3) : i % patternCount(); }
     Behavior behavior = Behavior::Off;
+    bool rhythm = false;   // v11: re-strike notes on rhythmTypes()[rhythmType]
+    int rhythmType = 0;
+    bool harmony = false;  // v11: add harmony voices (HarmonyType)
+    int harmonyType = 0;
 };
 
 /** How one pattern note will actually play once the section's knobs are applied
@@ -366,6 +380,8 @@ private:
     void soundNote (int s, const SeqNote& n, double on, double len, int vel, long long cycle, bool sound = true);
     void playFollowers (double on, double len);
     void play (int s, int note, int vel, double on, double off, bool chordMember, int route = -1);
+    void playShaped (int s, int note, int vel, double on, double off, bool chordMember, int route);
+    std::vector<int> harmonyNotes (int s, int note, int keyPc) const;
     void scheduleCC (int s, int cc, int value, double at);
     int followerHarmonyShift (int s) const;
     bool isRhythmFollower (int s) const;

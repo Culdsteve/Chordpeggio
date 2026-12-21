@@ -139,6 +139,21 @@ const std::vector<ArpPreset>& drumPresets()
         { "Battle & War", "Low Toms Before Battle", R::Sixteenth, "4 . . 4 . . 4 . 5 . . 5 . . 4 4" },
         { "Baroque", "Baroque Timpani Cadence",     R::Eighth,    "4 . 5 . 4 . . . 4 4 5 . 4 . . ." },
         { "Shops & Merchants", "Shop Bell Shuffle", R::EighthT,   "0 . 1 2 . 1 0 . 1 2 . 11" },
+        // v11
+        { "Spooky & Cursed", "Mummy Procession",    R::Sixteenth, "0 . . 4 . . 5 . 0 . . 4 . 1 5 ." },
+        { "Spooky & Cursed", "Witch's Hut Knocks",  R::Eighth,    "1 . . 1 . 1 . . 1 . . 1 . 1 9 ." },
+        { "Spooky & Cursed", "Graveyard Toll",      R::Quarter,   "0+11 . . . 4 . . ." },
+        { "Spooky & Cursed", "Haunted Forest Steps", R::Eighth,   "0 . . . 4 . . 1 0 . . . 5 . 1 ." },
+        { "Spooky & Cursed", "Horseman Gallop",     R::Sixteenth, "0 . 4 4 0 . 4 4 0 . 4 4 0 . 5 5" },
+        { "Monster Intros", "Swamp Thump",          R::Eighth,    "0 . . 0 . . 4 . 0 . . 0 . 4 4 ." },
+        { "Monster Intros", "Treant Footsteps",     R::Quarter,   "0+4 . 4 . 0+4 . 5 4" },
+        { "Monster Intros", "Gorgon Rattle",        R::Sixteenth, "1 1 . 1 . . 1 1 . 1 . . 9 . 1 ." },
+        { "Battle & War", "Charge Gallop",          R::Sixteenth, "0+10 . 2 2 0 . 2 2 0 . 2 2 0 2 2 2" },
+        { "Battle & War", "Barbarian War Drums",    R::Sixteenth, "0 . 4 4 0 . 5 5 0 0 4 4 6 5 4 0" },
+        { "Royal & Ceremonial", "Knight's Tournament", R::Sixteenth, "0 . 2 . 2 2 2 . 0 . 2 . 2 2 2 2" },
+        { "Rest & Respite", "Faerie Tambourine",    R::Sixteenth, "9 . . 9 . . 9 . 9 . . 9 . 9 . ." },
+        { "Rest & Respite", "Library Clock",        R::Eighth,    "1 . 1 . 1 . 1 ." },
+        { "Rest & Respite", "Ambient Mallet Pulse", R::Quarter,   "11 . . . 4 . . ." },
     };
     v.insert (v.end(), v9.begin(), v9.end());
     appendMovedDrumLines (v);

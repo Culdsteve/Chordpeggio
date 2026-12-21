@@ -1370,6 +1370,146 @@ const std::vector<FactoryPreset>& getFactoryPresets()
           { fx (p, BassSection, "Low Strings Weight"); fx (p, DrumsSection, "Battle Drums"); fx (p, ArpSection, "Dungeon Echo"); } },
     };
 
+    // v11: themed scenes, relaxing pad ambients and Rhythm / Harmony showcases. Each is built, gets the
+    // usual Auto sources and FX, then `post` sets its Rhythm / Harmony buttons, FX and Enhancer.
+    auto rhythm = [] (ChordpeggioProcessor& p, int s, const char* type)
+    {
+        auto names = rhythmTypeNames();
+        for (size_t i = 0; i < names.size(); ++i)
+            if (names[i] == type) { set (p, PID::sec (s, "rhy"), 1); set (p, PID::sec (s, "rhyType"), (float) i); return; }
+        jassertfalse;
+    };
+    auto harmony = [] (ChordpeggioProcessor& p, int s, HarmonyType t)
+    {
+        set (p, PID::sec (s, "harm"), 1); set (p, PID::sec (s, "harmType"), (float) (int) t);
+    };
+    auto enh = [] (ChordpeggioProcessor& p, const char* preset, float amount)
+    {
+        auto names = enhancerPresetNames();
+        for (size_t i = 0; i < names.size(); ++i) if (names[i] == preset) set (p, "mEnhPreset", (float) i);
+        set (p, "mEnhOn", 1); set (p, "mEnhAmt", amount);
+    };
+    struct V11 { const char* name; const char* from; std::function<void (ChordpeggioProcessor&)> build, post; };
+    auto scene = [] (ChordpeggioProcessor& p, int key, const char* m, const char* a, int arpBars, const char* c, const char* b,
+                     const char* ms, const char* as, const char* cs, const char* bs, double bpm)
+    {
+        resetToDefaults (p); set (p, "key", (float) key);
+        if (m != nullptr) mel (p, m);
+        arp (p, a, arpBars); chords (p, c);
+        if (b != nullptr) bass (p, b);
+        band (p, ms, as, cs, bs);
+        set (p, "thru", 0); set (p, "bpm", (float) bpm);
+    };
+    const std::vector<V11> v11 = {
+        // ---- Spooky & cursed
+        { "Spooky - Mummy's Tomb", nullptr, [=] (ChordpeggioProcessor& p)
+          { scene (p, 4, "Mummy's Curse", "Mummy Sandstorm", 1, "Mummy's Tomb", "Mummy Sand Pulse", "Oboe", "Spiccato Strings", "Desert Tomb Pad", "Cello & Bass Section", 96);
+            set (p, "chordStyle", (float) (int) ChordStyle::Pad); counter (p, "Graveyard Toll Answer", "FX Mummy Sand Wind");
+            drums (p, "Mummy Procession", "Dungeon Percussion"); evolve (p, MelodySection, 2, true, Behavior::Woodwinds); },
+          [=] (ChordpeggioProcessor& p) { harmony (p, MelodySection, HarmonyType::SixthBelow); enh (p, "Dungeon Depth", 0.5f); } },
+        { "Spooky - Witch's Hut", nullptr, [=] (ChordpeggioProcessor& p)
+          { scene (p, 9, "Witch's Brew", "Witch's Cauldron", 1, "Witch's Hut", "Cauldron Bubble Bass", "Glass Harmonica", "Celesta", "Witchlight Pad", "Contrabass Pizzicato", 100);
+            counter (p, "Witch's Cackle Answer", "Bassoon"); drums (p, "Witch's Hut Knocks", "Dungeon Percussion"); },
+          [=] (ChordpeggioProcessor& p) { harmony (p, ArpSection, HarmonyType::OctaveDown); enh (p, "Vintage Tape", 0.45f); } },
+        { "Spooky - Graveyard at Midnight", nullptr, [=] (ChordpeggioProcessor& p)
+          { scene (p, 2, "Graveyard Lament", "Graveyard Bells", 2, "Graveyard at Dusk", "Graveyard Pedal", "Sirens Choir", "Tubular Bells", "Undead Choir", "Low Choir Bass", 64);
+            set (p, "chordStyle", (float) (int) ChordStyle::Pad); counter (p, "Graveyard Toll Answer", "Cello & Bass Section");
+            drums (p, "Graveyard Toll", "Dungeon Percussion"); },
+          [=] (ChordpeggioProcessor& p) { fx (p, MelodySection, "Cathedral"); fx (p, ArpSection, "Dungeon Echo"); enh (p, "Dungeon Depth", 0.45f); } },
+        { "Spooky - Haunted Forest", nullptr, [=] (ChordpeggioProcessor& p)
+          { scene (p, 11, "Whispering Branches", "Haunted Forest Branches", 1, "Haunted Forest", "Haunted Root Creep", "Elven Alto Flute", "Glass Harmonica", "Ghostly Whispers", "Sub Drone Bass", 80);
+            drums (p, "Haunted Forest Steps", "Medieval Folk Kit"); },
+          [=] (ChordpeggioProcessor& p) { harmony (p, MelodySection, HarmonyType::ThirdBelow); fx (p, ArpSection, "Ghostly"); enh (p, "Dungeon Depth", 0.4f); } },
+        { "Spooky - Headless Horseman Chase", nullptr, [=] (ChordpeggioProcessor& p)
+          { scene (p, 7, "Midnight Ride", "Headless Horseman Ride", 1, "Headless Horseman", "Horseman Gallop Bass", "Solo Violin", "Spiccato Strings", "Tremolo Strings", "Cello & Bass Section", 156);
+            drums (p, "Horseman Gallop", "Orchestral Battle Kit"); counter (p, "Witch's Cackle Answer", "FX Galloping Horse");
+            evolve (p, ArpSection, 2, true, Behavior::Strings); order (p, ArpSection, "1 1 2 1"); },
+          [=] (ChordpeggioProcessor& p) { rhythm (p, ChordSection, "Gallop"); enh (p, "Punchy", 0.5f); } },
+        // ---- Monster intros
+        { "Monster Intro - Swamp Creature", nullptr, [=] (ChordpeggioProcessor& p)
+          { scene (p, 1, "Bog Lurker", "Swamp Bubbles", 1, "Swamp Creature", "Swamp Slither Bass", "Bassoon Reedy", "Marimba", "Swamp Mist Pad", "Contrabass Pizzicato", 88);
+            drums (p, "Swamp Thump", "Dungeon Percussion"); },
+          [=] (ChordpeggioProcessor& p) { harmony (p, MelodySection, HarmonyType::OctaveDown); enh (p, "Dungeon Depth", 0.55f); } },
+        { "Monster Intro - Oaken Treant", nullptr, [=] (ChordpeggioProcessor& p)
+          { scene (p, 5, "Treant's Slow Song", "Treant Awakening", 2, "Oaken Treant", "Treant Roots", "Wyrm Cello", "Kantele", "Ancient Oak Pad", "Cello & Bass Section", 72);
+            set (p, "chordStyle", (float) (int) ChordStyle::Pad); drums (p, "Treant Footsteps", "Medieval War Drums"); },
+          [=] (ChordpeggioProcessor& p) { harmony (p, MelodySection, HarmonyType::OctaveDown); fx (p, DrumsSection, "Timpani & Toms Thunder"); enh (p, "Wide Cinematic", 0.5f); } },
+        { "Monster Intro - Scary Gorgon", nullptr, [=] (ChordpeggioProcessor& p)
+          { scene (p, 4, "Gorgon's Stare", "Gorgon Serpents", 1, "Gorgon's Lair", "Gorgon Coil Bass", "Oboe", "Glass Harmonica", "Dark Matter Pad", "Sub Drone Bass", 112);
+            counter (p, "Graveyard Toll Answer", "FX Gorgon Hiss"); drums (p, "Gorgon Rattle", "Dungeon Percussion"); },
+          [=] (ChordpeggioProcessor& p) { rhythm (p, ChordSection, "Tresillo 3+3+2"); enh (p, "Dungeon Depth", 0.5f); } },
+        // ---- Heroes & battle
+        { "Battle - Trumpeting Charge", nullptr, [=] (ChordpeggioProcessor& p)
+          { scene (p, 2, "Sound the Charge", "Trumpeting Charge", 1, "Trumpeting Charge", "Charge Gallop Bass", "Fanfare Trumpets Bright", "Royal Brass Ensemble", "Brass Swell", "Tuba Section", 150);
+            counter (p, "Knight's Horn Answer", "French Horns"); drums (p, "Charge Gallop", "Marching Army Kit");
+            evolve (p, MelodySection, 2, true, Behavior::Brass); },
+          [=] (ChordpeggioProcessor& p) { harmony (p, MelodySection, HarmonyType::ThirdAbove); fx (p, MelodySection, "Brass Fanfare Bright"); enh (p, "Epic Loud", 0.5f); } },
+        { "Battle - Barbarian Battle", nullptr, [=] (ChordpeggioProcessor& p)
+          { scene (p, 9, "Barbarian Warcry", "Barbarian Stomp", 1, "Barbarian Battle", "Barbarian Pound", "War Horns", "Low Brass", "Epic Brass Stabs", "Tuba", 132);
+            set (p, "chordStyle", (float) (int) ChordStyle::Power); drums (p, "Barbarian War Drums", "Medieval War Drums");
+            evolve (p, DrumsSection, 2, true, Behavior::Percussion); },
+          [=] (ChordpeggioProcessor& p) { harmony (p, MelodySection, HarmonyType::FifthAbove); rhythm (p, ChordSection, "Battle Charge");
+                                          fx (p, DrumsSection, "Timpani & Toms Thunder"); enh (p, "Epic Loud", 0.6f); } },
+        { "Royal - Noble Knight", nullptr, [=] (ChordpeggioProcessor& p)
+          { scene (p, 10, "Oath of the Knight", "Knight's Valor", 1, "Noble Knight", "Knight's March Bass", "French Horns", "String Ensemble", "Royal Brass Ensemble", "Cello & Bass Section", 108);
+            counter (p, "Knight's Horn Answer", "Imperial Trombones"); drums (p, "Knight's Tournament", "Marching Army Kit");
+            evolve (p, MelodySection, 2, true, Behavior::Brass); },
+          [=] (ChordpeggioProcessor& p) { harmony (p, MelodySection, HarmonyType::ThirdAbove); rhythm (p, ChordSection, "March"); enh (p, "Wide Cinematic", 0.5f); } },
+        // ---- Cozy & magical
+        { "Elven - Faerie Forest", nullptr, [=] (ChordpeggioProcessor& p)
+          { scene (p, 7, "Faerie Ring Dance", "Faerie Glimmer", 1, "Faerie Forest", "Faerie Skip Bass", "Faerie Ocarina", "Celesta", "Faerie Glow Pad", "Harp Bass", 116);
+            counter (p, "Faerie Echo", "Elven Alto Flute"); drums (p, "Faerie Tambourine", "Medieval Folk Kit"); },
+          [=] (ChordpeggioProcessor& p) { fx (p, ArpSection, "Elven Shimmer"); fx (p, ChordSection, "Huge Unison Pad"); enh (p, "Crystal Shimmer", 0.45f); } },
+        { "Cozy - Wizard's Cottage", nullptr, [=] (ChordpeggioProcessor& p)
+          { scene (p, 5, "Wizard's Kettle", "Wizard's Hearth", 1, "Wizard's Cottage", "Cottage Walking Bass", "Elven Flute", "Bard's Lute Bright", "Hearthfire Pad", "Harp Bass", 92);
+            counter (p, "Library Whisper", "Bassoon"); drums (p, "Library Clock", "Medieval Folk Kit"); },
+          [=] (ChordpeggioProcessor& p) { fx (p, ArpSection, "Small Room"); enh (p, "Warm & Full", 0.5f); } },
+        { "Cozy - Magical Library", nullptr, [=] (ChordpeggioProcessor& p)
+          { scene (p, 3, "Tomes and Candlelight", "Magical Library Pages", 1, "Magical Library", "Library Steps Bass", "Celesta", "Music Box", "Library Dust Pad", "Harp Bass", 84);
+            set (p, "chordStyle", (float) (int) ChordStyle::Pad); counter (p, "Library Whisper", "Hall Strings Soft"); drums (p, "Library Clock", "Dungeon Percussion"); },
+          [=] (ChordpeggioProcessor& p) { fx (p, ArpSection, "Dreamy Delay"); enh (p, "Soft Ambient", 0.5f); } },
+        // ---- Relaxing ambient: pads with a slow figure floating above
+        { "Ambient - Calm Horizon", nullptr, [=] (ChordpeggioProcessor& p) { padArp (p, 0, "Ambient Drift", "Calm Horizon", "Concert Harp", "Calm Horizon Pad", 64); },
+          [=] (ChordpeggioProcessor& p) { fx (p, ChordSection, "Wide Unison"); enh (p, "Soft Ambient", 0.5f); } },
+        { "Ambient - Floating Isles", nullptr, [=] (ChordpeggioProcessor& p)
+          { padArp (p, 7, "Floating Lanterns", "Floating Isles", "Crystal Lyre", "Faerie Glow Pad", 60); mel (p, "Drifting Clouds"); snd (p, MelodySection, "Elven Alto Flute"); set (p, "thru", 0); },
+          [=] (ChordpeggioProcessor& p) { fx (p, ArpSection, "Dreamy Delay"); fx (p, MelodySection, "Woodwinds Pastoral"); enh (p, "Soft Ambient", 0.5f); } },
+        { "Ambient - Mist over the Lake", nullptr, [=] (ChordpeggioProcessor& p) { padArp (p, 2, "Calm Tide", "Mist over the Lake", "Kantele", "PWM Dusk Pad", 66); },
+          [=] (ChordpeggioProcessor& p) { fx (p, ChordSection, "Huge Unison Pad"); enh (p, "Soft Ambient", 0.45f); } },
+        { "Ambient - Evening Bells", nullptr, [=] (ChordpeggioProcessor& p) { padArp (p, 9, "Starlight Drift", "Evening Bells", "Spirit Bells", "Hearthfire Pad", 62); },
+          [=] (ChordpeggioProcessor& p) { fx (p, ArpSection, "Soft Harp & Bells"); enh (p, "Soft Ambient", 0.4f); } },
+        { "Ambient - Sleepy Meadow", nullptr, [=] (ChordpeggioProcessor& p)
+          { padArp (p, 4, "Mossy Stones", "Sleepy Meadow", "Fairy Dulcimer", "Sunbeam Pad", 70); counter (p, "Soft Swell Answer", "Hall Strings Soft"); set (p, "thru", 0); },
+          [=] (ChordpeggioProcessor& p) { fx (p, CounterSection, "Strings Lush"); enh (p, "Soft Ambient", 0.45f); } },
+        { "Ambient - Moonbeam Drift", nullptr, [=] (ChordpeggioProcessor& p) { padArp (p, 11, "Cloud Harbor", "Moonbeam Drift", "Moon Harp", "Witchlight Pad", 58); },
+          [=] (ChordpeggioProcessor& p) { fx (p, ArpSection, "Elven Shimmer"); enh (p, "Soft Ambient", 0.5f); } },
+        { "Ambient - Lantern Festival", nullptr, [=] (ChordpeggioProcessor& p)
+          { padArp (p, 5, "Ambient Drift", "Calm Horizon", "Celesta", "Library Dust Pad", 68); mel (p, "Lantern Glow"); snd (p, MelodySection, "Faerie Ocarina"); set (p, "thru", 0); },
+          [=] (ChordpeggioProcessor& p) { harmony (p, MelodySection, HarmonyType::ThirdBelow); enh (p, "Crystal Shimmer", 0.4f); } },
+        { "Ambient - Ancient Grove", nullptr, [=] (ChordpeggioProcessor& p)
+          { padArp (p, 2, "Mossy Stones", "Oaken Treant", "Kantele", "Ancient Oak Pad", 60); bass (p, "Ambient Root Swell"); snd (p, BassSection, "Sub Drone Bass"); },
+          [=] (ChordpeggioProcessor& p) { fx (p, ArpSection, "Elven Shimmer"); enh (p, "Soft Ambient", 0.5f); } },
+        { "Ambient - Shimmering Shallows", nullptr, [=] (ChordpeggioProcessor& p) { padArp (p, 7, "Calm Tide", "Floating Isles", "Rune Kalimba", "Shimmer Pad", 66); },
+          [=] (ChordpeggioProcessor& p) { fx (p, ArpSection, "Dreamy Delay"); rhythm (p, ChordSection, "Half-Note Swells"); enh (p, "Crystal Shimmer", 0.4f); } },
+        // ---- Rhythm and Harmony showcases on earlier scenes
+        { "Rhythm - Gallop Low Strings", "Pre-Battle - The Armies Gather", nullptr,
+          [=] (ChordpeggioProcessor& p) { rhythm (p, ChordSection, "Gallop"); enh (p, "Punchy", 0.5f); } },
+        { "Rhythm - Cinematic Ostinato Pad", "Respite - Starlit Rest", nullptr,
+          [=] (ChordpeggioProcessor& p) { rhythm (p, ChordSection, "Cinematic Ostinato"); enh (p, "Wide Cinematic", 0.5f); } },
+        { "Rhythm - Tavern Jig Chords", "Tavern - Brewer's Reel", nullptr,
+          [=] (ChordpeggioProcessor& p) { rhythm (p, ChordSection, "Jig 6/8"); enh (p, "Warm & Full", 0.45f); } },
+        { "Rhythm - Heartbeat Dread", "Spooky - Ghast Hollow", nullptr,
+          [=] (ChordpeggioProcessor& p) { rhythm (p, ChordSection, "Heartbeat"); enh (p, "Dungeon Depth", 0.5f); } },
+        { "Harmony - Twin Flutes in 3rds", "Elven - Elvenwood Flute", nullptr,
+          [=] (ChordpeggioProcessor& p) { harmony (p, MelodySection, HarmonyType::ThirdAbove); enh (p, "Crystal Shimmer", 0.4f); } },
+        { "Harmony - Choir of 3rds and 6ths", "Orchestra - Prophecy Cutscene", nullptr,
+          [=] (ChordpeggioProcessor& p) { harmony (p, MelodySection, HarmonyType::Choir); enh (p, "Wide Cinematic", 0.45f); } },
+        { "Harmony - Power Fifths Brass", "Fanfare - Throne Room", nullptr,
+          [=] (ChordpeggioProcessor& p) { harmony (p, MelodySection, HarmonyType::FifthAbove); harmony (p, CounterSection, HarmonyType::OctaveDown); enh (p, "Epic Loud", 0.5f); } },
+        { "Harmony - Chord Tone Arp", "Respite - Healing Fountain", nullptr,
+          [=] (ChordpeggioProcessor& p) { harmony (p, ArpSection, HarmonyType::ChordToneAbove); enh (p, "Soft Ambient", 0.5f); } },
+    };
+
     static const std::vector<FactoryPreset> all = [&]
     {
         std::vector<FactoryPreset> v;
@@ -1382,6 +1522,16 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         {
             std::function<void (ChordpeggioProcessor&)> base;
             for (auto& f : v) if (f.name == e.from) base = f.apply;
+            jassert (base != nullptr);
+            if (base == nullptr) continue;
+            auto post = e.post;
+            v.push_back ({ e.name, [base, post] (ChordpeggioProcessor& p) { base (p); post (p); } });
+        }
+        for (auto& e : v11)
+        {
+            std::function<void (ChordpeggioProcessor&)> base;
+            if (e.from != nullptr) { for (auto& f : v) if (f.name == e.from) base = f.apply; }
+            else { auto b = e.build; base = [b] (ChordpeggioProcessor& p) { b (p); p.applyAutoSoundSources(); }; }
             jassert (base != nullptr);
             if (base == nullptr) continue;
             auto post = e.post;
@@ -1549,6 +1699,20 @@ juce::String randomizeSection (ChordpeggioProcessor& p, int section, std::mt1993
         p.setOrderText (section, orders[irand (rng, 0, npat >= 3 ? 5 : 2)]);
     }
     p.applyAutoSoundSource (section);   // v10: a real instrument plays from the SoundFont, with FX to match
+    // v11: sometimes a rhythm (held parts) or a harmony voice (lines)
+    set (p, PID::sec (section, "rhy"), 0); set (p, PID::sec (section, "harm"), 0);
+    if ((section == ChordSection || section == BassSection) && chance (rng, 0.25f))
+    {
+        set (p, PID::sec (section, "rhy"), 1);
+        set (p, PID::sec (section, "rhyType"), (float) irand (rng, 0, (int) rhythmTypes().size() - 1));
+    }
+    if ((section == MelodySection || section == CounterSection || section == ArpSection) && chance (rng, 0.2f))
+    {
+        static const HarmonyType safe[] = { HarmonyType::ThirdAbove, HarmonyType::ThirdBelow, HarmonyType::SixthBelow,
+                                            HarmonyType::OctaveDown, HarmonyType::ChordToneAbove };
+        set (p, PID::sec (section, "harm"), 1);
+        set (p, PID::sec (section, "harmType"), (float) (int) safe[irand (rng, 0, 4)]);
+    }
     return sectionName (section) + ": " + pat + (sound.isNotEmpty() ? " / " + sound : juce::String());
 }
 
@@ -1567,6 +1731,10 @@ juce::String randomizeAll (ChordpeggioProcessor& p, std::mt19937& rng)
     set (p, "thruSrc", 0.0f);
     set (p, "thru", chance (rng, 0.6f) ? (float) (int) Thru::Arp : 0.0f);
     set (p, "followSrc", 0.0f);
+    // v11: the big dice also picks an Enhancer flavour
+    set (p, "mEnhOn", 1.0f);
+    set (p, "mEnhPreset", (float) irand (rng, 0, (int) enhancerPresets().size() - 1));
+    set (p, "mEnhAmt", 0.3f + 0.3f * (float) irand (rng, 0, 10) / 10.0f);
     auto st = p.buildSettings();
     return "Rolled: " + juce::String (keyNames()[(size_t) st.key]) + " " + scaleNames()[(size_t) st.scale] + ", "
            + juce::String (bpm) + " BPM - " + chordText.fromFirstOccurrenceOf (": ", false, false);

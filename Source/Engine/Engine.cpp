@@ -29,6 +29,48 @@ std::vector<std::string> counterModeNames() { return { "Scale", "Chord Snap", "C
 std::vector<std::string> followModeNames() { return { "Rhythm", "Harmony", "Rhythm + Harmony" }; }
 std::vector<std::string> behaviorNames() { return { "Off", "Strings", "Brass", "Woodwinds", "Drums / Perc", "Bass" }; }
 
+const std::vector<RhythmType>& rhythmTypes()
+{
+    static const std::vector<RhythmType> r = {
+        { "Straight 8ths",           0.5,  { { 0, true } } },
+        { "Straight 16ths",          0.25, { { 0, true } } },
+        { "Pulsing Quarters",        1.0,  { { 0, true } } },
+        { "Gallop",                  1.0,  { { 0, true }, { 0.5, false }, { 0.75, false } } },
+        { "Reverse Gallop",          1.0,  { { 0, true }, { 0.25, false }, { 0.5, false } } },
+        { "Dotted 8th + 16th",       1.0,  { { 0, true }, { 0.75, false } } },
+        { "Triplets",                1.0,  { { 0, true }, { 1.0 / 3, false }, { 2.0 / 3, false } } },
+        { "Shuffle",                 1.0,  { { 0, true }, { 2.0 / 3, false } } },
+        { "Tresillo 3+3+2",          2.0,  { { 0, true }, { 0.75, true }, { 1.5, true } } },
+        { "Cinematic Ostinato",      4.0,  { { 0, true }, { 0.25, false }, { 0.5, false }, { 0.75, true }, { 1.0, false }, { 1.25, false },
+                                             { 1.5, true }, { 1.75, false }, { 2.0, true }, { 2.25, false }, { 2.5, false }, { 2.75, true },
+                                             { 3.0, false }, { 3.25, false }, { 3.5, true }, { 3.75, false } } },
+        { "Syncopated",              2.0,  { { 0, true }, { 0.5, false }, { 1.25, true }, { 1.75, false } } },
+        { "Offbeats",                1.0,  { { 0.5, true } } },
+        { "March",                   2.0,  { { 0, true }, { 1.0, true }, { 1.5, false }, { 1.75, false } } },
+        { "Waltz Oom-Pah-Pah",       3.0,  { { 0, true }, { 1.0, false }, { 2.0, false } } },
+        { "Jig 6/8",                 1.5,  { { 0, true }, { 0.5, false }, { 1.0, false } } },
+        { "Heartbeat",               2.0,  { { 0, true }, { 0.375, false } } },
+        { "Battle Charge",           1.0,  { { 0, true }, { 0.25, false }, { 0.5, false }, { 0.75, false } } },
+        { "Half-Note Swells",        2.0,  { { 0, true } } },
+        { "Sparkle 32nds",           0.125,{ { 0, true } } },
+        { "Habanera",                2.0,  { { 0, true }, { 0.75, false }, { 1.0, true }, { 1.5, false } } },
+    };
+    return r;
+}
+
+std::vector<std::string> rhythmTypeNames()
+{
+    std::vector<std::string> v;
+    for (auto& r : rhythmTypes()) v.push_back (r.name);
+    return v;
+}
+
+std::vector<std::string> harmonyTypeNames()
+{
+    return { "3rd Above", "3rd Below", "6th Below", "Triad (3rd + 5th)", "Octave Up", "Octave Down", "5th Above (Power)",
+             "Chord Tone Above", "Choir (3rd Up + 6th Down)", "10th Below" };
+}
+
 int drumRowNote (int row)
 {
     static const int notes[kDrumRows] = { 36, 37, 38, 39, 41, 45, 48, 42, 46, 54, 49, 51 };
@@ -787,10 +829,16 @@ void Engine::soundNote (int s, const SeqNote& n, double on, double len, int vel,
         followDegree = d > scaleN / 2 ? d - scaleN : d;
     };
     if (std::abs (lastNotesOn[(size_t) s] - on) > 1e-6) { lastNotes[(size_t) s].clear(); lastNotesOn[(size_t) s] = on; }
-    auto out = [&] (int note, int v, bool chordMember, int route = -1, bool remember = true)
+    const bool harm = ss.harmony && s != DrumsSection && s != RecordSection;
+    auto out = [&] (int note, int v, bool chordMember, int route = -1, bool remember = true, bool harmonize = true)
     {
         if (remember && s != DrumsSection && s != RecordSection) lastNotes[(size_t) s].push_back (note - transpose);
-        if (sound) play (s, note, v, on, on + len, chordMember, route);
+        if (! sound) return;
+        play (s, note, v, on, on + len, chordMember, route);
+        // v11 Harmony: extra voices in the key (the chords harmonize their top note only)
+        if (harm && harmonize && (s != ChordSection || ! chordMember))
+            for (int x : harmonyNotes (s, note, keyPc))
+                if (x >= 0 && x <= 127 && x != note) play (s, x, std::max (1, (int) std::lround (v * 0.8)), on, on + len, true, route);
     };
     auto shifted = [&] (std::vector<int> pool)
     {
@@ -859,7 +907,7 @@ void Engine::soundNote (int s, const SeqNote& n, double on, double len, int vel,
                 case BassDouble::Fifth:      extra = bassRowToNote (n.row + 4, settings, t, rootDeg) + transpose; break;
                 default: break;
             }
-            if (extra >= 0) out (extra, (int) (vel * 0.85f), true, -1, false);
+            if (extra >= 0) out (extra, (int) (vel * 0.85f), true, -1, false, false);
             break;
         }
         case ChordSection:
@@ -887,7 +935,8 @@ void Engine::soundNote (int s, const SeqNote& n, double on, double len, int vel,
                 auto closed = buildChord (ct, settings.scale, row + co, settings.chordType, 0, Voicing::Close);
                 voiced = styleChord (voiced, closed, settings.chordStyle);
             }
-            for (int x : voiced) out (x + transpose, vel, true);
+            for (size_t vi = 0; vi < voiced.size(); ++vi)
+                out (voiced[vi] + transpose, vel, vi + 1 < voiced.size());   // the top note is the one Harmony harmonizes
             break;
         }
         case DrumsSection:
@@ -946,8 +995,68 @@ void Engine::scheduleCC (int s, int cc, int value, double at)
     pendingCC.push_back ({ at, s, cc, std::clamp (value, 0, 127) });
 }
 
-/** Behaviour: shapes timing, length, velocity, range and expression like a real instrument family. */
+std::vector<int> Engine::harmonyNotes (int s, int note, int keyPc) const
+{
+    const int sc = settings.scale;
+    auto dia = [&] (int deg) { return shiftDiatonic (note, deg, keyPc, sc); };
+    switch ((HarmonyType) std::clamp (settings.section[(size_t) s].harmonyType, 0, 9))
+    {
+        case HarmonyType::ThirdAbove:   return { dia (2) };
+        case HarmonyType::ThirdBelow:   return { dia (-2) };
+        case HarmonyType::SixthBelow:   return { dia (-5) };
+        case HarmonyType::TriadAbove:   return { dia (2), dia (4) };
+        case HarmonyType::OctaveUp:     return { note + 12 };
+        case HarmonyType::OctaveDown:   return { note - 12 };
+        case HarmonyType::FifthAbove:   return { dia (4) };
+        case HarmonyType::Choir:        return { dia (2), dia (-5) };
+        case HarmonyType::TenthBelow:   return { dia (-9) };
+        case HarmonyType::ChordToneAbove:
+        {
+            auto pcs = currentChordPcs();
+            if (pcs.empty()) return { dia (2) };
+            for (int up = 1; up <= 12; ++up)
+                if (std::find (pcs.begin(), pcs.end(), (note + up) % 12) != pcs.end()) return { note + up };
+            return { note + 12 };
+        }
+    }
+    return {};
+}
+
+/** v11 Rhythm: re-strikes a note on the track's rhythm (hits inside the note's span), each hit
+    then shaped by the Behaviour. */
 void Engine::play (int s, int note, int vel, double on, double off, bool chordMember, int route)
+{
+    const auto& ss = settings.section[(size_t) s];
+    if (! ss.rhythm || s == RecordSection || s == DrumsSection)
+    {
+        playShaped (s, note, vel, on, off, chordMember, route);
+        return;
+    }
+    const auto& rt = rhythmTypes()[(size_t) std::clamp (ss.rhythmType, 0, (int) rhythmTypes().size() - 1)];
+    double hits[64]; bool acc[64]; int n = 0;
+    const double base = std::floor ((on + 1e-6) / rt.period) * rt.period;
+    for (double p0 = base; p0 < off - 1e-6 && n < 64; p0 += rt.period)
+        for (auto& h : rt.hits)
+        {
+            const double t = p0 + h.pos;
+            if (t >= on - 1e-6 && t < off - 0.02 && n < 64) { hits[n] = t; acc[n] = h.accent; ++n; }
+        }
+    if (n <= 1 && (n == 0 || std::abs (hits[0] - on) < 1e-6))
+    {
+        playShaped (s, note, vel, on, off, chordMember, route);
+        return;
+    }
+    for (int i = 0; i < n; ++i)
+    {
+        const double next = i + 1 < n ? hits[i + 1] : off;
+        const double len = std::max (0.03, (next - hits[i]) * (i + 1 < n ? 0.82 : 1.0));
+        const int v = std::clamp ((int) std::lround (vel * (acc[i] ? 1.0 : 0.8)), 1, 127);
+        playShaped (s, note, v, hits[i], hits[i] + len, chordMember, route);
+    }
+}
+
+/** Behaviour: shapes timing, length, velocity, range and expression like a real instrument family. */
+void Engine::playShaped (int s, int note, int vel, double on, double off, bool chordMember, int route)
 {
     const Behavior beh = settings.section[(size_t) s].behavior;
     double len = off - on;

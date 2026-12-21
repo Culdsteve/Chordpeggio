@@ -103,6 +103,48 @@ const std::vector<FxPreset>& fxPresets()
         add ("Lo-Fi Music Box", [] (FxSettings& f) {
             f.lowCutHz = 250; f.highCutHz = 5000; f.chorusMix = 0.4f; f.chorusRate = 0.9f; f.chorusDepth = 0.7f; f.reverbMix = 0.2f; });
         add ("Bright Air", [] (FxSettings& f) { f.highDb = 3.0f; f.lowCutHz = 90; f.reverbMix = 0.2f; f.reverbSize = 0.6f; f.reverbTone = 0.7f; });
+        // v11: instrument-family presets, EQ and space voiced for each family
+        add ("Brass Section", [] (FxSettings& f) {          // clear the rumble, a little bite at 1.2 kHz, tame the rasp
+            f.lowCutHz = 70; f.lowDb = 1.0f; f.midDb = 2.0f; f.midHz = 1200; f.highDb = -1.5f; f.highCutHz = 14000;
+            f.reverbMix = 0.27f; f.reverbSize = 0.7f; f.reverbTone = 0.5f; });
+        add ("Brass Fanfare Bright", [] (FxSettings& f) {   // heraldic trumpets: forward and ringing
+            f.lowCutHz = 110; f.midDb = 3.0f; f.midHz = 1800; f.highDb = 1.0f; f.highCutHz = 15000;
+            f.delayMix = 0.08f; f.delayDiv = 4; f.delayFeedback = 0.25f; f.reverbMix = 0.32f; f.reverbSize = 0.78f; f.reverbTone = 0.58f; });
+        add ("Low Brass Power", [] (FxSettings& f) {        // horns, trombones, tuba: weight without boom
+            f.lowCutHz = 40; f.lowDb = 2.5f; f.midDb = -1.5f; f.midHz = 350; f.highDb = -2.0f; f.highCutHz = 10000;
+            f.reverbMix = 0.25f; f.reverbSize = 0.72f; f.reverbTone = 0.42f; });
+        add ("Strings Section", [] (FxSettings& f) {        // less mud, a silky top, hall
+            f.lowCutHz = 50; f.lowDb = 0.5f; f.midDb = -2.0f; f.midHz = 320; f.highDb = 1.5f; f.highCutHz = 16000;
+            f.reverbMix = 0.32f; f.reverbSize = 0.75f; f.reverbTone = 0.5f; });
+        add ("Strings Lush", [] (FxSettings& f) {           // big romantic strings: chorus and a long hall
+            f.lowCutHz = 45; f.lowDb = 1.5f; f.midDb = -2.0f; f.midHz = 300; f.highDb = 1.0f; f.highCutHz = 14000;
+            f.unisonVoices = 2; f.unisonCents = 8; f.unisonMix = 0.4f; f.chorusMix = 0.15f; f.chorusRate = 0.3f;
+            f.reverbMix = 0.4f; f.reverbSize = 0.85f; f.reverbTone = 0.48f; });
+        add ("Strings Pizzicato", [] (FxSettings& f) {      // short and plucky: a room, not a cave
+            f.lowCutHz = 60; f.midDb = 1.5f; f.midHz = 900; f.highDb = -1.0f; f.highCutHz = 11000;
+            f.reverbMix = 0.24f; f.reverbSize = 0.5f; f.reverbTone = 0.5f; });
+        add ("Bass Tight", [] (FxSettings& f) {             // clean low end that sits under everything
+            f.lowCutHz = 30; f.lowDb = 2.0f; f.midDb = -3.0f; f.midHz = 380; f.highDb = -3.0f; f.highCutHz = 6000;
+            f.reverbMix = 0.08f; f.reverbSize = 0.35f; f.reverbTone = 0.35f; });
+        add ("Bass Deep Orchestral", [] (FxSettings& f) {   // cellos and basses: body and a little hall
+            f.lowCutHz = 32; f.lowDb = 3.0f; f.midDb = -2.5f; f.midHz = 300; f.highDb = -2.0f; f.highCutHz = 8000;
+            f.reverbMix = 0.18f; f.reverbSize = 0.6f; f.reverbTone = 0.4f; });
+        add ("Woodwinds Breath", [] (FxSettings& f) {       // flutes, oboes, clarinets: no rumble, airy breath
+            f.lowCutHz = 130; f.midDb = 1.5f; f.midHz = 2500; f.highDb = -1.0f; f.highCutHz = 13000;
+            f.reverbMix = 0.3f; f.reverbSize = 0.68f; f.reverbTone = 0.55f; });
+        add ("Woodwinds Pastoral", [] (FxSettings& f) {     // soft woodland winds: warmer, a gentle echo
+            f.lowCutHz = 110; f.lowDb = 1.0f; f.midDb = 1.0f; f.midHz = 1800; f.highDb = -2.5f; f.highCutHz = 10000;
+            f.chorusMix = 0.1f; f.delayMix = 0.12f; f.delayDiv = 5; f.delayFeedback = 0.3f;
+            f.reverbMix = 0.36f; f.reverbSize = 0.8f; f.reverbTone = 0.5f; });
+        add ("Percussion Punch", [] (FxSettings& f) {       // hand percussion and drums: thump and snap, short room
+            f.lowCutHz = 35; f.lowDb = 3.0f; f.midDb = -3.0f; f.midHz = 420; f.highDb = 2.0f; f.highCutHz = 16000;
+            f.reverbMix = 0.16f; f.reverbSize = 0.4f; f.reverbTone = 0.5f; });
+        add ("Drums Big Room", [] (FxSettings& f) {         // the kit in a large stone hall
+            f.lowCutHz = 30; f.lowDb = 3.5f; f.midDb = -3.5f; f.midHz = 450; f.highDb = 1.5f; f.highCutHz = 15000;
+            f.reverbMix = 0.26f; f.reverbSize = 0.68f; f.reverbTone = 0.45f; });
+        add ("Timpani & Toms Thunder", [] (FxSettings& f) { // war drums and timpani: deep, wide, rolling hall
+            f.lowCutHz = 28; f.lowDb = 4.0f; f.midDb = -3.0f; f.midHz = 500; f.highDb = -1.0f; f.highCutHz = 9000;
+            f.unisonVoices = 2; f.unisonCents = 6; f.unisonMix = 0.3f; f.reverbMix = 0.3f; f.reverbSize = 0.82f; f.reverbTone = 0.38f; });
         return v;
     }();
     return presets;

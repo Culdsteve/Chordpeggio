@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chordpeggio v11 — Fantasy Chord &amp; Arp MIDI Plugin</title>
+<meta name="claude:search" content="Showcase page for Chordpeggio v11, a fantasy orchestral melody, counter-melody, arpeggio, chord, bass and drum sequencer VST3 for RPG game music on Windows. v11 adds Rhythm and Harmony buttons on every track with 20 rhythm types and 10 harmony types, a master Sound Enhancer with 10 presets, instrument-family FX presets for brass, strings, bass, woodwinds and percussion, spread-out panning, and new spooky, monster, battle, cozy and relaxing ambient pad themes. Visitors listen to 41 new audio examples, including big dice rolls, and find the Windows download link.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1220;--panel:#181c2e;--line:#2a3150;--ink:#e2e8f0;--dim:#9aa3c2;--arp:#4fd1c5;--chord:#b794f4;--rec:#fee440;--mel:#4cf08a;--bass:#c46cf5;--pads:#8f9cf5;--drums:#ff9a52}
+:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(34px,5vw,52px)/1.05 Cinzel,Inter,sans-serif;margin:0 0 12px;color:var(--arp)}
+h2{font:700 clamp(24px,3vw,32px)/1.1 Cinzel,Inter,sans-serif;margin:0 0 18px}
+p{margin:0 0 14px;max-width:68ch}
+.lede{font-size:18px;color:var(--ink)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(20px,3vw,40px);align-items:center}
+.hero img{width:100%;max-width:100%;border-radius:10px;border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.45);display:block}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:8px;font-weight:600;text-decoration:none;color:#08121a;background:var(--arp)}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:focus-visible{outline:3px solid var(--chord);outline-offset:2px}
+.small{font-size:14px;color:var(--dim)}
+.tracks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+.track{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.track h3{margin:0;font:600 17px/1.3 Cinzel,Inter,sans-serif}
+.track p{margin:0;color:var(--dim);font-size:15px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:13px;padding:2px 8px;border-radius:999px;border:1px solid currentColor}
+.t-mel{color:var(--mel)}.t-bass{color:var(--bass)}.t-arp{color:var(--arp)}.t-chord{color:var(--chord)}.t-rec{color:var(--rec)}.t-cnt{color:var(--pads)}.t-drums{color:var(--drums)}.t-syn{color:var(--dim)}
+audio{width:100%;height:40px}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.mode{border-top:4px solid var(--c);padding-top:12px}
+.mode b{display:block;font:700 18px/1.2 Cinzel,Inter,sans-serif;margin-bottom:4px}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:10px;max-width:760px}
+.steps li{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+code{background:#0b0e19;border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:14px;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line)}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<section class="band">
+  <div class="wrap hero">
+    <div>
+      <h1>Chordpeggio</h1>
+      <p class="small" style="letter-spacing:.12em;text-transform:uppercase;color:var(--chord)">v11 · Rhythm &amp; Harmony buttons on every track · Sound Enhancer on the master · Instrument-family FX presets · Spooky, monster, battle, cozy &amp; ambient themes</p>
+      <p class="lede">A melody, counter-melody, arpeggio, chord, bass and drum sequencer for symphonic, medieval and RPG game music. Hold one key and a whole little orchestra plays: a horn theme with a cello answering it, a harp arpeggio, string chords, a bass and a battle drum kit, each on its own sound and MIDI channel. v11 gives every track a Rhythm button (gallop, ostinato, jig, march, heartbeat and 15 more) and a Harmony button (3rds, 6ths, power 5ths, octaves, a choir), puts a one-knob Sound Enhancer with 10 presets on the master, spreads the tracks across the stereo field, and adds mummy tombs, witch huts, graveyards, haunted forests, headless horsemen, treants, gorgons, knights, barbarians, faerie forests, wizard cottages, magical libraries and relaxing ambient pads.</p>
+      <p class="small">VST3 + Standalone · Windows x64 · 168 melodies · 51 counter lines · 356 arps · 316 progressions · 111 bass lines · 116 drum grooves · 269 level-matched sounds · 287 SoundFont instruments · 31 FX presets · 374 factory presets</p>
+      <div class="cta">
+        <a class="btn" href="https://github.com/Culdsteve/Chordpeggio/releases/download/windows-build/Chordpeggio-Windows-x64.zip">Download for Windows (zip)</a>
+        <a class="btn alt" href="https://github.com/Culdsteve/Chordpeggio/tree/claude/peaceful-cannon-vi6dvc">Source on GitHub</a>
+      </div>
+      <p class="small" style="margin-top:12px">Built with Visual Studio by GitHub Actions, straight from the public source. The zip also contains these MP3s and the GeneralUser GS SoundFont.</p>
+    </div>
+    <img src="site/screenshot.png" alt="Chordpeggio v11 window: every track has Rhythm and Harmony buttons, and the Mixer tab shows the master Sound Enhancer, spread-out pans, the clean-up EQ and compressor">
+  </div>
+</section>
+
+<section class="band" style="background:#131729">
+  <div class="wrap">
+    <h2>Audio examples</h2>
+    <p class="small">All new for v11, rendered by the real plugin from its factory presets: the new themes, the relaxing ambient pads, the Rhythm and Harmony buttons, the Sound Enhancer (with an off/on comparison), and six untouched rolls of the big ROLL ALL dice. Each lists its sounds, which tracks use Rhythm or Harmony, and the enhancer preset.</p>
+    <div class="tracks" id="tracks"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>New in v11: Rhythm &amp; Harmony buttons, a Sound Enhancer, new themes</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--chord)"><b>Rhythm button</b>On every pitched track. Turn it on and the track's notes play in a rhythm: Straight 8ths and 16ths, Pulsing Quarters, Gallop, Reverse Gallop, Dotted, Triplets, Shuffle, Tresillo, Cinematic Ostinato, Syncopated, Offbeats, March, Waltz, Jig 6/8, Heartbeat, Battle Charge, Half-Note Swells, Sparkle 32nds, Habanera.</div>
+      <div class="mode" style="--c:var(--mel)"><b>Harmony button</b>Every note gets harmony in the key: 3rd above or below, 6th below, a triad, octave up or down, power 5th, the chord tone above, a choir (3rd up + 6th down) or a 10th below.</div>
+      <div class="mode" style="--c:var(--arp)"><b>Sound Enhancer</b>A one-knob master polish in the Mixer: 3-band compression, saturation, stereo width and air. 10 presets: Polish, Warm &amp; Full, Bright &amp; Clear, Punchy, Wide Cinematic, Epic Loud, Soft Ambient, Vintage Tape, Dungeon Depth, Crystal Shimmer.</div>
+      <div class="mode" style="--c:var(--bass)"><b>Instrument-family FX</b>13 new FX presets with the EQ and effects those instruments want: Brass Section, Brass Fanfare, Low Brass, Strings Section, Strings Lush, Pizzicato, Bass Tight, Deep Orchestral Bass, Woodwinds Breath and Pastoral, Percussion Punch, Big Room Drums, Timpani &amp; Toms. Auto picks the right one.</div>
+      <div class="mode" style="--c:var(--drums)"><b>Spread out</b>Tracks start panned apart: Arp and Counter right, Chords and Melody left, Bass and Drums centre.</div>
+      <div class="mode" style="--c:var(--rec)"><b>New themes</b>Mummy's Tomb, Witch's Hut, Graveyard at Midnight, Haunted Forest, Headless Horseman Chase, Swamp Creature, Oaken Treant, Scary Gorgon, Trumpeting Charge, Barbarian Battle, Noble Knight, Faerie Forest, Wizard's Cottage, Magical Library.</div>
+      <div class="mode" style="--c:var(--pads)"><b>Relaxing ambient pads</b>9 ambient scenes built on soft pads (Calm Horizon, Floating Isles, Mist over the Lake, Evening Bells, Sleepy Meadow, Moonbeam Drift, Lantern Festival, Ancient Grove, Shimmering Shallows) and 8 new pads.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Bigger dice</b>ROLL ALL now sometimes turns on Rhythm or Harmony and picks a Sound Enhancer preset. Plus 16 melodies, 15 bass lines, 6 counters, 20 arps, 20 progressions and 14 drum grooves.</div>
+    </div>
+    <h2 style="margin-top:36px">New in v10: SoundFonts, FX on every track, softer harps and bells</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--arp)"><b>Softer plucks &amp; bells</b>Harps, lutes, dulcimers, harpsichords, celestas, glockenspiels, chimes and music boxes are quieter and less shrill: a darker attack, gentler bell partials, and level matching by their loudest moment.</div>
+      <div class="mode" style="--c:var(--mel)"><b>SoundFont player</b>Any track can play from a General MIDI SoundFont. GeneralUser GS (free for commercial use) is bundled: harps, strings, brass, woodwinds, choirs, organs and 13 drum kits. Auto picks the instrument that matches the sound, or choose any of 128, or load your own .sf2.</div>
+      <div class="mode" style="--c:var(--chord)"><b>FX on every track</b>EQ (low/high cut, low/mid/high), Unison (1-4 voices), Chorus, tempo-synced ping-pong Delay and Reverb on Melody, Arp, Chord, Bass, Counter, Drums and Record, with 18 FX presets.</div>
+      <div class="mode" style="--c:var(--drums)"><b>Medieval war drums</b>The taiko is gone: a Medieval War Drum, Medieval Field Snare and Concert Timpani make up the new Medieval War Drums kit.</div>
+      <div class="mode" style="--c:var(--bass)"><b>25 SoundFont + FX presets</b>Harp by the fountain, royal brass hall, tavern night live, timpani siege, cathedral choir, dungeon echo harp, ghostly unison, wide unison synth pad...</div>
+    </div>
+    <h2 style="margin-top:36px">New in v9: pattern squares, pattern order, a huge fantasy library</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--mel)"><b>Pattern squares 1 2 3 4</b>Click a number to see and edit that pattern. Pattern 1 is always the generated one: Gen, presets and Import write it. Patterns 2-4 grow from it until you edit them, then they keep your notes.</div>
+      <div class="mode" style="--c:var(--arp)"><b>Var per pattern</b>The Var switch belongs to the pattern shown, so pattern 1 can vary while pattern 2 always plays as written.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Pattern order</b>Type 1 2 1 3 in a section's Order box and its patterns play in that order, then repeat. Exports follow it.</div>
+      <div class="mode" style="--c:var(--pads)"><b>Rest &amp; respite</b>Soft pads with a simple arpeggio floating above: healing fountains, inns at twilight, save crystals, peaceful weapon shops.</div>
+      <div class="mode" style="--c:var(--drums)"><b>Monsters &amp; undead</b>Intros for lizardmen, golems, werewolves, cyclopes, trolls and harpies; spooky themes for ghouls, ghasts, wights and skeleton warriors.</div>
+      <div class="mode" style="--c:var(--bass)"><b>Fanfares, taverns, battle prep</b>Brass-heavy royal fanfares, tavern reels and waltzes, and tough low-strings ostinatos for getting ready for battle.</div>
+      <div class="mode" style="--c:var(--mel)"><b>Elven, baroque, shops</b>Elven flutes over pads or strings, harpsichord preludes and gavottes, item, potion and weapon shops.</div>
+      <div class="mode" style="--c:var(--rec)"><b>69 new sounds</b>16 synth pads, 15 fantasy instruments (Moon Harp, Dragonbone Flute, Wyrm Cello, Titan Hammer Harp...) and effects: bubbling creek, magical aura, mysterious light, sirens singing, werewolf howl, golem footsteps.</div>
+    </div>
+    <h2 style="margin-top:36px">New in v8: phrases that breathe, sounds that stay put</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--mel)"><b>Gen breathes</b>Generated melodies, counters, bass lines and arps sometimes come in a beat late or at bar 2, and sometimes stop early or rest through the last bar. Chords can end short; drums can break before the loop.</div>
+      <div class="mode" style="--c:var(--arp)"><b>One section at a time</b>Picking a sound or VST in a section changes only that section. Its menu also offers "Use the shared VST", and Edit opens that section's own synth.</div>
+    </div>
+    <h2 style="margin-top:36px">New in v7: counter melodies, chord styles, Thru and Follow anything</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--pads)"><b>Counter</b>A second melody that answers the first. Against Melody mode plays under the melody and steps away from any clashing note. 34 counterlines, from heroic descants to requiem lines.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Chord styles</b>Chords, Pad (held to the next chord), Root, Third, Fifth, Top Note or Power: the Chord section can be a pad or a single-note line.</div>
+      <div class="mode" style="--c:var(--arp)"><b>3 variations</b>Var plays the original once, then variation 1, 2, 3, 1, 2, 3… Every pattern gets its own variations, and the grid shows the notes that are playing.</div>
+      <div class="mode" style="--c:var(--bass)"><b>Bass behaviour</b>Turns any section into a bass: low, one note at a time, downbeats leaning in.</div>
+      <div class="mode" style="--c:var(--mel)"><b>Thru anything</b>Pick what plays through what: Melody through the Arp, the Chords harmonizing the Melody, the Counter through the Bass, or All through one section.</div>
+      <div class="mode" style="--c:var(--rec)"><b>Follow anything</b>Pick who follows: All, or one section, e.g. the Melody follows the Chords. Every pattern and variation moves with it.</div>
+      <div class="mode" style="--c:var(--drums)"><b>Octave, volume</b>Octave after Key moves the whole band and every export. The first knob of each section is now its volume.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Where you left it</b>The app reopens with your last session. Saving and exporting stop playback. The battle drums and percussion presets are now 50 Drums grooves.</div>
+    </div>
+    <h2 style="margin-top:36px">New in v6: pads, drums, patterns and real-player behaviour</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--pads)"><b>Pads</b>Rows are tones of the current chord (root, third, fifth and up), so pads follow the progression. 31 presets: sustained, swells, pulsing, rhythmic, royal, battle, ambient.</div>
+      <div class="mode" style="--c:var(--drums)"><b>Drums</b>Kick, snare, toms, hats, tambourine, crash and ride as General MIDI drums on channel 10. 39 grooves and 5 built-in kits: Orchestral Battle, Medieval War Drums, Medieval Folk, Marching Army, Dungeon.</div>
+      <div class="mode" style="--c:var(--mel)"><b>Pat 1–4</b>Each loop moves on to the next pattern: new sequences in the scale that fit the first one. Drums get new grooves. Longer melodic lines from one idea.</div>
+      <div class="mode" style="--c:var(--arp)"><b>Var</b>Original, variation, original, variation… A new ending every other loop (or a drum fill), so loops stop sounding repetitive.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Behavior</b>Strings, Brass, Woodwinds or Drums/Perc: legato swells, tongued accents, one breath at a time, flams. Notes stay in range, and CC1/CC11 expression goes to your VST.</div>
+      <div class="mode" style="--c:var(--bass)"><b>Thru &amp; Follow</b>Thru sends the chords through the Arp, Melody, Bass, Pads or all of them. Follow makes every section follow a leader's rhythm, harmony or both. Both are off by default.</div>
+      <div class="mode" style="--c:var(--rec)"><b>Record tab, templates</b>Record is a tab with more room. Templates bring back every section's VST with its preset. Exports render in the background, so playback never stops.</div>
+      <div class="mode" style="--c:var(--drums)"><b>Orchestra scenes</b>13 new factory scenes with Pads, Drums, patterns and behaviours, including Follow the Drums and Chords Thru Everything. ROLL ALL rolls Pads and Drums too.</div>
+    </div>
+    <h2 style="margin-top:36px">New in v5: mixer, a VST per section, undo</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--rec)"><b>No more stuck notes</b>Note-offs always leave on the channel the note started on, and same-time events keep their order. Releasing the key stops everything it started, with Latch off. A fuzz test checks thousands of random blocks.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Mixer &amp; master</b>A fader, pan, mute, solo and meter for every section. The master section has Rumble and Hiss filters, Low, Mud, Presence and Air EQ, Width, a compressor and a look-ahead limiter, plus presets.</div>
+      <div class="mode" style="--c:var(--arp)"><b>A VST per section</b>Load a different instrument into Melody, Arp, Chord and Bass, open each editor, and get them all back when the session loads. ROLL ALL keeps your VSTs.</div>
+      <div class="mode" style="--c:var(--mel)"><b>Record each section</b>Recorded notes remember their section, so playback uses each section's own instrument. A current / total timer shows where you are.</div>
+      <div class="mode" style="--c:var(--bass)"><b>Song MIDI &amp; stems</b>One multi-track MIDI file for the whole song, or a MIDI and a WAV file per section.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Knobs you can see</b>Lower Density and dropped notes turn into dashed ghosts, and higher Density adds dashed "+" fills. Rests, Length, accents, velocity and Octave/Range all show in the grid exactly as they will play.</div>
+      <div class="mode" style="--c:var(--rec)"><b>Undo, redo, bars</b>Undo and Redo buttons (Ctrl+Z / Ctrl+Y), Bars − / + for every section at once, and up to 16 bars.</div>
+      <div class="mode" style="--c:var(--arp)"><b>Balanced &amp; bigger</b>The loud sounds are quieter: all 186 are level-matched. Plus about 220 new arps, progressions, melodies, bass lines, sounds and factory scenes.</div>
+    </div>
+    <h2 style="margin-top:36px">New in v4: melody, bass, dice and the dungeon</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--mel)"><b>Melody sequencer</b>88 melodies whose rows are scale degrees, so they fit any key. Chord Snap keeps beat notes on the chord. Heroic, royal, battle, dungeon, undead, treasure, spells, laments.</div>
+      <div class="mode" style="--c:var(--bass)"><b>Bass sequencer</b>74 bass lines that follow the chord root: pedals, marches, gallops, battle ostinatos, plus battle-drum and percussion patterns for taiko, war toms and timpani.</div>
+      <div class="mode" style="--c:var(--rec)"><b>Dice</b>A small die on every sequencer rolls a preset, a fitting sound and settings. ROLL ALL rolls a key, a tempo and the whole band.</div>
+      <div class="mode" style="--c:var(--arp)"><b>Dungeon pack</b>96 new sounds (dungeon pads, monster, undead, treasure and spell effects, royal brass, drums) and 126 new factory presets.</div>
+      <div class="mode" style="--c:var(--mel)"><b>New knobs</b>Length (fixed or random), Rests, Accents, Range, Density up to 200 %, Seed and a MIDI channel on every sequencer.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Workflow</b>Chord Notes view, Ctrl+wheel and +/- zoom, "Style - Key Scale - BPM" file names, PLAY keeps running on preset change, crash-safe VST scanning.</div>
+    </div>
+    <h2 style="margin-top:36px">New in v3: cutscenes, ambience and magic</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--chord)"><b>Cutscene &amp; ambient</b>12 slow pads and swells (Cutscene Strings Swell, Misty Vale, Starlit Sky, Memory Flashback, Underworld Drone…), 12 ambient arps and 14 cutscene progressions: Prologue, Flashback, The Gods Awaken, Credits Roll…</div>
+      <div class="mode" style="--c:var(--arp)"><b>Magic sound effects</b>15 FX sounds (Spell Cast, Fairy Sparkle, Healing Light, Portal Swirl, Fireball, Thunder Strike, Level Up…) with 14 Magic FX arps and 6 Magic &amp; Mystery progressions.</div>
+      <div class="mode" style="--c:var(--rec)"><b>Pitch envelope</b>A new synth control that bends each note in from up to ±4 octaves, for swoops, zaps, risers and falling thunder.</div>
+      <div class="mode" style="--c:var(--chord)"><b>18 new factory presets</b>In their own menu sections: Cutscene, Ambient and Magic FX. Hold one key to fire a spell.</div>
+    </div>
+    <h2 style="margin-top:36px">New in v2</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--arp)"><b>Invert</b>On the Arp, bar 1 becomes the motif and later bars get random inversions of it. On the Chords, the first chord stays and the rest get smooth-voice-leading inversions (Dm/F, Bb/D…).</div>
+      <div class="mode" style="--c:var(--chord)"><b>Vary</b>Makes a variation of the current sequence: neighbour and passing notes on the arp; third-relation substitutes, passing chords and pickups on the chords.</div>
+      <div class="mode" style="--c:var(--rec)"><b>Bar select</b>Click a bar above any grid. From then on, edits, presets, Generate, Invert, Vary and Clear only change that bar.</div>
+      <div class="mode" style="--c:var(--arp)"><b>Fantasy library</b>139 arps (harp, lute, ostinato, fanfare, jig…) and 126 modal progressions. Each progression sets its mode and orchestral rhythm. No pop, jazz, blues or swing.</div>
+    </div>
+    <h2 style="margin-top:36px">How the sections play together</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--arp)"><b>Arp only</b>Arpeggiates the notes you hold.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Chord only</b>Plays the progression in its mode, rooted on the lowest key you hold.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Both, Thru Arp</b>Each chord becomes the arp's notes, so the progression plays through the arp. Thru can send it through Melody, Bass, Pads or all of them instead.</div>
+      <div class="mode" style="--c:var(--drums)"><b>Follow</b>Pick a leader: the others play on its rhythm, move with its harmony, or both.</div>
+      <div class="mode" style="--c:var(--rec)"><b>Record</b>Captures what you hear, quantized and in key, ready to drag into your DAW.</div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="background:#131729">
+  <div class="wrap">
+    <h2>Install</h2>
+    <ol class="steps">
+      <li>Unzip <code>Chordpeggio-Windows-x64.zip</code>.</li>
+      <li>Copy the whole <code>Chordpeggio.vst3</code> folder to <code>C:\Program Files\Common Files\VST3\</code>. It contains <code>ChordpeggioScanner.exe</code>, which scans your VSTs safely.</li>
+      <li>Rescan plug-ins in your DAW and add Chordpeggio to an instrument track. Or run <code>Chordpeggio.exe</code> on its own.</li>
+      <li>Hold a chord, or press <b>PLAY</b> in the top bar to hear it without a keyboard.</li>
+    </ol>
+    <p class="small" style="margin-top:14px">Separate MIDI channels in FL Studio: set each section's MIDI Ch, leave Thru off for separate chords, Drums are on channel 10, set a MIDI output port in the wrapper settings, and the same input port on the instruments that should play.</p>
+    <p class="small" style="margin-top:14px">The files are not code-signed, so Windows SmartScreen may ask you to confirm (More info → Run anyway).</p>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap small">Chordpeggio v11 · JUCE 8 · SoundFont playback by TinySoundFont (MIT) · GeneralUser GS by S. Christian Collins · built from the spec in PROMPT.md</div></footer>
+
+<script>
+{
+  const tracks = [
+    [
+        "01_spooky_mummys_tomb",
+        "Mummy's Tomb",
+        "Oboe · FX Mummy Sand Wind · Spiccato Strings · Desert Tomb Pad · Melody Harmony: 6th Below · Enhancer: Dungeon Depth 50%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Spooky"
+    ],
+    [
+        "02_spooky_witchs_hut",
+        "Witch's Hut",
+        "Glass Harmonica · Bassoon · Celesta · Witchlight Pad · Arp Harmony: Octave Down · Enhancer: Vintage Tape 45%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Spooky"
+    ],
+    [
+        "03_spooky_graveyard_at_midnight",
+        "Graveyard at Midnight",
+        "Sirens Choir · Cello &amp; Bass Section · Tubular Bells · Undead Choir · Enhancer: Dungeon Depth 45%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Spooky"
+    ],
+    [
+        "04_spooky_haunted_forest",
+        "Haunted Forest",
+        "Elven Alto Flute · Glass Harmonica · Ghostly Whispers · Sub Drone Bass · Melody Harmony: 3rd Below · Enhancer: Dungeon Depth 40%",
+        [
+            "mel",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Spooky"
+    ],
+    [
+        "05_spooky_headless_horseman_chase",
+        "Headless Horseman Chase",
+        "Solo Violin · FX Galloping Horse · Spiccato Strings · Tremolo Strings · Chord Rhythm: Gallop · Enhancer: Punchy 50%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Spooky"
+    ],
+    [
+        "06_monster_intro_swamp_creature",
+        "Swamp Creature",
+        "Bassoon Reedy · Marimba · Swamp Mist Pad · Contrabass Pizzicato · Melody Harmony: Octave Down · Enhancer: Dungeon Depth 55%",
+        [
+            "mel",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Monster intro"
+    ],
+    [
+        "07_monster_intro_oaken_treant",
+        "Oaken Treant",
+        "Wyrm Cello · Kantele · Ancient Oak Pad · Cello &amp; Bass Section · Melody Harmony: Octave Down · Enhancer: Wide Cinematic 50%",
+        [
+            "mel",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Monster intro"
+    ],
+    [
+        "08_monster_intro_scary_gorgon",
+        "Scary Gorgon",
+        "Oboe · FX Gorgon Hiss · Glass Harmonica · Dark Matter Pad · Chord Rhythm: Tresillo 3+3+2 · Enhancer: Dungeon Depth 50%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Monster intro"
+    ],
+    [
+        "09_battle_trumpeting_charge",
+        "Trumpeting Charge",
+        "Fanfare Trumpets Bright · French Horns · Royal Brass Ensemble · Brass Swell · Melody Harmony: 3rd Above · Enhancer: Epic Loud 50%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Battle"
+    ],
+    [
+        "10_battle_barbarian_battle",
+        "Barbarian Battle",
+        "War Horns · Low Brass · Epic Brass Stabs · Tuba · Melody Harmony: 5th Above (Power); Chord Rhythm: Battle Charge · Enhancer: Epic Loud 60%",
+        [
+            "mel",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Battle"
+    ],
+    [
+        "11_royal_noble_knight",
+        "Noble Knight",
+        "French Horns · Imperial Trombones · String Ensemble · Royal Brass Ensemble · Melody Harmony: 3rd Above; Chord Rhythm: March · Enhancer: Wide Cinematic 50%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Royal"
+    ],
+    [
+        "12_elven_faerie_forest",
+        "Faerie Forest",
+        "Faerie Ocarina · Elven Alto Flute · Celesta · Faerie Glow Pad · Enhancer: Crystal Shimmer 45%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Elven"
+    ],
+    [
+        "13_cozy_wizards_cottage",
+        "Wizard's Cottage",
+        "Elven Flute · Bassoon · Bard's Lute Bright · Hearthfire Pad · Enhancer: Warm & Full 50%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Cozy"
+    ],
+    [
+        "14_cozy_magical_library",
+        "Magical Library",
+        "Celesta · Hall Strings Soft · Music Box · Library Dust Pad · Enhancer: Soft Ambient 50%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Cozy"
+    ],
+    [
+        "15_ambient_calm_horizon",
+        "Calm Horizon",
+        "Concert Harp · Calm Horizon Pad · Enhancer: Soft Ambient 50%",
+        [
+            "arp",
+            "chord"
+        ],
+        "Relaxing ambient pads"
+    ],
+    [
+        "16_ambient_floating_isles",
+        "Floating Isles",
+        "Elven Alto Flute · Crystal Lyre · Faerie Glow Pad · Enhancer: Soft Ambient 50%",
+        [
+            "mel",
+            "arp",
+            "chord"
+        ],
+        "Relaxing ambient pads"
+    ],
+    [
+        "17_ambient_mist_over_the_lake",
+        "Mist over the Lake",
+        "Kantele · PWM Dusk Pad · Enhancer: Soft Ambient 45%",
+        [
+            "arp",
+            "chord"
+        ],
+        "Relaxing ambient pads"
+    ],
+    [
+        "18_ambient_evening_bells",
+        "Evening Bells",
+        "Spirit Bells · Hearthfire Pad · Enhancer: Soft Ambient 40%",
+        [
+            "arp",
+            "chord"
+        ],
+        "Relaxing ambient pads"
+    ],
+    [
+        "19_ambient_sleepy_meadow",
+        "Sleepy Meadow",
+        "Hall Strings Soft · Fairy Dulcimer · Sunbeam Pad · Enhancer: Soft Ambient 45%",
+        [
+            "cnt",
+            "arp",
+            "chord"
+        ],
+        "Relaxing ambient pads"
+    ],
+    [
+        "20_ambient_moonbeam_drift",
+        "Moonbeam Drift",
+        "Moon Harp · Witchlight Pad · Enhancer: Soft Ambient 50%",
+        [
+            "arp",
+            "chord"
+        ],
+        "Relaxing ambient pads"
+    ],
+    [
+        "21_ambient_lantern_festival",
+        "Lantern Festival",
+        "Faerie Ocarina · Celesta · Library Dust Pad · Melody Harmony: 3rd Below · Enhancer: Crystal Shimmer 40%",
+        [
+            "mel",
+            "arp",
+            "chord"
+        ],
+        "Relaxing ambient pads"
+    ],
+    [
+        "22_ambient_ancient_grove",
+        "Ancient Grove",
+        "Kantele · Ancient Oak Pad · Sub Drone Bass · Enhancer: Soft Ambient 50%",
+        [
+            "arp",
+            "chord",
+            "bass"
+        ],
+        "Relaxing ambient pads"
+    ],
+    [
+        "23_ambient_shimmering_shallows",
+        "Shimmering Shallows",
+        "Rune Kalimba · Shimmer Pad · Chord Rhythm: Half-Note Swells · Enhancer: Crystal Shimmer 40%",
+        [
+            "arp",
+            "chord"
+        ],
+        "Relaxing ambient pads"
+    ],
+    [
+        "24_rhythm_gallop_low_strings",
+        "Gallop Low Strings",
+        "Low Strings · Cello Ostinato Marcato · Low Strings Ominous · Cello &amp; Bass Section · Chord Rhythm: Gallop · Enhancer: Punchy 50%",
+        [
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Rhythm button"
+    ],
+    [
+        "25_rhythm_cinematic_ostinato_pad",
+        "Cinematic Ostinato Pad",
+        "Celesta · Starfall Pad · Chord Rhythm: Cinematic Ostinato · Enhancer: Wide Cinematic 50%",
+        [
+            "arp",
+            "chord"
+        ],
+        "Rhythm button"
+    ],
+    [
+        "26_rhythm_tavern_jig_chords",
+        "Tavern Jig Chords",
+        "Tavern Fiddle · Bard's Lute Bright · Tavern Accordion · Contrabass Pizzicato · Chord Rhythm: Jig 6/8 · Enhancer: Warm & Full 45%",
+        [
+            "mel",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Rhythm button"
+    ],
+    [
+        "27_rhythm_heartbeat_dread",
+        "Heartbeat Dread",
+        "FX Ghoul Moan · Music Box · Dark Matter Pad · Chord Rhythm: Heartbeat · Enhancer: Dungeon Depth 50%",
+        [
+            "cnt",
+            "arp",
+            "chord"
+        ],
+        "Rhythm button"
+    ],
+    [
+        "28_harmony_twin_flutes_in_3rds",
+        "Twin Flutes in 3rds",
+        "Elven Alto Flute · Hall Strings Soft · Moon Harp · Elysian Fields Pad · Melody Harmony: 3rd Above · Enhancer: Crystal Shimmer 40%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord"
+        ],
+        "Harmony button"
+    ],
+    [
+        "29_harmony_choir_of_3rds_and_6ths",
+        "Choir of 3rds and 6ths",
+        "Boy Soprano · Celestial Choir Pad · Concert Harp · Velvet Twilight Pad · Melody Harmony: Choir (3rd Up + 6th Down) · Enhancer: Wide Cinematic 45%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Harmony button"
+    ],
+    [
+        "30_harmony_power_fifths_brass",
+        "Power Fifths Brass",
+        "Fanfare Trumpets Bright · Imperial Trombones · Royal Brass Ensemble · Brass Swell · Melody Harmony: 5th Above (Power); Counter Harmony: Octave Down · Enhancer: Epic Loud 50%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Harmony button"
+    ],
+    [
+        "31_harmony_chord_tone_arp",
+        "Chord Tone Arp",
+        "Moon Harp · Fountain Mist Pad · Arp Harmony: Chord Tone Above · Enhancer: Soft Ambient 50%",
+        [
+            "arp",
+            "chord"
+        ],
+        "Harmony button"
+    ],
+    [
+        "32_enhancer_off",
+        "Enhancer off (compare)",
+        "Trumpeting Charge with the master Sound Enhancer switched off, to compare — Fanfare Trumpets Bright · French Horns · Royal Brass Ensemble · Brass Swell · Melody Harmony: 3rd Above · Enhancer off",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Sound Enhancer"
+    ],
+    [
+        "33_enhancer_epic_loud",
+        "Enhancer: Epic Loud",
+        "The same Trumpeting Charge through the Sound Enhancer's Epic Loud preset — Fanfare Trumpets Bright · French Horns · Royal Brass Ensemble · Brass Swell · Melody Harmony: 3rd Above · Enhancer: Epic Loud 80%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Sound Enhancer"
+    ],
+    [
+        "34_enhancer_wide_cinematic",
+        "Enhancer: Wide Cinematic",
+        "Calm Horizon through the Sound Enhancer's Wide Cinematic preset — Concert Harp · Calm Horizon Pad · Enhancer: Wide Cinematic 80%",
+        [
+            "arp",
+            "chord"
+        ],
+        "Sound Enhancer"
+    ],
+    [
+        "35_enhancer_dungeon_depth",
+        "Enhancer: Dungeon Depth",
+        "Graveyard at Midnight through the Sound Enhancer's Dungeon Depth preset — Sirens Choir · Cello &amp; Bass Section · Tubular Bells · Undead Choir · Enhancer: Dungeon Depth 80%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Sound Enhancer"
+    ],
+    [
+        "36_big_dice_roll_3",
+        "Big dice roll #3",
+        "ROLL ALL, untouched: F# Harmonic Minor, 139 BPM - Imperial March / Imperial Trombones — Low Brass · Oboe · Fireside Piano · Imperial Trombones · Arp Harmony: 6th Below · Enhancer: Punchy 36%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Big dice"
+    ],
+    [
+        "37_big_dice_roll_17",
+        "Big dice roll #17",
+        "ROLL ALL, untouched: Eb Locrian, 126 BPM - Eldritch Horror / Ancient Ruins Pad — Bassoon Reedy · Elven Flute · Pizzicato · Ancient Ruins Pad · Melody Harmony: Octave Down · Enhancer: Punchy 39%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Big dice"
+    ],
+    [
+        "38_big_dice_roll_42",
+        "Big dice roll #42",
+        "ROLL ALL, untouched: E Natural Minor, 78 BPM - Charge of the Knights / Ethereal Choir — French Horns · Bassoon · Low Strings Ominous · Ethereal Choir · Melody Harmony: 3rd Above; Arp Harmony: 3rd Above · Enhancer: Dungeon Depth 33%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Big dice"
+    ],
+    [
+        "39_big_dice_roll_77",
+        "Big dice roll #77",
+        "ROLL ALL, untouched: B Major, 115 BPM - Oath of the Paladin / Pizzicato — Oboe · Boy Soprano · Pizzicato · Pizzicato · Bass Rhythm: Tresillo 3+3+2 · Enhancer: Warm & Full 42%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Big dice"
+    ],
+    [
+        "40_big_dice_roll_123",
+        "Big dice roll #123",
+        "ROLL ALL, untouched: Ab Dorian, 110 BPM - Ancient Relic / Velvet Twilight Pad — Monks' Chant · Baroque Recorder · Hammered Dulcimer · Velvet Twilight Pad · Chord Rhythm: Straight 16ths · Enhancer: Bright & Clear 33%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Big dice"
+    ],
+    [
+        "41_big_dice_roll_2026",
+        "Big dice roll #2026",
+        "ROLL ALL, untouched: D Natural Minor, 99 BPM - Clash of Titans / Sirens Choir — Baroque Strings · Solo Cello Expressive · Marimba · Sirens Choir · Chord Rhythm: Battle Charge · Enhancer: Epic Loud 39%",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Big dice"
+    ]
+];
+  const label = { mel: "Melody", arp: "Arp", chord: "Chord", bass: "Bass", rec: "Record", cnt: "Counter", drums: "Drums" };
+  document.getElementById("tracks").innerHTML = tracks.map(([file, title, desc, tags, synth]) => `
+    <article class="track">
+      <h3>${title}</h3>
+      <p>${desc}</p>
+      <div class="tags">${tags.map(t => `<span class="tag t-${t}">${label[t]}</span>`).join("")}<span class="tag t-syn">${synth}</span></div>
+      <audio controls preload="none" src="audio/${file}.mp3" aria-label="${title}"></audio>
+    </article>`).join("");
+  // only one example plays at a time
+  document.addEventListener("play", e => {
+    for (const a of document.querySelectorAll("audio")) if (a !== e.target) a.pause();
+  }, true);
+}
+</script>
+</body>
+</html>

@@ -401,6 +401,7 @@ static const std::vector<SynthPreset>& rawSynthPresets()
 #include "SynthPresetsExtra.inc"
 #include "SynthPresetsV5.inc"
 #include "SynthPresetsV9.inc"
+#include "SynthPresetsV11.inc"
         regroupByCategory (v);
         tameBrightSounds (v);
         return v;

@@ -12,6 +12,52 @@ own VST3 orchestral libraries, and records everything you hear.
 
 The full build spec is in [`PROMPT.md`](PROMPT.md).
 
+## What's new in v11: Rhythm & Harmony buttons, a Sound Enhancer, and spooky, cozy and ambient themes
+
+**Download:** [Chordpeggio-Windows-x64.zip](https://github.com/Culdsteve/Chordpeggio/releases/download/windows-build/Chordpeggio-Windows-x64.zip)
+· **Listen:** [the audio demo page](https://culdsteve.github.io/Chordpeggio/) (shareable, no sign-in)
+
+- **Rhythm button** on every pitched track (Melody, Arp, Chord, Bass, Counter), with a
+  menu of **20 rhythm types**: Straight 8ths, Straight 16ths, Pulsing Quarters, Gallop,
+  Reverse Gallop, Dotted 8th + 16th, Triplets, Shuffle, Tresillo 3+3+2, Cinematic
+  Ostinato, Syncopated, Offbeats, March, Waltz Oom-Pah-Pah, Jig 6/8, Heartbeat, Battle
+  Charge, Half-Note Swells, Sparkle 32nds, Habanera. The track keeps its notes and plays
+  them in that rhythm (a held chord becomes a gallop, a pad becomes an ostinato).
+- **Harmony button** on the same tracks, with **10 harmony types**: 3rd Above, 3rd Below,
+  6th Below, Triad (3rd + 5th), Octave Up, Octave Down, 5th Above (Power), Chord Tone
+  Above, Choir (3rd Up + 6th Down), 10th Below. Harmony notes stay in the key; chords
+  harmonize only their top note.
+- **Sound Enhancer** on the master (Mixer tab): a one-knob "make it sound better" stage
+  with 3-band compression, saturation, stereo width and an air lift. **10 presets**: Polish,
+  Warm & Full, Bright & Clear, Punchy, Wide Cinematic, Epic Loud, Soft Ambient, Vintage
+  Tape, Dungeon Depth, Crystal Shimmer. *Amount* goes from 0 (nothing) to 100 %. On by
+  default for new sessions (Polish, 40 %); sessions from v10 and older load with it off.
+- **Instrument-family FX presets** (13 new, 31 in all) with the EQ and effects those
+  instruments want: Brass Section, Brass Fanfare Bright, Low Brass Power, Strings Section,
+  Strings Lush, Strings Pizzicato, Bass Tight, Bass Deep Orchestral, Woodwinds Breath,
+  Woodwinds Pastoral, Percussion Punch, Drums Big Room, Timpani & Toms Thunder. *Auto*
+  picks the family preset from each track's instrument.
+- **Panning**: every track already had a pan knob in the Mixer; now they start spread out
+  (Arp 35 % right, Counter 40 % right, Chords 30 % left, Melody 10 % left, Bass and Drums
+  centre).
+- **New themes** (factory presets): Spooky - Mummy's Tomb, Witch's Hut, Graveyard at
+  Midnight, Haunted Forest, Headless Horseman Chase; Monster Intro - Swamp Creature, Oaken
+  Treant, Scary Gorgon; Battle - Trumpeting Charge, Barbarian Battle; Royal - Noble Knight;
+  Elven - Faerie Forest; Cozy - Wizard's Cottage, Magical Library.
+- **Relaxing ambient pads**: Ambient - Calm Horizon, Floating Isles, Mist over the Lake,
+  Evening Bells, Sleepy Meadow, Moonbeam Drift, Lantern Festival, Ancient Grove,
+  Shimmering Shallows, plus 8 new pads (Witchlight, Swamp Mist, Library Dust, Faerie Glow,
+  Hearthfire, Ancient Oak, Desert Tomb, Calm Horizon) and 4 effects (Gorgon Hiss, Mummy
+  Sand Wind, Witch Cauldron, Galloping Horse).
+- **Rhythm and Harmony showcase presets** (Gallop Low Strings, Cinematic Ostinato Pad,
+  Tavern Jig Chords, Heartbeat Dread, Twin Flutes in 3rds, Choir of 3rds and 6ths, Power
+  Fifths Brass, Chord Tone Arp).
+- More lines: 16 melodies, 15 bass lines, 6 counter lines, 20 arps, 20 progressions and 14
+  drum grooves for the new themes.
+- **The big dice** (ROLL ALL) sometimes turns on Rhythm (Chord, Bass) or a safe Harmony
+  (Melody, Counter, Arp) and always picks a Sound Enhancer preset.
+- All-new audio examples (the old ones are deleted), including six untouched big-dice rolls.
+
 ## What's new in v10: SoundFonts, an FX section, and softer harps and bells
 
 **Download:** [Chordpeggio-Windows-x64.zip](https://github.com/Culdsteve/Chordpeggio/releases/download/windows-build/Chordpeggio-Windows-x64.zip)
@@ -443,66 +489,59 @@ With the Chord section off, they follow the chord you hold.
 
 ## Audio examples
 
-All 50 are new for v10 (the older ones were deleted). Each was rendered by `chordpeggio_render`
-with the **SoundFont player** (GeneralUser GS) for the real instruments and the built-in
-synth for synth pads, fantasy instruments and effects, and every track through its own
-**FX** (EQ, Unison, Chorus, Delay, Reverb). The instruments are listed after each line ("SF" =
-from the SoundFont). Each has a multi-track `.mid` file next to it in
-[`docs/audio`](docs/audio), with one track per section (Drums on channel 10), like the
-**Song MIDI** export. They are also in the download zip, in `Audio Examples`.
+**Listen in a browser:** <https://culdsteve.github.io/Chordpeggio/> (a public page you can
+send to anyone).
+
+All 41 are new for v11 (the older ones were deleted). Each was rendered by the real
+plugin (`ChordpeggioSelfTest --preset-demo` / `--dice-demo`) from a factory preset or a roll
+of the big dice, with the SoundFont player, per-track FX, the default spread-out mix and the
+master Sound Enhancer. The line after each name lists its main sounds, which tracks use
+Rhythm or Harmony, and the enhancer preset. They are also in the download zip, in
+`Audio Examples`.
 
 | File | What it shows |
 |------|---------------|
-| `01_sf_concert_harp_soft_harp_and_bells_fx_over_unison_pad.mp3` | **SoundFont harp** (GeneralUser GS) with the *Soft Harp & Bells* FX over a synth pad with **Unison** — *SF Orchestral Harp, Fountain Mist Pad* |
-| `02_fx_unison_4_voices_wide_synth_pad.mp3` | **Unison**: 4 detuned voices spread wide on the Moonlit Saw Pad — *SF Orchestral Harp, Moonlit Saw Pad* |
-| `03_fx_dreamy_delay_harp.mp3` | **Delay**: tempo-synced ping-pong echoes on a SoundFont harp (*Dreamy Delay*) — *SF Orchestral Harp, Glass Choir Pad* |
-| `04_fx_elven_shimmer_chorus_lute.mp3` | **Chorus**: the *Elven Shimmer* FX on a SoundFont lute (nylon guitar) — *SF Nylon Guitar, Elysian Fields Pad* |
-| `05_sf_elven_flute_strings_harp_elven_shimmer.mp3` | SoundFont flute, harp, strings and piccolo, each track with its own FX — *SF Flute, SF Orchestral Harp, SF Fast Strings, SF Piccolo* |
-| `06_fx_cathedral_reverb_choir.mp3` | **Reverb**: the *Cathedral* FX on a SoundFont choir and celesta — *SF Celeste, SF Concert Choir* |
-| `07_fx_dungeon_echo_harp.mp3` | *Dungeon Echo*: a dark EQ, long delay and big reverb on a SoundFont harp — *SF Orchestral Harp, Dungeon Depths* |
-| `08_fx_ghostly_unison_choir.mp3` | *Ghostly*: unison, chorus and reverb on a SoundFont choir over a music box — *SF Music Box, SF Voice Oohs* |
-| `09_sf_celesta_and_glockenspiel_soft_bells.mp3` | SoundFont celesta and glockenspiel, softened by the *Soft Harp & Bells* EQ — *SF Glockenspiel, SF Celeste, SF Slow Strings* |
-| `10_builtin_synth_harp_and_celesta_tamed_v10.mp3` | The **built-in synth** harp and celesta after the v10 fix: quieter and less shrill — *Celesta, Concert Harp, Hall Strings Soft* |
-| `11_builtin_medieval_war_drums_and_timpani_synth_kit.mp3` | The built-in synth's new **Medieval War Drums** kit (war drum, field snare, timpani) in place of the taiko — *SF Cello, SF Slow Strings, SF Double Bass, SF Fast Strings, Medieval War Drums* |
-| `12_respite_healing_fountain_pad_and_arp.mp3` | **Rest & Respite**: *Fountain Ripples* on the new **Moon Harp** over a **Fountain Mist Pad** (*Healing Fountain*, Lydian) — *Moon Harp, Fountain Mist Pad* |
-| `13_respite_inn_at_twilight.mp3` | *Quiet Hearth* elven lute over a **Warm Analog Pad**, for an inn at night — *SF Nylon Guitar, Warm Analog Pad* |
-| `14_respite_peaceful_weapon_shop.mp3` | *Peaceful Weapon Shop* arp on a bright lute, **Soft Square Pad** and a harp bass — *SF Nylon Guitar, Soft Square Pad, SF Orchestral Harp* |
-| `15_respite_save_crystal.mp3` | Save point: *Save Point Glow* on the **Crystal Lyre** over a **Glass Choir Pad** — *Crystal Lyre, Glass Choir Pad* |
-| `16_respite_wishing_well_with_counter.mp3` | *Wishing Well* on **Spirit Bells** over a **Shimmer Pad**, with a **Faerie Ocarina** counter echo — *Spirit Bells, Shimmer Pad, Faerie Ocarina* |
-| `17_respite_temple_garden.mp3` | *Healing Spring* on the **Rune Kalimba** over the **Dreamweaver Pad** (major pentatonic) — *Rune Kalimba, Dreamweaver Pad* |
-| `18_monster_intro_lizardmen_ambush.mp3` | **Monster Intro**: *Lizardman Warcry* on the **Dwarven Horn**, *Lizardmen Drums*; melody order `1 2 1 2` — *Dwarven Horn, SF Fast Strings, SF Slow Strings, SF Double Bass, SF Orchestral* |
-| `19_monster_intro_golem_awakens.mp3` | *The Golem Rises*: **Titan Hammer Harp**, **Imperial Trombones**, power chords and *Golem Footfalls* — *SF Trombone, Titan Hammer Harp, Dark Matter Pad, SF Tuba, SF Orchestral* |
-| `20_monster_intro_werewolf_moonrise.mp3` | *Werewolf Moonrise* spiccato arp in order `1 2 1 3` with Var, **Wyrm Cello** howl melody, *Werewolf Pounce* drums — *Wyrm Cello, SF Fast Strings, SF Tremolo Strings, SF Double Bass, SF Orchestral* |
-| `21_monster_intro_cyclops_rampage.mp3` | *Cyclops Charge* war horns, power-chord brass stabs and *Cyclops Rampage* war drums — *SF French Horns, SF Trombone, SF Brass Section, SF Tuba, SF Orchestral* |
-| `22_spooky_ghoul_feast.mp3` | **Spooky**: *Ghoul's Dance* waltz in 3/4, glass harmonica, castle organ, pizzicato — *SF Bowed Glass, SF Pizzicato Strings, Vampire Castle Organ, SF Pizzicato Strings* |
-| `23_spooky_wight_barrow.mp3` | *Wight's Lament* on the new **Sirens Choir**, tubular bells, undead choir and a funeral toll — *SF Voice Oohs, SF Tubular Bells, Undead Choir, SF Concert Choir, SF Orchestral* |
-| `24_spooky_skeleton_warriors.mp3` | *Bones Rise Again* marimba (order `1 1 2 1`), low strings and *Skeleton Warrior Drums* — *SF Marimba, SF Pizzicato Strings, SF Slow Strings, SF Pizzicato Strings, SF Orchestral* |
-| `25_spooky_ghast_hollow.mp3` | *Ghast Lullaby* music box over the **Dark Matter Pad**, with an **FX Ghoul Moan** counter — *SF Music Box, Dark Matter Pad, FX Ghoul Moan* |
-| `26_fanfare_throne_room_brass.mp3` | **Royal Fanfare**: *Throne Room Herald* on **Fanfare Trumpets Bright**, **Royal Brass Ensemble**, trombone counter, snare roll — *SF Trumpet, SF Brass Section, SF Brass Section, SF Tuba, SF Trombone, SF Orchestral* |
-| `27_fanfare_for_the_crown.mp3` | *Fanfare for the Crown*: trumpets, herald brass, horn echo counter, throne-room timpani — *SF Trumpet, SF Brass Section, SF Brass Section, SF Tuba, SF French Horns, SF Orchestral* |
-| `28_tavern_brewers_reel.mp3` | **Tavern**: *Brewer's Reel* on the **Tavern Fiddle**, **Tavern Accordion** chords, *Mead Hall Thump* — *SF Fiddle, SF Nylon Guitar, SF Accordion, SF Pizzicato Strings, SF Room* |
-| `29_tavern_one_more_round.mp3` | *One More Round* on the accordion, oompah tuba, **Goblin Squeezebox** counter, stomps and claps — *SF Accordion, SF Steel Guitar, SF Fiddle, SF Tuba, Goblin Squeezebox, SF Room* |
-| `30_pre_battle_low_strings_armies_gather.mp3` | **Before the Battle**: *Pre-Battle Cellos* (**Cello Ostinato Marcato**, order `1 1 2 1`), **Low Strings Ominous**, low toms — *SF Cello, SF Slow Strings, SF Double Bass, SF Fast Strings, SF Orchestral* |
-| `31_pre_battle_war_council.mp3` | *Rally the Troops* horn over *War Council* cellos and a **Wyrm Cello** counter — *SF French Horns, SF Cello, SF Slow Strings, SF Double Bass, Wyrm Cello, SF Orchestral* |
-| `32_elven_forest_flute_over_pad.mp3` | **Elven Forest**: *Elvenwood Flute* on the **Elven Alto Flute**, **Moon Harp**, **Elysian Fields Pad**, soft string counter — *SF Flute, Moon Harp, Elysian Fields Pad, SF Slow Strings* |
-| `33_elven_silverbirch_flute_and_strings.mp3` | *Silverbirch Song* on **Sylvan Panpipes** with court strings and a **Forest Piccolo** descant — *Sylvan Panpipes, SF Orchestral Harp, SF Fast Strings, SF Piccolo* |
-| `34_baroque_harpsichord_prelude.mp3` | **Baroque**: *Harpsichord Prelude* on the **Baroque Harpsichord**, *Circle of Fifths Prelude*, walking continuo — *SF Harpsichord, SF Reed Organ, SF Double Bass* |
-| `35_baroque_court_gavotte.mp3` | *Court Gavotte* on the **Baroque Recorder**, Alberti harpsichord, **Baroque Strings**, bassoon continuo — *SF Recorder, SF Harpsichord, SF Fast Strings, SF Double Bass, SF Bassoon* |
-| `36_shop_item_shop.mp3` | **Shops**: *Welcome, Traveler!* on the **Faerie Ocarina**, **Merchant's Music Box**, shop-bell shuffle — *Faerie Ocarina, SF Music Box, Soft Square Pad, SF Pizzicato Strings, SF Room* |
-| `37_shop_potion_seller.mp3` | *Potions and Charms*: clarinet, **Starglass Marimba**, **Wisp Lantern Glass** pad — *SF Clarinet, Starglass Marimba, Wisp Lantern Glass, SF Pizzicato Strings* |
-| `38_shop_weapon_smithy.mp3` | *Blacksmith's Rhythm* lute, hurdy-gurdy drone and the anvil groove — *SF Nylon Guitar, SF Fiddle, SF Pizzicato Strings, SF Room* |
-| `39_synth_pad_dreamweaver.mp3` | **Synth Pads**: **Dreamweaver Pad** under *Starlit Respite* — *Wisp Lantern Glass, Dreamweaver Pad* |
-| `40_synth_pad_moonlit_saw.mp3` | **Moonlit Saw Pad** with *Slow Bloom* crystal chimes — *SF Tinker Bell, Moonlit Saw Pad* |
-| `41_synth_pad_dark_matter.mp3` | **Dark Matter Pad**, dark and wide, with glass harmonica — *SF Bowed Glass, Dark Matter Pad* |
-| `42_synth_pad_sunbeam.mp3` | **Sunbeam Pad** with a *Healing Spring* celesta — *SF Celeste, Sunbeam Pad* |
-| `43_fantasy_instruments_dragonbone_flute.mp3` | **Fantasy Instruments**: the **Dragonbone Flute** over an Elysian pad — *Dragonbone Flute, Elysian Fields Pad* |
-| `44_fantasy_instruments_wyrm_cello_and_moon_harp.mp3` | The **Wyrm Cello** and the **Moon Harp** — *Wyrm Cello, Moon Harp, SF Slow Strings* |
-| `45_fantasy_instruments_titan_hammer_harp.mp3` | The **Titan Hammer Harp** playing *Golem Awakens* over the Dark Matter Pad — *Titan Hammer Harp, Dark Matter Pad* |
-| `46_fantasy_instruments_panpipes_and_zither.mp3` | **Sylvan Panpipes** and the **Elven Zither** — *Sylvan Panpipes, Elven Zither, Glass Choir Pad* |
-| `47_pattern_order_1_2_1_3.mp3` | **Pattern order `1 2 1 3`**: a 2-bar shop melody, pattern 1 returning between patterns 2 and 3 — *Faerie Ocarina, Soft Square Pad, SF Pizzicato Strings* |
-| `48_var_on_pattern_1_only_order_1_2_1_2.mp3` | **Var on pattern 1 only**, order `1 2 1 2`: pattern 1 varies each time, pattern 2 always plays as written — *SF Flute, SF Orchestral Harp, SF Fast Strings* |
-| `49_hand_made_pattern_2_order_1_1_2_1.mp3` | **A hand-made pattern 2**: the arp plays *Item Shop Bounce* three times, then a different hand-drawn pattern 2 (order `1 1 2 1`) — *SF Nylon Guitar, SF Accordion, SF Pizzicato Strings* |
-| `50_record_playback_each_section_its_own_instrument.mp3` | The tavern band recorded, then played back from the Record section alone, each note on its own section's instrument |
+| `01_spooky_mummys_tomb.mp3` | **Spooky: Mummy's Tomb** — Oboe · FX Mummy Sand Wind · Spiccato Strings · Desert Tomb Pad · Melody Harmony: 6th Below · Enhancer: Dungeon Depth 50% |
+| `02_spooky_witchs_hut.mp3` | **Spooky: Witch's Hut** — Glass Harmonica · Bassoon · Celesta · Witchlight Pad · Arp Harmony: Octave Down · Enhancer: Vintage Tape 45% |
+| `03_spooky_graveyard_at_midnight.mp3` | **Spooky: Graveyard at Midnight** — Sirens Choir · Cello & Bass Section · Tubular Bells · Undead Choir · Enhancer: Dungeon Depth 45% |
+| `04_spooky_haunted_forest.mp3` | **Spooky: Haunted Forest** — Elven Alto Flute · Glass Harmonica · Ghostly Whispers · Sub Drone Bass · Melody Harmony: 3rd Below · Enhancer: Dungeon Depth 40% |
+| `05_spooky_headless_horseman_chase.mp3` | **Spooky: Headless Horseman Chase** — Solo Violin · FX Galloping Horse · Spiccato Strings · Tremolo Strings · Chord Rhythm: Gallop · Enhancer: Punchy 50% |
+| `06_monster_intro_swamp_creature.mp3` | **Monster intro: Swamp Creature** — Bassoon Reedy · Marimba · Swamp Mist Pad · Contrabass Pizzicato · Melody Harmony: Octave Down · Enhancer: Dungeon Depth 55% |
+| `07_monster_intro_oaken_treant.mp3` | **Monster intro: Oaken Treant** — Wyrm Cello · Kantele · Ancient Oak Pad · Cello & Bass Section · Melody Harmony: Octave Down · Enhancer: Wide Cinematic 50% |
+| `08_monster_intro_scary_gorgon.mp3` | **Monster intro: Scary Gorgon** — Oboe · FX Gorgon Hiss · Glass Harmonica · Dark Matter Pad · Chord Rhythm: Tresillo 3+3+2 · Enhancer: Dungeon Depth 50% |
+| `09_battle_trumpeting_charge.mp3` | **Battle: Trumpeting Charge** — Fanfare Trumpets Bright · French Horns · Royal Brass Ensemble · Brass Swell · Melody Harmony: 3rd Above · Enhancer: Epic Loud 50% |
+| `10_battle_barbarian_battle.mp3` | **Battle: Barbarian Battle** — War Horns · Low Brass · Epic Brass Stabs · Tuba · Melody Harmony: 5th Above (Power); Chord Rhythm: Battle Charge · Enhancer: Epic Loud 60% |
+| `11_royal_noble_knight.mp3` | **Royal: Noble Knight** — French Horns · Imperial Trombones · String Ensemble · Royal Brass Ensemble · Melody Harmony: 3rd Above; Chord Rhythm: March · Enhancer: Wide Cinematic 50% |
+| `12_elven_faerie_forest.mp3` | **Elven: Faerie Forest** — Faerie Ocarina · Elven Alto Flute · Celesta · Faerie Glow Pad · Enhancer: Crystal Shimmer 45% |
+| `13_cozy_wizards_cottage.mp3` | **Cozy: Wizard's Cottage** — Elven Flute · Bassoon · Bard's Lute Bright · Hearthfire Pad · Enhancer: Warm & Full 50% |
+| `14_cozy_magical_library.mp3` | **Cozy: Magical Library** — Celesta · Hall Strings Soft · Music Box · Library Dust Pad · Enhancer: Soft Ambient 50% |
+| `15_ambient_calm_horizon.mp3` | **Relaxing ambient pads: Calm Horizon** — Concert Harp · Calm Horizon Pad · Enhancer: Soft Ambient 50% |
+| `16_ambient_floating_isles.mp3` | **Relaxing ambient pads: Floating Isles** — Elven Alto Flute · Crystal Lyre · Faerie Glow Pad · Enhancer: Soft Ambient 50% |
+| `17_ambient_mist_over_the_lake.mp3` | **Relaxing ambient pads: Mist over the Lake** — Kantele · PWM Dusk Pad · Enhancer: Soft Ambient 45% |
+| `18_ambient_evening_bells.mp3` | **Relaxing ambient pads: Evening Bells** — Spirit Bells · Hearthfire Pad · Enhancer: Soft Ambient 40% |
+| `19_ambient_sleepy_meadow.mp3` | **Relaxing ambient pads: Sleepy Meadow** — Hall Strings Soft · Fairy Dulcimer · Sunbeam Pad · Enhancer: Soft Ambient 45% |
+| `20_ambient_moonbeam_drift.mp3` | **Relaxing ambient pads: Moonbeam Drift** — Moon Harp · Witchlight Pad · Enhancer: Soft Ambient 50% |
+| `21_ambient_lantern_festival.mp3` | **Relaxing ambient pads: Lantern Festival** — Faerie Ocarina · Celesta · Library Dust Pad · Melody Harmony: 3rd Below · Enhancer: Crystal Shimmer 40% |
+| `22_ambient_ancient_grove.mp3` | **Relaxing ambient pads: Ancient Grove** — Kantele · Ancient Oak Pad · Sub Drone Bass · Enhancer: Soft Ambient 50% |
+| `23_ambient_shimmering_shallows.mp3` | **Relaxing ambient pads: Shimmering Shallows** — Rune Kalimba · Shimmer Pad · Chord Rhythm: Half-Note Swells · Enhancer: Crystal Shimmer 40% |
+| `24_rhythm_gallop_low_strings.mp3` | **Rhythm button: Gallop Low Strings** — Low Strings · Cello Ostinato Marcato · Low Strings Ominous · Cello & Bass Section · Chord Rhythm: Gallop · Enhancer: Punchy 50% |
+| `25_rhythm_cinematic_ostinato_pad.mp3` | **Rhythm button: Cinematic Ostinato Pad** — Celesta · Starfall Pad · Chord Rhythm: Cinematic Ostinato · Enhancer: Wide Cinematic 50% |
+| `26_rhythm_tavern_jig_chords.mp3` | **Rhythm button: Tavern Jig Chords** — Tavern Fiddle · Bard's Lute Bright · Tavern Accordion · Contrabass Pizzicato · Chord Rhythm: Jig 6/8 · Enhancer: Warm & Full 45% |
+| `27_rhythm_heartbeat_dread.mp3` | **Rhythm button: Heartbeat Dread** — FX Ghoul Moan · Music Box · Dark Matter Pad · Chord Rhythm: Heartbeat · Enhancer: Dungeon Depth 50% |
+| `28_harmony_twin_flutes_in_3rds.mp3` | **Harmony button: Twin Flutes in 3rds** — Elven Alto Flute · Hall Strings Soft · Moon Harp · Elysian Fields Pad · Melody Harmony: 3rd Above · Enhancer: Crystal Shimmer 40% |
+| `29_harmony_choir_of_3rds_and_6ths.mp3` | **Harmony button: Choir of 3rds and 6ths** — Boy Soprano · Celestial Choir Pad · Concert Harp · Velvet Twilight Pad · Melody Harmony: Choir (3rd Up + 6th Down) · Enhancer: Wide Cinematic 45% |
+| `30_harmony_power_fifths_brass.mp3` | **Harmony button: Power Fifths Brass** — Fanfare Trumpets Bright · Imperial Trombones · Royal Brass Ensemble · Brass Swell · Melody Harmony: 5th Above (Power); Counter Harmony: Octave Down · Enhancer: Epic Loud 50% |
+| `31_harmony_chord_tone_arp.mp3` | **Harmony button: Chord Tone Arp** — Moon Harp · Fountain Mist Pad · Arp Harmony: Chord Tone Above · Enhancer: Soft Ambient 50% |
+| `32_enhancer_off.mp3` | **Sound Enhancer: Enhancer off (compare)** — Trumpeting Charge with the master Sound Enhancer switched off, to compare — Fanfare Trumpets Bright · French Horns · Royal Brass Ensemble · Brass Swell · Melody Harmony: 3rd Above · Enhancer off |
+| `33_enhancer_epic_loud.mp3` | **Sound Enhancer: Enhancer: Epic Loud** — The same Trumpeting Charge through the Sound Enhancer's Epic Loud preset — Fanfare Trumpets Bright · French Horns · Royal Brass Ensemble · Brass Swell · Melody Harmony: 3rd Above · Enhancer: Epic Loud 80% |
+| `34_enhancer_wide_cinematic.mp3` | **Sound Enhancer: Enhancer: Wide Cinematic** — Calm Horizon through the Sound Enhancer's Wide Cinematic preset — Concert Harp · Calm Horizon Pad · Enhancer: Wide Cinematic 80% |
+| `35_enhancer_dungeon_depth.mp3` | **Sound Enhancer: Enhancer: Dungeon Depth** — Graveyard at Midnight through the Sound Enhancer's Dungeon Depth preset — Sirens Choir · Cello & Bass Section · Tubular Bells · Undead Choir · Enhancer: Dungeon Depth 80% |
+| `36_big_dice_roll_3.mp3` | **Big dice: Big dice roll #3** — ROLL ALL, untouched: F# Harmonic Minor, 139 BPM - Imperial March / Imperial Trombones — Low Brass · Oboe · Fireside Piano · Imperial Trombones · Arp Harmony: 6th Below · Enhancer: Punchy 36% |
+| `37_big_dice_roll_17.mp3` | **Big dice: Big dice roll #17** — ROLL ALL, untouched: Eb Locrian, 126 BPM - Eldritch Horror / Ancient Ruins Pad — Bassoon Reedy · Elven Flute · Pizzicato · Ancient Ruins Pad · Melody Harmony: Octave Down · Enhancer: Punchy 39% |
+| `38_big_dice_roll_42.mp3` | **Big dice: Big dice roll #42** — ROLL ALL, untouched: E Natural Minor, 78 BPM - Charge of the Knights / Ethereal Choir — French Horns · Bassoon · Low Strings Ominous · Ethereal Choir · Melody Harmony: 3rd Above; Arp Harmony: 3rd Above · Enhancer: Dungeon Depth 33% |
+| `39_big_dice_roll_77.mp3` | **Big dice: Big dice roll #77** — ROLL ALL, untouched: B Major, 115 BPM - Oath of the Paladin / Pizzicato — Oboe · Boy Soprano · Pizzicato · Pizzicato · Bass Rhythm: Tresillo 3+3+2 · Enhancer: Warm & Full 42% |
+| `40_big_dice_roll_123.mp3` | **Big dice: Big dice roll #123** — ROLL ALL, untouched: Ab Dorian, 110 BPM - Ancient Relic / Velvet Twilight Pad — Monks' Chant · Baroque Recorder · Hammered Dulcimer · Velvet Twilight Pad · Chord Rhythm: Straight 16ths · Enhancer: Bright & Clear 33% |
+| `41_big_dice_roll_2026.mp3` | **Big dice: Big dice roll #2026** — ROLL ALL, untouched: D Natural Minor, 99 BPM - Clash of Titans / Sirens Choir — Baroque Strings · Solo Cello Expressive · Marimba · Sirens Choir · Chord Rhythm: Battle Charge · Enhancer: Epic Loud 39% |
 
 ## Install (Windows)
 

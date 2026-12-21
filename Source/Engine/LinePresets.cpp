@@ -120,6 +120,9 @@ const std::vector<LinePreset>& melodyPresets()
 #define CP_MELODY_V9
 #include "LinePresetsV9.inc"
 #undef CP_MELODY_V9
+#define CP_MELODY_V11
+#include "LinePresetsV11.inc"
+#undef CP_MELODY_V11
     }; regroupByCategory (v); return v; }();
     return m;
 }
@@ -221,6 +224,9 @@ const std::vector<LinePreset>& bassPresets()
 #define CP_BASS_V9
 #include "LinePresetsV9.inc"
 #undef CP_BASS_V9
+#define CP_BASS_V11
+#include "LinePresetsV11.inc"
+#undef CP_BASS_V11
     }; movedToDrums (v, true); regroupByCategory (v); return v; }();
     return b;
 }

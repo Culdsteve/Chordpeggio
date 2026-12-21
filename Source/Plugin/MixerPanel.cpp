@@ -91,6 +91,7 @@ MixerPanel::MixerPanel (ChordpeggioProcessor& p) : proc (p)
     title (eqTitle, "CLEAN-UP EQ");
     title (compTitle, "COMPRESSOR");
     title (outTitle, "OUTPUT");
+    title (enhTitle, "SOUND ENHANCER");
 
     masterOn.setTooltip ("Master effects on/off (EQ, compressor, limiter)");
     masterOnAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (st, "mOn", masterOn);
@@ -98,6 +99,16 @@ MixerPanel::MixerPanel (ChordpeggioProcessor& p) : proc (p)
     limiterOn.setTooltip ("Brickwall limiter: nothing goes over the ceiling (no clipping)");
     limiterAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (st, "mLimit", limiterOn);
     addAndMakeVisible (limiterOn);
+    // v11: one-knob "make it sound better" master enhancer with presets
+    enhOn.setTooltip ("Sound Enhancer on/off: a one-knob master polish (3-band compression, saturation, stereo width and air)");
+    enhOnAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (st, "mEnhOn", enhOn);
+    addAndMakeVisible (enhOn);
+    if (auto* prm = dynamic_cast<juce::AudioParameterChoice*> (st.getParameter ("mEnhPreset")))
+        enhPreset.addItemList (prm->choices, 1);
+    enhPreset.setTooltip ("Sound Enhancer preset: the character it adds (Polish, Warm & Full, Epic Loud, Soft Ambient...)");
+    enhPresetAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (st, "mEnhPreset", enhPreset);
+    enhPreset.onChange = [this] { if (onMessage && enhPreset.getSelectedItemIndex() >= 0) onMessage ("Sound Enhancer: " + enhPreset.getText()); };
+    addAndMakeVisible (enhPreset);
 
     masterPreset.addItemList ({ "Default (gentle clean-up)", "Glue & Balance", "Clean & Clear", "Cinematic Wide",
                                 "Loud & Punchy", "Soft Ambience", "Bypass" }, 1);
@@ -128,6 +139,7 @@ MixerPanel::MixerPanel (ChordpeggioProcessor& p) : proc (p)
     knob (compKnobs, "mRelease", "Release", "How fast it lets go");
     knob (compKnobs, "mMakeup", "Makeup", "Gain after compression");
     knob (outKnobs, "mCeil", "Ceiling", "Limiter ceiling: the loudest the output can get");
+    knob (enhKnobs, "mEnhAmt", "Amount", "How much the Sound Enhancer does (0 = nothing, 100% = the full preset)");
     knob (outKnobs, "mWidth", "Width", "Stereo width (100% = as is, 0% = mono)");
 
     masterVolume.setSliderStyle (juce::Slider::LinearVertical);
@@ -269,6 +281,15 @@ void MixerPanel::resized()
     const int okh = outKnobCol.getHeight() / juce::jmax (1, outKnobs.size());
     for (auto* k : outKnobs) k->setBounds (outKnobCol.removeFromTop (okh).withSizeKeepingCentre (juce::jmin (80, outKnobCol.getWidth()), okh));
 
+    const int third = r.getHeight() / 3;
+    auto enh = r.removeFromTop (third);
+    enhTitle.setBounds (enh.removeFromTop (16));
+    for (auto* k : enhKnobs) k->setBounds (enh.removeFromRight (juce::jmin (110, enh.getWidth() / 3)).reduced (2, 0));
+    enh.removeFromRight (6);
+    auto enhRow = enh.withSizeKeepingCentre (enh.getWidth(), 24);
+    enhOn.setBounds (enhRow.removeFromLeft (56));
+    enhRow.removeFromLeft (4);
+    enhPreset.setBounds (enhRow.removeFromLeft (juce::jmin (220, enhRow.getWidth())));
     const int half = r.getHeight() / 2;
     auto eq = r.removeFromTop (half);
     eqTitle.setBounds (eq.removeFromTop (16));

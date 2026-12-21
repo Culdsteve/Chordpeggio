@@ -51,6 +51,11 @@ int gmKitForDrumKit (const std::string& kitName);
 const std::map<std::string, int>& gmSoundTable();
 /** The FX preset (TrackFx.h) that suits a SoundFont instrument on a section; -1 program = "Dry (no FX)". */
 const char* fxPresetForProgram (int program, int section);
+/** v11: the family FX preset for a built-in synth sound's category ("Dry (no FX)" for pads and effects). */
+const char* fxPresetForSynthCategory (const std::string& category, int section);
+/** v11: the FX preset Auto gives a track: the SoundFont program's family when it plays from the
+    SoundFont (program >= 0), else the built-in sound's family. */
+const char* autoFxPreset (int program, const std::string& soundName, int section);
 
 class SoundFontPlayer
 {

@@ -1239,3 +1239,71 @@ Thunder* ...); old sessions that name the taiko sound or kit load the new ones.
   unison, wide unison synth pad, moonlit pond delay ...).
 - The old audio examples are deleted; all new ones are rendered with the SoundFont player
   and per-track FX.
+
+## v11 additions
+
+The user's v11 request, as given:
+
+> Chordpeggio update
+>
+> Add more presets
+> Mummy theme, witch's hut, graveyard, haunted forest, comfy wizards cottage, trumpeting
+> charge, barbarian battle, noble knight, fairie forest, swamp creature, oaken treant, scary
+> gorgon, headless horseman chases, magical library, and more relaxing ambient themes that
+> use pads. Make effect presets for brass, strings, bass, woodwinds, and percussion/drums
+> that match the eq and effect settings for those kind of interments. Add rhythm and harmony
+> buttons to each track that make them behave that way. Add different rhythm types. Add a
+> plugin like fl studio soungoodizer to the master track to make things sound better, add a
+> free preset settings to it. Add panning if it's not already there to each section so
+> things get spread out. Make the audio demos page shareable so my bother can hear them.
+> Delete old Audio examples to free up space and Post lots of new audio examples, add a few
+> audio examples that use the big dice. Post download link when finished.
+
+### 1. Rhythm and Harmony per track
+
+- Every section has `rhy` (Rhythm on/off), `rhyType` (20 types), `harm` (Harmony on/off)
+  and `harmType` (10 types). The UI shows them as a third header row on Melody, Arp, Chord,
+  Bass and Counter (Drums and Record ignore them).
+- A rhythm type is a period in quarters and a list of hits (position, accent). With Rhythm
+  on, each note is re-played on the hits that fall inside it, on the grid aligned to the
+  song clock; each hit lasts 82 % of the gap to the next one; unaccented hits play at 80 %
+  velocity. A note with no hit inside plays unchanged. Behaviour (strings, brass...) is then
+  applied to each hit.
+- Harmony adds notes in the key at 80 % velocity: 3rd above/below, 6th below, triad, octave
+  up/down, 5th above, the chord tone above, choir (3rd up + 6th down), 10th below. Chords
+  harmonize only their top note; the bass double is not harmonized.
+
+### 2. Sound Enhancer (master)
+
+- `mEnhOn` (default on), `mEnhPreset` (10 presets), `mEnhAmt` (0-1, default 0.4). It runs
+  after the clean-up EQ, before width, compressor and limiter.
+- Linkwitz-Riley 4th-order 3-band split at 220 Hz and 3.2 kHz (allpass-compensated low
+  band). Per band: compressor with automatic makeup, tanh drive and mid/side width, then a
+  10 kHz air shelf. *Amount* scales every preset value from neutral, so 0 is exactly flat.
+- Presets: Polish, Warm & Full, Bright & Clear, Punchy, Wide Cinematic, Epic Loud, Soft
+  Ambient, Vintage Tape, Dungeon Depth, Crystal Shimmer.
+- Sessions saved before v11 load with the enhancer off so they sound as they did.
+
+### 3. Instrument-family FX presets and panning
+
+- 13 new FX presets: Brass Section, Brass Fanfare Bright, Low Brass Power, Strings Section,
+  Strings Lush, Strings Pizzicato, Bass Tight, Bass Deep Orchestral, Woodwinds Breath,
+  Woodwinds Pastoral, Percussion Punch, Drums Big Room, Timpani & Toms Thunder.
+- `autoFxPreset(program, sound, section)` maps GM programs and built-in sound categories /
+  names to the family preset (synth pads and FX stay dry).
+- Default pans: Arp +0.35, Chord -0.3, Melody -0.1, Counter +0.4, Bass/Drums/Record 0.
+
+### 4. Content
+
+- 32 factory presets: the requested themes, 9 relaxing ambient pad scenes, 4 Rhythm and 4
+  Harmony showcases. 16 melodies, 15 bass lines, 6 counters, 20 arps, 20 progressions, 14
+  drum grooves, 8 pads and 4 effects (level-matched).
+- ROLL ALL: Chord/Bass get a random rhythm 25 % of the time, Melody/Counter/Arp a safe
+  harmony 20 % of the time, and the enhancer gets a random preset at 30-60 %.
+
+### 5. Demos and sharing
+
+- `ChordpeggioSelfTest --preset-demo "<preset>" out.wav [param=value...]` and
+  `--dice-demo <seed> out.wav` render through the real plugin (looped to at least ~24 s).
+- The demo page is also served by GitHub Pages from `docs/` (`docs/index.html`), so it can
+  be shared as a public link.

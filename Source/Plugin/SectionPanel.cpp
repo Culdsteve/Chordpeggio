@@ -355,6 +355,33 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
                             "and sends expression (CC1/CC11) to your VST");
     addAndMakeVisible (behaviorBox);
 
+    // ---- v11: Rhythm and Harmony
+    if (hasShaping())
+    {
+        auto fill = [&] (juce::ComboBox& box, const char* id)
+        {
+            if (auto* prm = dynamic_cast<juce::AudioParameterChoice*> (st.getParameter (PID::sec (section, id))))
+                for (int i = 0; i < prm->choices.size(); ++i) box.addItem (prm->choices[i], i + 1);
+        };
+        fill (rhyTypeBox, "rhyType");
+        fill (harmTypeBox, "harmType");
+        rhyAtt = std::make_unique<ButtonAtt> (st, PID::sec (section, "rhy"), rhyButton);
+        harmAtt = std::make_unique<ButtonAtt> (st, PID::sec (section, "harm"), harmButton);
+        rhyTypeAtt = std::make_unique<ComboAtt> (st, PID::sec (section, "rhyType"), rhyTypeBox);
+        harmTypeAtt = std::make_unique<ComboAtt> (st, PID::sec (section, "harmType"), harmTypeBox);
+        rhyButton.setTooltip ("Rhythm: every note of this track is re-played in the rhythm picked next to it "
+                              "(gallop, ostinato, jig, march, heartbeat...). Notes keep their pitch; long notes become a pattern of hits");
+        rhyTypeBox.setTooltip ("Rhythm type used when Rhythm is on");
+        harmButton.setTooltip ("Harmony: every note of this track gets harmony notes in the key (3rds, 6ths, power 5ths, "
+                               "octaves, a choir...). Chords harmonize only their top note");
+        harmTypeBox.setTooltip ("Harmony type used when Harmony is on");
+        rhyButton.onClick = [this] { if (onMessage) onMessage (sectionName (section) + (rhyButton.getToggleState() ? ": Rhythm on - " + rhyTypeBox.getText() : ": Rhythm off")); };
+        harmButton.onClick = [this] { if (onMessage) onMessage (sectionName (section) + (harmButton.getToggleState() ? ": Harmony on - " + harmTypeBox.getText() : ": Harmony off")); };
+        for (juce::Component* c : { (juce::Component*) &rhyButton, (juce::Component*) &rhyTypeBox,
+                                    (juce::Component*) &harmButton, (juce::Component*) &harmTypeBox })
+            addAndMakeVisible (c);
+    }
+
     // ---- mute / solo
     muteButton.setClickingTogglesState (true);
     soloButton.setClickingTogglesState (true);
@@ -981,6 +1008,18 @@ void SectionPanel::resized()
         placeR (header2, importButton, 56);
         placeR (header2, clearButton, 48);
         behaviorBox.setBounds (header2.removeFromLeft (juce::jmin (150, header2.getWidth())));
+        if (hasShaping())
+        {
+            // row 3: Rhythm [type]  Harmony [type]
+            auto row3 = r.removeFromTop (24).reduced (0, 1);
+            r.removeFromTop (4);
+            const int w = juce::jmin (220, (row3.getWidth() - 2 * 76 - 16) / 2);
+            place (row3, rhyButton, 72);
+            place (row3, rhyTypeBox, w);
+            row3.removeFromLeft (8);
+            place (row3, harmButton, 76);
+            place (row3, harmTypeBox, w);
+        }
     }
     else
     {

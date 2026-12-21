@@ -152,11 +152,16 @@ juce::AudioProcessorValueTreeState::ParameterLayout ChordpeggioProcessor::create
             boolean (PID::sec (s, "var" + juce::String (k)), n + " Variation Pattern " + juce::String (k), false);
         integer (PID::sec (s, "patterns"), n + " Patterns", 1, 4, 1);
         choice (PID::sec (s, "behavior"), n + " Behavior", toSA (behaviorNames()), 0);
+        // v11: Rhythm and Harmony buttons
+        boolean (PID::sec (s, "rhy"), n + " Rhythm", false);
+        choice (PID::sec (s, "rhyType"), n + " Rhythm Type", toSA (rhythmTypeNames()), 0);
+        boolean (PID::sec (s, "harm"), n + " Harmony", false);
+        choice (PID::sec (s, "harmType"), n + " Harmony Type", toSA (harmonyTypeNames()), 0);
         integer (PID::sec (s, "seed"), n + " Random Seed", 1, 9999, 1);
         boolean (PID::sec (s, "mute"), n + " Mute", false);
         boolean (PID::sec (s, "solo"), n + " Solo", false);
         static const float defVol[NumSections] = { -3.0f, -4.0f, 0.0f, -1.0f, -2.0f, -4.0f, -3.0f };   // arp, chord, rec, mel, bass, counter, drums
-        static const float defPan[NumSections] = { 0.15f, -0.1f, 0.0f, -0.15f, 0.0f, 0.1f, 0.0f };
+        static const float defPan[NumSections] = { 0.35f, -0.3f, 0.0f, -0.1f, 0.0f, 0.4f, 0.0f };   // v11: wider spread
         db (PID::sec (s, "vol"), n + " Volume", -60.0f, 6.0f, defVol[s]);
         // v10: sound source and the track's FX rack
         choice (PID::sec (s, "src"), n + " Sound Source", { "Built-in Synth", "SoundFont" }, 0);
@@ -207,6 +212,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout ChordpeggioProcessor::create
     db ("mCeil", "Limiter Ceiling", -12.0f, 0.0f, -1.0f);
     db ("mOut", "Master Volume", -24.0f, 12.0f, 0.0f);
     flt ("mWidth", "Stereo Width", 0.0f, 2.0f, 1.0f);
+    // v11: Enhancer (a one-knob "make it sound better" multiband stage)
+    boolean ("mEnhOn", "Enhancer", true);
+    choice ("mEnhPreset", "Enhancer Preset", toSA (enhancerPresetNames()), 0);
+    flt ("mEnhAmt", "Enhancer Amount", 0.0f, 1.0f, 0.4f);
     return { ps.begin(), ps.end() };
 }
 
@@ -390,6 +399,10 @@ EngineSettings ChordpeggioProcessor::buildSettings() const
         for (int k = 0; k < 3; ++k) ss.varMore[(size_t) k] = p (PID::sec (i, "var" + juce::String (k + 2))) > 0.5f;
         unpackOrder (orderPacked[(size_t) i].load(), ss);
         ss.behavior = (Behavior) (int) p (PID::sec (i, "behavior"));
+        ss.rhythm = p (PID::sec (i, "rhy")) > 0.5f;
+        ss.rhythmType = (int) p (PID::sec (i, "rhyType"));
+        ss.harmony = p (PID::sec (i, "harm")) > 0.5f;
+        ss.harmonyType = (int) p (PID::sec (i, "harmType"));
     }
     s.recordPlayback = s.section[RecordSection].enabled;
     return s;
@@ -419,6 +432,9 @@ MixerSettings ChordpeggioProcessor::buildMixer() const
     m.limiterCeilingDb = p ("mCeil");
     m.outputDb = p ("mOut");
     m.width = p ("mWidth");
+    m.enhOn = p ("mEnhOn") > 0.5f;
+    m.enhPreset = (int) p ("mEnhPreset");
+    m.enhAmount = p ("mEnhAmt");
     return m;
 }
 
@@ -609,7 +625,7 @@ void ChordpeggioProcessor::applyAutoSoundSource (int s)
         const auto name = sectionSynthNames[(size_t) s].trimCharactersAtEnd ("*").toStdString();
         const int prog = autoProgram[(size_t) s].load();
         setSectionSource (s, prog >= 0, -1);
-        const char* fx = fxPresetForProgram (prog, s);
+        const char* fx = autoFxPreset (prog, name, s);
         if (auto* f = findFxPreset (fx)) setFx (s, *f);
     }
 }
@@ -1167,7 +1183,7 @@ juce::String ChordpeggioProcessor::suggestedFileName (const juce::String& suffix
 std::unique_ptr<juce::XmlElement> ChordpeggioProcessor::createStateXml (bool includeInstrument)
 {
     auto xml = std::make_unique<juce::XmlElement> ("ChordpeggioState");
-    xml->setAttribute ("version", 10);
+    xml->setAttribute ("version", 11);
     {
         const std::lock_guard<std::mutex> lock (sfMutex);
         if (soundFontPath.isNotEmpty()) xml->setAttribute ("soundFont", soundFontPath);
@@ -1309,6 +1325,9 @@ void ChordpeggioProcessor::restoreStateXml (const juce::XmlElement& xml)
     }
     // v10: sessions from before the SoundFont player: real instruments move to the SoundFont, with FX
     if (xml.getIntAttribute ("version", 0) < 10) applyAutoSoundSources();
+    // v11: older sessions keep their sound: the master Sound Enhancer starts off for them
+    if (xml.getIntAttribute ("version", 0) < 11)
+        if (auto* prm = apvts.getParameter ("mEnhOn")) prm->setValueNotifyingHost (0.0f);
     stateChanged = true;
 }
 

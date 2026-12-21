@@ -281,6 +281,7 @@ const std::vector<ArpPreset>& arpPresets()
         { "Dungeon Ambience", "Sealed Chamber",      R::Quarter,    "0+1 - - -" },
 #include "ArpPresetsV5.inc"
 #include "ArpPresetsV9.inc"
+#include "ArpPresetsV11.inc"
     }; movedToDrums (v, false); regroupByCategory (v); return v; }();
     return p;
 }
@@ -552,6 +553,7 @@ const std::vector<ChordProgression>& chordProgressions()
         { "Drones", "Two-Chord Pendulum",              Min,  Half,  { 0, 5 } },
 #include "ProgressionsV5.inc"
 #include "ProgressionsV9.inc"
+#include "ProgressionsV11.inc"
     }; regroupByCategory (v); return v; }();
     return p;
 }

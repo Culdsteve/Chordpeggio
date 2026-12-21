@@ -1,4 +1,5 @@
 #include "SoundFont.h"
+#include "HybridSynth.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -201,13 +202,57 @@ int gmProgramForSound (const std::string& name)
 const char* fxPresetForProgram (int prog, int section)
 {
     if (prog < 0) return "Dry (no FX)";
-    if (section == DrumsSection) return "Battle Drums";
+    if (section == DrumsSection) return "Drums Big Room";
+    if (prog == 47) return "Timpani & Toms Thunder";
+    if (prog == 45) return "Strings Pizzicato";
     if (prog == 46 || (prog >= 6 && prog <= 15) || prog == 24 || prog == 25 || prog == 108 || prog == 112) return "Soft Harp & Bells";
-    if (prog >= 40 && prog <= 49) return section == BassSection ? "Low Strings Weight" : "Warm Strings";
-    if (prog >= 56 && prog <= 61) return "Royal Brass Hall";
+    if ((prog >= 40 && prog <= 44) || (prog >= 48 && prog <= 51))
+        return section == BassSection ? "Bass Deep Orchestral" : "Strings Section";
+    if (prog >= 32 && prog <= 39) return "Bass Tight";
+    if (prog == 56 || prog == 59) return "Brass Fanfare Bright";
+    if (prog >= 57 && prog <= 63) return section == BassSection || prog == 58 ? "Low Brass Power" : "Brass Section";
+    if (prog >= 64 && prog <= 79) return section == BassSection ? "Low Brass Power" : "Woodwinds Breath";
+    if (prog >= 113 && prog <= 119) return "Percussion Punch";
     if (prog == 52 || prog == 53) return "Cathedral";
     if (prog == 21 || prog == 109 || prog == 110 || prog == 0) return "Tavern Room";
     return "Concert Hall";
+}
+
+const char* fxPresetForSynthCategory (const std::string& category, int section)
+{
+    if (section == DrumsSection || category == "Percussion & Battle Drums") return "Percussion Punch";
+    if (category == "Brass" || category == "Royal & Battle") return section == BassSection ? "Low Brass Power" : "Brass Section";
+    if (category == "Strings") return section == BassSection ? "Bass Deep Orchestral" : "Strings Section";
+    if (category == "Orchestral Bass") return "Bass Deep Orchestral";
+    if (category == "Woodwinds") return "Woodwinds Breath";
+    if (category == "Plucked" || category == "Mallets & Bells") return "Soft Harp & Bells";
+    return "Dry (no FX)";   // pads, fantasy instruments, ambience and effects keep their own sound
+}
+
+const char* autoFxPreset (int program, const std::string& soundName, int section)
+{
+    if (program >= 0) return fxPresetForProgram (program, section);
+    if (section == DrumsSection) return "Percussion Punch";
+    const std::string name = soundName == "Taiko War Drum" ? std::string ("Medieval War Drum") : soundName;
+    for (auto& sp : synthPresets())
+    {
+        if (name != sp.name) continue;
+        const char* f = fxPresetForSynthCategory (sp.category, section);
+        const std::string cat = sp.category;
+        if (std::string (f) != "Dry (no FX)" || cat == "Synth Pads" || cat.find ("FX") != std::string::npos
+            || cat.find ("Ambien") != std::string::npos || name.rfind ("FX ", 0) == 0)
+            return f;
+        // leads and fantasy instruments: go by the instrument the name says
+        auto has = [&] (std::initializer_list<const char*> ks) { for (auto* k : ks) if (name.find (k) != std::string::npos) return true; return false; };
+        if (has ({ "Flute", "Oboe", "Clarinet", "Whistle", "Piccolo", "Recorder", "Bassoon", "Ocarina", "Pipe", "Panpipe", "Shawm" }))
+            return "Woodwinds Breath";
+        if (has ({ "Horn", "Trumpet", "Trombone", "Tuba", "Brass", "Fanfare" })) return section == BassSection ? "Low Brass Power" : "Brass Section";
+        if (has ({ "Violin", "Viola", "Cello", "Fiddle", "String" })) return section == BassSection ? "Bass Deep Orchestral" : "Strings Section";
+        if (has ({ "Harp", "Lute", "Lyre", "Zither", "Dulcimer", "Bell", "Celesta", "Kalimba", "Marimba" })) return "Soft Harp & Bells";
+        if (has ({ "Choir", "Voice", "Siren" })) return "Cathedral";
+        return f;
+    }
+    return "Dry (no FX)";
 }
 
 int gmKitForDrumKit (const std::string& kit)

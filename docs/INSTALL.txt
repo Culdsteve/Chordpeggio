@@ -31,6 +31,21 @@ Standalone app
   - You can submit the zip as a false positive at
     https://www.microsoft.com/wdsi/filesubmission
 
+New in v11
+  - Rhythm and Harmony buttons on Melody, Arp, Chord, Bass and Counter, with
+    20 rhythm types (gallop, ostinato, jig, march, heartbeat...) and 10
+    harmony types (3rds, 6ths, power 5ths, octaves, a choir...).
+  - Sound Enhancer on the master (Mixer tab): one Amount knob, 10 presets.
+  - 13 instrument-family FX presets (brass, strings, bass, woodwinds,
+    percussion/drums); Auto picks them.
+  - Tracks start panned apart.
+  - New themes: mummy's tomb, witch's hut, graveyard, haunted forest,
+    headless horseman, swamp creature, oaken treant, gorgon, trumpeting
+    charge, barbarian battle, noble knight, faerie forest, wizard's cottage,
+    magical library, and 9 relaxing ambient pad scenes.
+  - All-new audio examples, including big-dice rolls. Listen online:
+      https://culdsteve.github.io/Chordpeggio/
+
 New in v10
   - Harps, lutes, dulcimers, harpsichords, celestas, glockenspiels, chimes and
     music boxes are quieter and less shrill.

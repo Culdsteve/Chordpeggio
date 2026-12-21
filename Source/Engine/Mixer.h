@@ -6,6 +6,8 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <string>
+#include <vector>
 
 namespace cp
 {
@@ -30,7 +32,18 @@ struct MixerSettings
     float limiterCeilingDb = -1.0f; // -12 .. 0
     float outputDb = 0.0f;         // -24 .. +12
     float width = 1.0f;            // stereo width 0 .. 2
+    // v11: Enhancer, a one-knob multiband "make it sound better" stage (before the compressor)
+    bool enhOn = true;
+    int enhPreset = 0;             // enhancerPresets()
+    float enhAmount = 0.4f;        // 0 .. 1
 };
+
+/** One Enhancer preset: three bands (split at 220 Hz and 3.2 kHz), each compressed, driven,
+    gained and widened. Amount scales every setting from neutral to these values. */
+struct EnhancerBand { float threshDb, ratio, gainDb, drive, width; };
+struct EnhancerPreset { const char* name; const char* description; EnhancerBand low, mid, high; float airDb; };
+const std::vector<EnhancerPreset>& enhancerPresets();
+std::vector<std::string> enhancerPresetNames();
 
 inline float dbToGain (float db) { return db <= -59.9f ? 0.0f : std::pow (10.0f, db / 20.0f); }
 
@@ -57,6 +70,23 @@ struct MixerMeters
     std::atomic<float> masterL { 0 }, masterR { 0 }, gainReductionDb { 0 };
 };
 
+/** The Enhancer's DSP: Linkwitz-Riley 3-band split, per-band compressor, saturation and width. */
+class Enhancer
+{
+public:
+    void prepare (double sampleRate);
+    void reset();
+    void process (const MixerSettings& s, float& l, float& r);
+    void update (const MixerSettings& s);
+private:
+    double sr = 44100;
+    Biquad lp1a, lp1b, hp1a, hp1b, lp2a, lp2b, hp2a, hp2b, apLa, apLb, apHa, apHb, air;
+    struct Band { float thr = 0, ratio = 1, gain = 1, drive = 0, width = 1, env = 0; };
+    std::array<Band, 3> band;
+    float att = 0, rel = 0;
+    int lastPreset = -1; float lastAmount = -1; bool ready = false;
+};
+
 class MasterBus
 {
 public:
@@ -76,6 +106,7 @@ private:
     MixerSettings last;
     bool dirty = true;
     float outGainSmoothed = 1;
+    Enhancer enhancer;
 };
 
 /** Gain for a section strip, pan law -3 dB. */

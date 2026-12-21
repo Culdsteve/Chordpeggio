@@ -45,15 +45,17 @@ private:
     };
     juce::OwnedArray<Strip> strips;
 
-    juce::Label masterTitle, eqTitle, compTitle, outTitle;
-    juce::ToggleButton masterOn { "Master FX" }, limiterOn { "Limiter" };
+    juce::Label masterTitle, eqTitle, compTitle, outTitle, enhTitle;
+    juce::ToggleButton masterOn { "Master FX" }, limiterOn { "Limiter" }, enhOn { "On" };
+    juce::ComboBox enhPreset;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> enhPresetAtt;
     juce::ComboBox masterPreset;
-    juce::OwnedArray<Knob> eqKnobs, compKnobs, outKnobs;
+    juce::OwnedArray<Knob> eqKnobs, compKnobs, outKnobs, enhKnobs;
     juce::Slider masterVolume;
     LevelMeter meterL, meterR, grMeter;
     juce::Label grLabel;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> masterVolAtt;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> masterOnAtt, limiterAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> masterOnAtt, limiterAtt, enhOnAtt;
 
     void applyMasterPreset (int index);
     void resetMixer();
