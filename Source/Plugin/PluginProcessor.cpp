@@ -13,6 +13,40 @@ static juce::StringArray toSA (const std::vector<std::string>& v)
     return a;
 }
 
+/** v10: loads SoundFont banks off the message and audio threads. */
+class ChordpeggioProcessor::SfLoader : public juce::Thread
+{
+public:
+    explicit SfLoader (ChordpeggioProcessor& p) : juce::Thread ("Chordpeggio SoundFont loader"), proc (p) {}
+    void request (const juce::String& path)
+    {
+        {
+            const std::lock_guard<std::mutex> lock (m);
+            next = path; pending = true;
+        }
+        if (! isThreadRunning()) startThread();
+        notify();
+    }
+    void run() override
+    {
+        while (! threadShouldExit())
+        {
+            juce::String path; bool go = false;
+            {
+                const std::lock_guard<std::mutex> lock (m);
+                go = pending; path = next; pending = false;
+            }
+            if (go) proc.loadSoundFontNow (path);
+            else wait (-1);
+        }
+    }
+private:
+    ChordpeggioProcessor& proc;
+    std::mutex m;
+    juce::String next;
+    bool pending = false;
+};
+
 juce::AudioProcessorValueTreeState::ParameterLayout ChordpeggioProcessor::createLayout()
 {
     using namespace juce;
@@ -124,6 +158,33 @@ juce::AudioProcessorValueTreeState::ParameterLayout ChordpeggioProcessor::create
         static const float defVol[NumSections] = { -3.0f, -4.0f, 0.0f, -1.0f, -2.0f, -4.0f, -3.0f };   // arp, chord, rec, mel, bass, counter, drums
         static const float defPan[NumSections] = { 0.15f, -0.1f, 0.0f, -0.15f, 0.0f, 0.1f, 0.0f };
         db (PID::sec (s, "vol"), n + " Volume", -60.0f, 6.0f, defVol[s]);
+        // v10: sound source and the track's FX rack
+        choice (PID::sec (s, "src"), n + " Sound Source", { "Built-in Synth", "SoundFont" }, 0);
+        ps.push_back (std::make_unique<AudioParameterInt> (ParameterID { PID::sec (s, "sfprog"), 1 }, n + " SoundFont Instrument", -1, 127, -1,
+                          AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int) { return v < 0 ? String ("Auto") : String (v + 1); })));
+        boolean (PID::sec (s, "fxOn"), n + " FX On", true);
+        hz (PID::sec (s, "fxLowCut"), n + " Low Cut", 20.0f, 1000.0f, 20.0f, 20.5f);
+        hz (PID::sec (s, "fxHighCut"), n + " High Cut", 1000.0f, 20000.0f, 20000.0f, 19500.0f, true);
+        db (PID::sec (s, "fxLow"), n + " EQ Low", -15.0f, 15.0f, 0.0f);
+        db (PID::sec (s, "fxMid"), n + " EQ Mid", -15.0f, 15.0f, 0.0f);
+        hz (PID::sec (s, "fxMidHz"), n + " EQ Mid Freq", 200.0f, 8000.0f, 1000.0f, 0.0f);
+        db (PID::sec (s, "fxHigh"), n + " EQ High", -15.0f, 15.0f, 0.0f);
+        integer (PID::sec (s, "fxUniVoices"), n + " Unison Voices", 1, 4, 1);
+        ps.push_back (std::make_unique<AudioParameterFloat> (ParameterID { PID::sec (s, "fxUniCents"), 1 }, n + " Unison Detune",
+                          NormalisableRange<float> (0.0f, 50.0f, 0.1f), 12.0f,
+                          AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return String (v, 1) + " ct"; })));
+        flt (PID::sec (s, "fxUniMix"), n + " Unison Mix", 0.0f, 1.0f, 0.6f);
+        flt (PID::sec (s, "fxChoMix"), n + " Chorus Mix", 0.0f, 1.0f, 0.0f);
+        ps.push_back (std::make_unique<AudioParameterFloat> (ParameterID { PID::sec (s, "fxChoRate"), 1 }, n + " Chorus Rate",
+                          NormalisableRange<float> (0.05f, 5.0f, 0.01f, 0.5f), 0.6f,
+                          AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return String (v, 2) + " Hz"; })));
+        flt (PID::sec (s, "fxChoDepth"), n + " Chorus Depth", 0.0f, 1.0f, 0.5f);
+        flt (PID::sec (s, "fxDlyMix"), n + " Delay Mix", 0.0f, 1.0f, 0.0f);
+        choice (PID::sec (s, "fxDlyTime"), n + " Delay Time", toSA (delayDivisionNames()), 3);
+        flt (PID::sec (s, "fxDlyFb"), n + " Delay Feedback", 0.0f, 0.9f, 0.35f);
+        flt (PID::sec (s, "fxRevMix"), n + " Reverb Mix", 0.0f, 1.0f, 0.0f);
+        flt (PID::sec (s, "fxRevSize"), n + " Reverb Size", 0.0f, 1.0f, 0.6f);
+        flt (PID::sec (s, "fxRevTone"), n + " Reverb Tone", 0.0f, 1.0f, 0.5f);
         ps.push_back (std::make_unique<AudioParameterFloat> (ParameterID { PID::sec (s, "pan"), 1 }, n + " Pan",
                           NormalisableRange<float> (-1.0f, 1.0f, 0.01f), defPan[s], panAttr));
     }
@@ -184,6 +245,18 @@ ChordpeggioProcessor::ChordpeggioProcessor()
         for (auto& sp : synthPresets())
             if (sectionSynthNames[(size_t) i] == sp.name) pendingSynth[(size_t) i] = sp.params;
     }
+    static const char* fxIds[] = { "fxOn", "fxLowCut", "fxHighCut", "fxLow", "fxMid", "fxMidHz", "fxHigh", "fxUniVoices", "fxUniCents", "fxUniMix", "fxChoMix", "fxChoRate", "fxChoDepth", "fxDlyMix", "fxDlyTime", "fxDlyFb", "fxRevMix", "fxRevSize", "fxRevTone" };
+    for (int s = 0; s < NumSections; ++s)
+    {
+        for (int k = 0; k < 19; ++k) fxRaw[(size_t) s].v[k] = apvts.getRawParameterValue (PID::sec (s, fxIds[k]));
+        srcRaw[(size_t) s] = apvts.getRawParameterValue (PID::sec (s, "src"));
+        progRaw[(size_t) s] = apvts.getRawParameterValue (PID::sec (s, "sfprog"));
+        autoProgram[(size_t) s] = -1;
+    }
+    updateAutoPrograms();
+    sfLoader = std::make_unique<SfLoader> (*this);
+    loadSoundFont ({});
+    applyAutoSoundSources();   // v10: a new instance plays real instruments from the SoundFont
     loadLastSession();
 }
 
@@ -196,6 +269,7 @@ void ChordpeggioProcessor::stopPlayback()
 
 ChordpeggioProcessor::~ChordpeggioProcessor()
 {
+    sfLoader->stopThread (10000);
     saveLastSession();
 }
 
@@ -348,6 +422,211 @@ MixerSettings ChordpeggioProcessor::buildMixer() const
     return m;
 }
 
+// ---- v10: SoundFont + FX ----------------------------------------------------------------------
+juce::File ChordpeggioProcessor::findFactorySoundFont() const
+{
+    const juce::String name (kFactorySoundFont);
+    auto env = juce::SystemStats::getEnvironmentVariable ("CHORDPEGGIO_SOUNDFONT", {});
+    if (env.isNotEmpty() && juce::File::isAbsolutePath (env) && juce::File (env).existsAsFile()) return juce::File (env);
+    // next to the plug-in / app: inside the VST3 bundle (Contents/Resources) or a folder or two up
+    auto here = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
+    auto dir = here.getParentDirectory();
+    for (int up = 0; up < 5 && dir.exists(); ++up, dir = dir.getParentDirectory())
+    {
+        for (auto f : { dir.getChildFile (name), dir.getChildFile ("Resources").getChildFile (name),
+                        dir.getChildFile ("SoundFonts").getChildFile (name),
+                        // the Standalone app sitting next to the plug-in bundle (as in the download zip)
+                        dir.getChildFile ("Chordpeggio.vst3").getChildFile ("Contents").getChildFile ("Resources").getChildFile (name) })
+            if (f.existsAsFile()) return f;
+        if (dir.isRoot()) break;
+    }
+    auto user = getUserFolder ("SoundFonts").getChildFile (name);
+    if (user.existsAsFile()) return user;
+   #if JUCE_WINDOWS
+    auto common = juce::File::getSpecialLocation (juce::File::globalApplicationsDirectory)
+                      .getChildFile ("Common Files").getChildFile ("VST3").getChildFile ("Chordpeggio.vst3")
+                      .getChildFile ("Contents").getChildFile ("Resources").getChildFile (name);
+    if (common.existsAsFile()) return common;
+   #endif
+    return {};
+}
+
+void ChordpeggioProcessor::loadSoundFont (const juce::String& path)
+{
+    sfLoading = true;
+    {
+        const std::lock_guard<std::mutex> lock (sfMutex);
+        sfStatus = "Loading SoundFont...";
+    }
+    sfLoader->request (path);
+}
+
+void ChordpeggioProcessor::loadSoundFontNow (const juce::String& path)
+{
+    juce::File file = path.isNotEmpty() ? juce::File (path) : findFactorySoundFont();
+    std::string err;
+    std::shared_ptr<SoundFontBank> bank;
+    if (file == juce::File() || ! file.existsAsFile())
+        err = path.isNotEmpty() ? ("SoundFont not found: " + path).toStdString()
+                                : std::string ("GeneralUser-GS.sf2 not found: put it next to the plug-in or in Documents/Chordpeggio/SoundFonts");
+    else bank = SoundFontBank::load (file.getFullPathName().toStdString(), err);
+
+    std::unique_ptr<SfRack> rack;
+    if (bank != nullptr)
+    {
+        rack = std::make_unique<SfRack>();
+        rack->bank = bank;
+        const double sr = getSampleRate() > 0 ? getSampleRate() : 44100.0;
+        for (auto& pl : rack->players)
+        {
+            pl = std::make_unique<SoundFontPlayer>();
+            if (! pl->init (bank, sr)) pl.reset();
+        }
+    }
+    std::unique_ptr<SfRack> oldRetired, oldPending;
+    {
+        const juce::SpinLock::ScopedLockType sl (synthLock);
+        oldRetired = std::move (sfRetired);
+        if (rack != nullptr || path.isNotEmpty())
+        {
+            oldPending = std::move (sfPending);
+            sfPending = std::move (rack);
+            if (sfPending == nullptr) { sfRetired = std::move (sfActive); }   // a bad file: back to the synth
+        }
+    }
+    {
+        const std::lock_guard<std::mutex> lock (sfMutex);
+        if (bank != nullptr)
+        {
+            sfBank = bank;
+            soundFontPath = path;
+            sfStatus = juce::String (bank->name) + " (" + juce::String ((int) bank->presets.size()) + " instruments)";
+        }
+        else
+        {
+            if (path.isNotEmpty()) { sfBank.reset(); soundFontPath = path; }
+            sfStatus = juce::String (err);
+        }
+    }
+    sfLoading = false;
+    ++soundFontLoads;
+    stateChanged = true;
+}
+
+std::shared_ptr<const SoundFontBank> ChordpeggioProcessor::getSoundFontBank() const
+{
+    const std::lock_guard<std::mutex> lock (sfMutex);
+    return sfBank;
+}
+
+juce::String ChordpeggioProcessor::soundFontStatus() const
+{
+    const std::lock_guard<std::mutex> lock (sfMutex);
+    return sfStatus;
+}
+
+bool ChordpeggioProcessor::waitForSoundFont (int timeoutMs)
+{
+    const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) timeoutMs;
+    while (sfLoading.load() && juce::Time::getMillisecondCounter() < end) juce::Thread::sleep (10);
+    return ! sfLoading.load();
+}
+
+void ChordpeggioProcessor::updateAutoPrograms()
+{
+    for (int s = 0; s < NumSections; ++s)
+    {
+        auto nm = sectionSynthNames[(size_t) s].trimCharactersAtEnd ("*").toStdString();
+        autoProgram[(size_t) s] = s == DrumsSection ? gmKitForDrumKit (nm) : gmProgramForSound (nm);
+    }
+}
+
+int ChordpeggioProcessor::soundFontProgram (int section) const
+{
+    section = juce::jlimit (0, NumSections - 1, section);
+    const int chosen = juce::roundToInt (progRaw[(size_t) section]->load());
+    return chosen >= 0 ? chosen : autoProgram[(size_t) section].load();
+}
+
+bool ChordpeggioProcessor::sectionWantsSoundFont (int section) const
+{
+    return srcRaw[(size_t) juce::jlimit (0, NumSections - 1, section)]->load() > 0.5f;
+}
+
+bool ChordpeggioProcessor::sectionUsesSoundFont (int section) const
+{
+    return sectionWantsSoundFont (section) && soundFontProgram (section) >= 0 && getSoundFontBank() != nullptr;
+}
+
+void ChordpeggioProcessor::setSectionSource (int section, bool sf, int program)
+{
+    section = juce::jlimit (0, NumSections - 1, section);
+    if (auto* a = apvts.getParameter (PID::sec (section, "src"))) a->setValueNotifyingHost (sf ? 1.0f : 0.0f);
+    if (auto* b = apvts.getParameter (PID::sec (section, "sfprog"))) b->setValueNotifyingHost (b->convertTo0to1 ((float) juce::jlimit (-1, 127, program)));
+}
+
+cp::FxSettings ChordpeggioProcessor::readFx (int section) const
+{
+    auto& r = fxRaw[(size_t) section].v;
+    FxSettings f;
+    f.on = r[0]->load() > 0.5f;
+    f.lowCutHz = r[1]->load(); f.highCutHz = r[2]->load();
+    f.lowDb = r[3]->load(); f.midDb = r[4]->load(); f.midHz = r[5]->load(); f.highDb = r[6]->load();
+    f.unisonVoices = juce::roundToInt (r[7]->load()); f.unisonCents = r[8]->load(); f.unisonMix = r[9]->load();
+    f.chorusMix = r[10]->load(); f.chorusRate = r[11]->load(); f.chorusDepth = r[12]->load();
+    f.delayMix = r[13]->load(); f.delayDiv = juce::roundToInt (r[14]->load()); f.delayFeedback = r[15]->load();
+    f.reverbMix = r[16]->load(); f.reverbSize = r[17]->load(); f.reverbTone = r[18]->load();
+    return f;
+}
+
+cp::FxSettings ChordpeggioProcessor::getFx (int section) const { return readFx (juce::jlimit (0, NumSections - 1, section)); }
+
+void ChordpeggioProcessor::setFx (int section, const cp::FxSettings& f)
+{
+    section = juce::jlimit (0, NumSections - 1, section);
+    auto set = [&] (const char* id, float v)
+    {
+        if (auto* prm = apvts.getParameter (PID::sec (section, id))) prm->setValueNotifyingHost (prm->convertTo0to1 (v));
+    };
+    set ("fxOn", f.on ? 1.0f : 0.0f);
+    set ("fxLowCut", f.lowCutHz); set ("fxHighCut", f.highCutHz);
+    set ("fxLow", f.lowDb); set ("fxMid", f.midDb); set ("fxMidHz", f.midHz); set ("fxHigh", f.highDb);
+    set ("fxUniVoices", (float) f.unisonVoices); set ("fxUniCents", f.unisonCents); set ("fxUniMix", f.unisonMix);
+    set ("fxChoMix", f.chorusMix); set ("fxChoRate", f.chorusRate); set ("fxChoDepth", f.chorusDepth);
+    set ("fxDlyMix", f.delayMix); set ("fxDlyTime", (float) f.delayDiv); set ("fxDlyFb", f.delayFeedback);
+    set ("fxRevMix", f.reverbMix); set ("fxRevSize", f.reverbSize); set ("fxRevTone", f.reverbTone);
+}
+
+void ChordpeggioProcessor::applyAutoSoundSources()
+{
+    for (int s = 0; s < NumSections; ++s) applyAutoSoundSource (s);
+}
+
+void ChordpeggioProcessor::applyAutoSoundSource (int s)
+{
+    updateAutoPrograms();
+    {
+        const auto name = sectionSynthNames[(size_t) s].trimCharactersAtEnd ("*").toStdString();
+        const int prog = autoProgram[(size_t) s].load();
+        setSectionSource (s, prog >= 0, -1);
+        const char* fx = fxPresetForProgram (prog, s);
+        if (auto* f = findFxPreset (fx)) setFx (s, *f);
+    }
+}
+
+cp::TrackSetup ChordpeggioProcessor::buildTrackSetup() const
+{
+    TrackSetup t;
+    t.bank = getSoundFontBank();
+    for (int s = 0; s < NumSections; ++s)
+    {
+        t.source[(size_t) s] = sectionWantsSoundFont (s) ? 1 : 0;
+        t.sfProgram[(size_t) s] = soundFontProgram (s);
+        t.fx[(size_t) s] = readFx (s);
+    }
+    return t;
+}
+
 bool ChordpeggioProcessor::sectionUsesVst (int section) const
 {
     return sectionInstruments[(size_t) juce::jlimit (0, NumSections - 1, section)]->isLoaded() || sectionOnSharedVst (section);
@@ -378,6 +657,13 @@ juce::String ChordpeggioProcessor::sectionSoundLabel (int section) const
     auto& own = *sectionInstruments[(size_t) section];
     if (own.isLoaded()) return "VST: " + own.getName();
     if (sectionOnSharedVst (section)) return "Shared VST: " + instrument.getName();
+    if (sectionWantsSoundFont (section))
+    {
+        auto bank = getSoundFontBank();
+        const int prog = soundFontProgram (section);
+        if (bank != nullptr && prog >= 0)
+            return "SoundFont: " + juce::String (bank->presetName (section == DrumsSection ? 128 : 0, prog));
+    }
     return sectionSynthNames[(size_t) section];
 }
 
@@ -399,6 +685,12 @@ void ChordpeggioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
     instrument.prepare (sampleRate, samplesPerBlock);
     for (auto& si : sectionInstruments) si->prepare (sampleRate, samplesPerBlock);
     master.prepare (sampleRate);
+    for (auto& fx : trackFx) fx.prepare (sampleRate, juce::jmax (samplesPerBlock, 256));
+    {
+        const juce::SpinLock::ScopedLockType sl (synthLock);
+        for (auto* rack : { sfActive.get(), sfPending.get() })
+            if (rack != nullptr) for (auto& pl : rack->players) if (pl != nullptr) pl->setSampleRate (sampleRate);
+    }
     vstBuf.setSize (2, juce::jmax (samplesPerBlock, 512));
     mixBuf.setSize (2, juce::jmax (samplesPerBlock, 512));
     vstMidi.ensureSize (4096);
@@ -473,6 +765,7 @@ void ChordpeggioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         for (int i = 0; i < NumSections; ++i)
             if (lastRoute[(size_t) i] == Route::Internal) (*synths)[(size_t) i].allNotesOff();
         drumKit.allNotesOff();
+        if (sfActive != nullptr) for (auto& pl : sfActive->players) if (pl != nullptr) pl->allNotesOff();
         lastRoute.fill (Route::Shared);   // forces a clean start when sound comes back
         return;
     }
@@ -483,6 +776,12 @@ void ChordpeggioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         {
             for (int i = 0; i < NumSections; ++i) (*synths)[(size_t) i].params = pendingSynth[(size_t) i];
             synthDirty = false;
+        }
+        if (sl.isLocked() && sfPending != nullptr)
+        {
+            sfRetired = std::move (sfActive);
+            sfActive = std::move (sfPending);
+            lastSf.fill (false);
         }
     }
     if (pendingKit.load() != drumKit.getKit()) drumKit.setKit (pendingKit.load());
@@ -545,13 +844,30 @@ void ChordpeggioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     {
         float gl, gr;
         sectionGains (mix, sec, gl, gr);
+        const auto fxs = readFx (sec);
         if (route[(size_t) sec] == Route::Internal)
         {
             synthScratch.clear();
             for (auto& e : outEvents)
                 if (belongs (e, sec)) synthScratch.push_back (e);
-            if (sec == DrumsSection) drumKit.render (synthScratch, synthTmpL.data(), synthTmpR.data(), n);
+            // v10: the SoundFont plays the section when it's chosen and the bank has the instrument
+            const int prog = soundFontProgram (sec);
+            SoundFontPlayer* pl = (sectionWantsSoundFont (sec) && prog >= 0 && sfActive != nullptr)
+                                      ? sfActive->players[(size_t) sec].get() : nullptr;
+            if ((pl != nullptr) != lastSf[(size_t) sec])
+            {
+                if (lastSf[(size_t) sec]) { if (sfActive != nullptr && sfActive->players[(size_t) sec] != nullptr) sfActive->players[(size_t) sec]->allNotesOff(); }
+                else { (*synths)[(size_t) sec].allNotesOff(); if (sec == DrumsSection) drumKit.allNotesOff(); }
+                lastSf[(size_t) sec] = pl != nullptr;
+            }
+            if (pl != nullptr)
+            {
+                pl->setProgram (prog, sec == DrumsSection);
+                pl->render (synthScratch, synthTmpL.data(), synthTmpR.data(), n);
+            }
+            else if (sec == DrumsSection) drumKit.render (synthScratch, synthTmpL.data(), synthTmpR.data(), n);
             else (*synths)[(size_t) sec].render (synthScratch, synthTmpL.data(), synthTmpR.data(), n);
+            trackFx[(size_t) sec].process (fxs, synthTmpL.data(), synthTmpR.data(), n, lastBpm.load());
             accumulate (synthTmpL.data(), synthTmpR.data(), sec, gl, gr);
         }
         else if (route[(size_t) sec] == Route::Own)
@@ -563,7 +879,10 @@ void ChordpeggioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             juce::AudioBuffer<float> view (vstBuf.getArrayOfWritePointers(), 2, n);
             view.clear();
             if (sectionInstruments[(size_t) sec]->process (view, vstMidi))
+            {
+                trackFx[(size_t) sec].process (fxs, view.getWritePointer (0), view.getWritePointer (1), n, lastBpm.load());
                 accumulate (view.getReadPointer (0), view.getReadPointer (1), sec, gl, gr);
+            }
         }
     }
 
@@ -794,6 +1113,7 @@ void ChordpeggioProcessor::setSynthParams (const SynthParams& sp, const juce::St
     }
     synthDirty = true;
     if (name.isNotEmpty()) synthPresetName = name;
+    updateAutoPrograms();
 }
 
 void ChordpeggioProcessor::setSectionSynth (int section, const SynthParams& sp, const juce::String& name)
@@ -805,11 +1125,13 @@ void ChordpeggioProcessor::setSectionSynth (int section, const SynthParams& sp, 
         // the Drums section plays a drum kit; a plain sound name is kept only if it is a kit
         const int k = findDrumKit (name.trimCharactersAtEnd ("*").toStdString());
         if (k >= 0) { pendingKit = k; sectionSynthNames[DrumsSection] = drumKits()[(size_t) k].name; }
+        updateAutoPrograms();
         return;
     }
     pendingSynth[(size_t) section] = sp;
     if (name.isNotEmpty()) { sectionSynthNames[(size_t) section] = name; synthPresetName = name.trimCharactersAtEnd ("*"); }
     synthDirty = true;
+    updateAutoPrograms();
 }
 
 bool ChordpeggioProcessor::setSectionSynthByName (int section, const juce::String& name)
@@ -845,7 +1167,11 @@ juce::String ChordpeggioProcessor::suggestedFileName (const juce::String& suffix
 std::unique_ptr<juce::XmlElement> ChordpeggioProcessor::createStateXml (bool includeInstrument)
 {
     auto xml = std::make_unique<juce::XmlElement> ("ChordpeggioState");
-    xml->setAttribute ("version", 9);
+    xml->setAttribute ("version", 10);
+    {
+        const std::lock_guard<std::mutex> lock (sfMutex);
+        if (soundFontPath.isNotEmpty()) xml->setAttribute ("soundFont", soundFontPath);
+    }
     xml->setAttribute ("savedAt", (double) juce::Time::currentTimeMillis());
     xml->setAttribute ("sharedVst", sharedVstFlags());
     xml->setAttribute ("theme", themeIndex);
@@ -899,6 +1225,11 @@ void ChordpeggioProcessor::restoreStateXml (const juce::XmlElement& xml)
                              xml.getStringAttribute ("synthPreset" + juce::String (i), sectionSynthNames[(size_t) i]));
     synthPresetName = sharedName;   // the shared sound menu shows the shared sound, not the last section's
     styleName = xml.getStringAttribute ("style", styleName);
+    {
+        // v10: a session made with another SoundFont loads it again (none named = the factory bank)
+        const auto wanted = xml.getStringAttribute ("soundFont");
+        if (wanted != getSoundFontPath()) loadSoundFont (wanted);
+    }
     bool clearCounter = false;
     if (auto* st = xml.getChildByName (apvts.state.getType()))
     {
@@ -976,6 +1307,8 @@ void ChordpeggioProcessor::restoreStateXml (const juce::XmlElement& xml)
         if (juce::MessageManager::getInstance()->isThisTheMessageThread()) apply();
         else juce::MessageManager::callAsync (apply);
     }
+    // v10: sessions from before the SoundFont player: real instruments move to the SoundFont, with FX
+    if (xml.getIntAttribute ("version", 0) < 10) applyAutoSoundSources();
     stateChanged = true;
 }
 
@@ -1409,6 +1742,7 @@ std::unique_ptr<ChordpeggioProcessor::AudioJob> ChordpeggioProcessor::prepareAud
         job->behavior[(size_t) i] = (int) st.section[(size_t) i].behavior;
     }
     job->drumKit = juce::jmax (0, findDrumKit (getDrumKitName().toStdString()));
+    job->tracks = buildTrackSetup();
 
     // the same instruments as live: a section's own VST, else the shared VST, else its built-in sound.
     // Offline copies are made here (message thread) so the render thread never touches the live plug-ins.
@@ -1430,7 +1764,7 @@ juce::File ChordpeggioProcessor::AudioJob::run (juce::String& error)
     if (empty) { error = "Nothing to export: record something or enable a section."; return {}; }
     const double sr = 44100.0;
     const double samplesPerQ = sr * 60.0 / bpm;
-    const int total = (int) (quarters * samplesPerQ + sr * 2.5);
+    const int total = (int) (quarters * samplesPerQ + sr * 3.5);   // v10: room for the reverb / delay tails
     const int block = 512;
 
     struct Ev { int pos; MidiEvent e; };
@@ -1465,6 +1799,9 @@ juce::File ChordpeggioProcessor::AudioJob::run (juce::String& error)
     kit->behavior = behavior[DrumsSection];
     MasterBus bus;
     bus.prepare (sr);
+    TrackRack rack;   // v10: SoundFont players and the FX of every track
+    rack.prepare (tracks, sr, block);
+    rack.bpm = bpm;
 
     juce::AudioBuffer<float> out (2, total), tmp (16, block);
     out.clear();
@@ -1505,6 +1842,7 @@ juce::File ChordpeggioProcessor::AudioJob::run (juce::String& error)
                 juce::AudioBuffer<float> view (tmp.getArrayOfWritePointers(), juce::jlimit (2, 16, juce::jmax (vst.getTotalNumOutputChannels(), vst.getTotalNumInputChannels())), n);
                 view.clear();
                 vst.processBlock (view, mb);
+                rack.fx[(size_t) sec].process (rack.fxSettings[(size_t) sec], view.getWritePointer (0), view.getWritePointer (1), n, bpm);
                 for (int i = 0; i < n; ++i) { L[i] += view.getSample (0, i) * gl; R[i] += view.getSample (1, i) * gr; }
             }
             else if (shared != nullptr && onShared[(size_t) sec])
@@ -1518,8 +1856,10 @@ juce::File ChordpeggioProcessor::AudioJob::run (juce::String& error)
             }
             else
             {
-                if (sec == DrumsSection) kit->render (blockEvents, tl.data(), tr.data(), n);
+                if (rack.sf[(size_t) sec] != nullptr) rack.sf[(size_t) sec]->render (blockEvents, tl.data(), tr.data(), n);
+                else if (sec == DrumsSection) kit->render (blockEvents, tl.data(), tr.data(), n);
                 else (*offline)[(size_t) sec].render (blockEvents, tl.data(), tr.data(), n);
+                rack.fx[(size_t) sec].process (rack.fxSettings[(size_t) sec], tl.data(), tr.data(), n, bpm);
                 for (int i = 0; i < n; ++i) { L[i] += tl[(size_t) i] * gl; R[i] += tr[(size_t) i] * gr; }
             }
         }

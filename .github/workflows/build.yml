@@ -15,6 +15,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # The factory SoundFont: GeneralUser GS by S. Christian Collins (free for any use, commercial
+      # included). Pinned to one commit and checked against its SHA-256.
+      - name: Fetch the GeneralUser GS SoundFont
+        shell: pwsh
+        run: |
+          $base = "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60"
+          New-Item -ItemType Directory -Force soundfont | Out-Null
+          Invoke-WebRequest "$base/GeneralUser-GS.sf2" -OutFile soundfont/GeneralUser-GS.sf2
+          Invoke-WebRequest "$base/documentation/LICENSE.txt" -OutFile soundfont/GeneralUser-GS-LICENSE.txt
+          $hash = (Get-FileHash soundfont/GeneralUser-GS.sf2 -Algorithm SHA256).Hash
+          if ($hash -ne "9575028C7A1F589F5770FCCC8CFF2734566AF40CD26ED836944E9A5152688CFE") { throw "SoundFont checksum mismatch: $hash" }
+          "CHORDPEGGIO_SOUNDFONT=$PWD\soundfont\GeneralUser-GS.sf2" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Configure
         run: cmake -B build -A x64
 
@@ -37,6 +50,10 @@ jobs:
           Copy-Item build/Chordpeggio_artefacts/Release/Standalone/Chordpeggio.exe $stage/
           Copy-Item build/ChordpeggioScanner_artefacts/Release/ChordpeggioScanner.exe $stage/
           Copy-Item build/ChordpeggioScanner_artefacts/Release/ChordpeggioScanner.exe $stage/Chordpeggio.vst3/Contents/x86_64-win/
+          # the SoundFont lives inside the plug-in bundle; the Standalone app next to it finds it there too
+          New-Item -ItemType Directory -Force $stage/Chordpeggio.vst3/Contents/Resources | Out-Null
+          Copy-Item soundfont/GeneralUser-GS.sf2, soundfont/GeneralUser-GS-LICENSE.txt $stage/Chordpeggio.vst3/Contents/Resources/
+          Copy-Item soundfont/GeneralUser-GS-LICENSE.txt $stage/
           Copy-Item README.md, docs/INSTALL.txt $stage/
           Copy-Item docs/audio/*.mp3 "$stage/Audio Examples/"
           Compress-Archive -Path $stage -DestinationPath Chordpeggio-Windows-x64.zip
@@ -67,6 +84,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Fetch the GeneralUser GS SoundFont
+        run: |
+          mkdir -p soundfont
+          curl -fsSL -o soundfont/GeneralUser-GS.sf2 https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/GeneralUser-GS.sf2
+          echo "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe  soundfont/GeneralUser-GS.sf2" | sha256sum -c -
+          echo "CHORDPEGGIO_SOUNDFONT=$PWD/soundfont/GeneralUser-GS.sf2" >> "$GITHUB_ENV"
       - name: Build engine
         run: |
           cmake -B build -DCHORDPEGGIO_BUILD_PLUGIN=OFF -DCMAKE_BUILD_TYPE=Release

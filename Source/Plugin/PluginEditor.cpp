@@ -386,7 +386,10 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     mixer = std::make_unique<MixerPanel> (proc);
     mixer->onMessage = [this] (const juce::String& m) { showMessage (m); };
     addChildComponent (*mixer);
-    for (auto* b : { &padsTab, &recordTab, &mixerTab })
+    fxPanel = std::make_unique<FxPanel> (proc);
+    fxPanel->onMessage = [this] (const juce::String& m) { showMessage (m); };
+    addChildComponent (*fxPanel);
+    for (auto* b : { &padsTab, &recordTab, &mixerTab, &fxTab })
     {
         b->setClickingTogglesState (false);
         addAndMakeVisible (b);
@@ -397,6 +400,8 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     padsTab.onClick = [this] { showBottomTab (0); };
     recordTab.onClick = [this] { showBottomTab (1); };
     mixerTab.onClick = [this] { showBottomTab (2); };
+    fxTab.setTooltip ("FX: each track's sound (built-in synth or SoundFont instrument) and its EQ, Unison, Chorus, Delay and Reverb");
+    fxTab.onClick = [this] { showBottomTab (3); };
     keyboard.setAvailableRange (36, 96);
     keyboard.setLowestVisibleKey (36);
     addAndMakeVisible (keyboard);
@@ -412,7 +417,7 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     setResizable (true, true);
     setResizeLimits (1300, 860, 4096, 2400);
     setSize (proc.editorWidth, proc.editorHeight);
-    showBottomTab (juce::jlimit (0, 2, proc.bottomTab));
+    showBottomTab (juce::jlimit (0, 3, proc.bottomTab));
     proc.pushUndoSnapshot();
     setWantsKeyboardFocus (true);
     startTimerHz (30);
@@ -453,7 +458,8 @@ void ChordpeggioEditor::applyTheme (int index)
     for (auto& s : sections) if (s) s->themeChanged();
     sendLookAndFeelChange();
     if (mixer) mixer->themeChanged();
-    for (auto* b : { &padsTab, &recordTab, &mixerTab }) b->setColour (juce::TextButton::buttonOnColourId, t.record);
+    if (fxPanel) fxPanel->themeChanged();
+    for (auto* b : { &padsTab, &recordTab, &mixerTab, &fxTab }) b->setColour (juce::TextButton::buttonOnColourId, t.record);
     repaint();
 }
 
@@ -688,9 +694,11 @@ void ChordpeggioEditor::showBottomTab (int tab)
     sections[DrumsSection]->setVisible (tab == 0);
     sections[RecordSection]->setVisible (tab == 1);
     mixer->setVisible (tab == 2);
+    fxPanel->setVisible (tab == 3);
     padsTab.setToggleState (tab == 0, juce::dontSendNotification);
     recordTab.setToggleState (tab == 1, juce::dontSendNotification);
     mixerTab.setToggleState (tab == 2, juce::dontSendNotification);
+    fxTab.setToggleState (tab == 3, juce::dontSendNotification);
     resized();
 }
 
@@ -789,6 +797,7 @@ void ChordpeggioEditor::timerCallback()
     }
     for (auto& s : sections) s->refresh();
     if (mixer->isVisible()) mixer->refresh();
+    if (fxPanel->isVisible()) fxPanel->refresh();
 
     // undo: record a snapshot once an edit is finished (not in the middle of a knob drag)
     if (++undoTicks >= 12)
@@ -901,12 +910,15 @@ void ChordpeggioEditor::resized()
     recordTab.setBounds (tabs.removeFromLeft (90));
     tabs.removeFromLeft (4);
     mixerTab.setBounds (tabs.removeFromLeft (90));
+    tabs.removeFromLeft (4);
+    fxTab.setBounds (tabs.removeFromLeft (70));
     r.removeFromTop (2);
     auto bottom = r;
     sections[CounterSection]->setBounds (bottom.removeFromLeft (bottom.getWidth() / 2));
     sections[DrumsSection]->setBounds (bottom);
     sections[RecordSection]->setBounds (r);
     mixer->setBounds (r);
+    fxPanel->setBounds (r);
 }
 
 juce::AudioProcessorEditor* ChordpeggioProcessor::createEditor() { return new ChordpeggioEditor (*this); }

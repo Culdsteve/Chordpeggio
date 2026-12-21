@@ -1,18 +1,21 @@
-CHORDPEGGIO v9 (Fantasy Orchestral: Pattern Squares & Order, Huge Fantasy Library) - Windows install
-====================================================================================================
+CHORDPEGGIO v10 (Fantasy Orchestral: SoundFonts & Track FX) - Windows install
+==============================================================================
 
 VST3 plug-in
   1. Copy the whole "Chordpeggio.vst3" folder to:
          C:\Program Files\Common Files\VST3\
      (it contains ChordpeggioScanner.exe, which scans your VSTs safely in a
-     separate process)
+     separate process, and the factory SoundFont GeneralUser-GS.sf2 in
+     Contents\Resources)
   2. Open your DAW, rescan plug-ins, and add "Chordpeggio" to an instrument track.
   3. Hold a chord on your MIDI keyboard (or press PLAY in the plug-in) to hear it.
      To send Chordpeggio's MIDI to another instrument track, route the plug-in's
      MIDI output in your DAW. Switch "Sound" off if you only want the MIDI.
 
 Standalone app
-  Double-click Chordpeggio.exe (keep ChordpeggioScanner.exe next to it).
+  Double-click Chordpeggio.exe (keep ChordpeggioScanner.exe and the
+  Chordpeggio.vst3 folder next to it: the app reads the SoundFont from inside
+  that folder, or from Common Files\VST3 once you have installed the plug-in).
   Use "Options" (top-left) to pick your audio device and MIDI input.
 
 "Virus detected" when downloading?
@@ -27,6 +30,21 @@ Standalone app
   - SmartScreen: "More info" > "Run anyway".
   - You can submit the zip as a false positive at
     https://www.microsoft.com/wdsi/filesubmission
+
+New in v10
+  - Harps, lutes, dulcimers, harpsichords, celestas, glockenspiels, chimes and
+    music boxes are quieter and less shrill.
+  - SoundFont player with the free GeneralUser GS General MIDI bank (by
+    S. Christian Collins; licence in GeneralUser-GS-LICENSE.txt). Real
+    instruments and drums play from it automatically; synth pads, fantasy
+    instruments and magic FX stay on the built-in synth. Pick any GM
+    instrument, or load your own .sf2, in the FX tab. Extra .sf2 files can go
+    in Documents\Chordpeggio\SoundFonts.
+  - FX tab: EQ, Unison, Chorus, Delay and Reverb on every instrument track,
+    with 18 FX presets.
+  - Taiko replaced by Medieval War Drum, Medieval Field Snare and Concert
+    Timpani (the "Medieval War Drums" kit).
+  - 25 new SoundFont + FX presets and all-new audio examples.
 
 New in v9
   - Pattern squares 1 2 3 4 on every section (they replace "Pat"). Click a

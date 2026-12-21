@@ -733,7 +733,7 @@ The user's v6 request, as given:
   46, Tambourine 54, Crash 49, Ride 51. No transpose, no scale.
 - About 40 grooves: Battle & War, Marching & Royal, Tavern & Folk, Adventure, Dungeon &
   Undead, Cinematic, Percussion. Gen makes a random groove with a fill.
-- The sound menu lists **built-in drum kits** (Orchestral Battle Kit, Taiko Ensemble,
+- The sound menu lists **built-in drum kits** (Orchestral Battle Kit, Taiko Ensemble (Medieval War Drums from v10),
   Medieval Folk Kit, Marching Army Kit, Dungeon Percussion: each row is played by a
   built-in sound at its own pitch and level) or a VST for the section.
 
@@ -1145,3 +1145,97 @@ New factory presets (97), in new menu groups:
   the order; edited patterns survive save / load and undo; v8 sessions get Var on every
   pattern; factory presets clear the order and hand-made patterns.
 - The audio examples are all new (50), covering the new presets and the pattern features.
+
+## v10 additions
+
+The user's v10 request, as given:
+
+> Chordpeggio update
+>
+> The harps, lutes, chimes, celestas, basically all the plucked and high pitch percussion
+> instruments are way too loud and shrill, so fix that. Add fx section. Add EQ, Unison,
+> chorus, delay, and reverb to each of the instrument tracks. Can you add sound fonts as an
+> option too? Harps, drums, percussion, and most real instruments sound better as sound
+> fonts. Just make a sound font player and download a royalty free commercial free general
+> MIDI sound font bank and use that. Replace taiko drums with timpani or European medieval
+> times drums for the hybrid synth. Delete or Audio examples to free up space and Post lots
+> of new audio examples with the new sound font player and effects on each track. Post
+> download link when finished.
+
+### 1. Plucked strings and bells: quieter and softer
+
+- The built-in synth's plucked sounds (harps, lutes, dulcimers, harpsichords, mandolins,
+  kantele, zithers) start with a darker pluck (pluck tone 0.12 + 0.6 x old tone), a filter
+  no brighter than 0.7, and a softer second oscillator. Bells, mallets, celestas, music
+  boxes, chimes and glass sounds get a filter no brighter than 0.76, 30 % less FM and a
+  quieter high partial. Effects (FX ...) are left alone.
+- The level-matching table (`SynthLoudness.inc`) is measured again with a loudness that
+  hears like an ear does: the 2 kHz and up band counts double, and a sound is scored by its
+  **loudest 100 ms** as well as its average, so a sharp pluck attack is no longer "quiet on
+  average" and turned up. Every sound is matched to -19 dB.
+- An engine check keeps every pluck and bell within 6.5 dB of a string pad's peak on the
+  same chord.
+
+### 2. SoundFont player
+
+- **TinySoundFont** (MIT, `Source/ThirdParty/tsf.h`) plays `.sf2` banks. The factory bank
+  is **GeneralUser GS 2.0.3 by S. Christian Collins** (free for any use, commercial
+  included; 287 instruments incl. 13 drum kits, 32 MB). It ships inside the VST3 bundle
+  (`Chordpeggio.vst3/Contents/Resources/GeneralUser-GS.sf2`) with its licence; the
+  Standalone next to it finds it there. Other places searched: `CHORDPEGGIO_SOUNDFONT`,
+  folders next to the plug-in, `Documents/Chordpeggio/SoundFonts`, the Common Files VST3
+  bundle.
+- Every section has a **Sound source**: *Built-in Synth* or *SoundFont*, and an
+  **Instrument**: *Auto* (the General MIDI instrument that matches the section's built-in
+  sound: Concert Harp -> Orchestral Harp, Lute -> Nylon Guitar, Medieval War Drum ->
+  Timpani...) or any of the 128 GM programs. Drums pick a kit (Orchestral by default; the
+  Medieval Folk kit -> Room kit).
+- **Auto source**: a sound that is a real instrument (harps, lutes, strings, brass,
+  woodwinds, choirs, organs, percussion, drums) plays from the SoundFont; synth pads,
+  fantasy instruments and FX stay on the built-in synth. Factory presets, section dice and
+  sessions from v9 and older are set up this way, with a matching FX preset.
+- Loading runs on a background thread; the audio thread swaps the new bank in without
+  locks. **Load .sf2...** picks any bank (saved with the session); **Factory bank** goes
+  back. A missing bank falls back to the built-in synth.
+- Per-program level trims for GeneralUser GS (`SoundFontLoudness.inc`, measured the same way
+  as the synth) keep every instrument level; the orchestra kit's missing cymbals and hats are
+  mapped to ones it has.
+
+### 3. FX section (the **FX** tab)
+
+Every instrument track (Melody, Arp, Chord, Bass, Counter, Drums, Record) has its own FX
+chain, saved as parameters (`<sec>_fxOn`, `_fxLowCut`, `_fxHighCut`, `_fxLow`, `_fxMid`,
+`_fxMidHz`, `_fxHigh`, `_fxUniVoices`, `_fxUniCents`, `_fxUniMix`, `_fxChoMix`, `_fxChoRate`,
+`_fxChoDepth`, `_fxDlyMix`, `_fxDlyTime`, `_fxDlyFb`, `_fxRevMix`, `_fxRevSize`,
+`_fxRevTone`) so hosts can automate them:
+
+1. **EQ**: low cut, high cut, low shelf (200 Hz), mid peak (frequency knob), high shelf
+   (5 kHz).
+2. **Unison**: 1-4 voices, detune in cents, mix; slowly drifting pitch-shifted copies
+   spread across the stereo field.
+3. **Chorus**: mix, rate, depth.
+4. **Delay**: tempo-synced ping-pong (1/16 to 1/2, dotted and triplet), feedback, mix.
+5. **Reverb**: stereo hall with predelay; mix, size, tone.
+
+The tab also has the track's sound source and instrument, the bank's status and buttons,
+18 FX presets (Concert Hall, Cathedral, Tavern Room, Soft Harp & Bells, Elven Shimmer, Wide
+Unison, Battle Drums, Dungeon Echo, Dreamy Delay, Ghostly, Lo-Fi Music Box ...), *Copy FX to
+all tracks* and *Reset FX*. The FX run on the built-in synth, the SoundFont and a section's
+own VST (not on the shared VST). Exports (stems, MP3, WAV) render the SoundFont and FX too.
+
+### 4. No more taiko
+
+The hybrid synth's taiko is replaced by European medieval drums and orchestral timpani:
+**Medieval War Drum** (a deep rope-tensioned field drum), **Medieval Field Snare** and
+**Concert Timpani**. The *Taiko Ensemble* kit is now **Medieval War Drums** (war drum kick,
+field snares, timpani toms, castanets, tambourines, tam-tam, timpani roll). Presets and
+grooves that said taiko were renamed (*Field Drum Muster*, *Timpani Siege*, *Timpani
+Thunder* ...); old sessions that name the taiko sound or kit load the new ones.
+
+### 5. Presets and audio
+
+- 25 new **SoundFont + FX** factory presets (harp by the fountain, royal brass hall, tavern
+  night live, medieval war drums, timpani siege, cathedral choir, dungeon echo harp, ghostly
+  unison, wide unison synth pad, moonlit pond delay ...).
+- The old audio examples are deleted; all new ones are rendered with the SoundFont player
+  and per-track FX.

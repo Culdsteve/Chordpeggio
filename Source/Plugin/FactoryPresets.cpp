@@ -345,7 +345,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
             bass (p, "Cavalry"); band (p, "Royal Trumpets", "Spiccato Strings", "Herald Brass Section", "Cello & Bass Section"); set (p, "bpm", 160); } },
         { "Battle - Siege of the Fortress", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 9); mel (p, "Siege March"); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Siege of the Fortress");
-            drums (p, "Siege Drums", "Orchestral Battle Kit"); band (p, "War Horns", "War Toms", "Epic Brass Stabs", "Taiko War Drum"); set (p, "bpm", 120); } },
+            drums (p, "Siege Drums", "Orchestral Battle Kit"); band (p, "War Horns", "War Toms", "Epic Brass Stabs", "Medieval War Drum"); set (p, "bpm", 120); } },
         { "Battle - Clash of Titans", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 1); mel (p, "Clash of Armies"); arp (p, "Clashing Blades"); chords (p, "Clash of Titans");
             set (p, "chordType", (float) CT::EpicFifths); bass (p, "Epic 3-3-2");
@@ -355,7 +355,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
             drums (p, "Orc Horde Drums", "Orchestral Battle Kit"); band (p, "War Horns", "Low Brass", "Battle Choir", "Thunder Drum Ensemble"); set (p, "bpm", 138); } },
         { "Battle - Dragon's Fury", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "Dragon's Fury"); arp (p, "Dragon's Breath"); chords (p, "Dragon's Lair");
-            drums (p, "Dragon Attack Drums", "Taiko Ensemble"); band (p, "Solo Horn Call", "Spiccato Strings", "Epic Brass Stabs", "Taiko War Drum"); set (p, "bpm", 164); } },
+            drums (p, "Dragon Attack Drums", "Medieval War Drums"); band (p, "Solo Horn Call", "Spiccato Strings", "Epic Brass Stabs", "Medieval War Drum"); set (p, "bpm", 164); } },
         { "Battle - Boss Fight", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 4); mel (p, "Boss Theme"); arp (p, "Boss Ostinato"); chords (p, "Final Battle");
             set (p, "chordType", (float) CT::EpicFifths); bass (p, "Boss Riff");
@@ -367,9 +367,9 @@ const std::vector<FactoryPreset>& getFactoryPresets()
           { resetToDefaults (p); set (p, "key", 0); mel (p, "Victory Fanfare"); arp (p, "Victory Charge"); chords (p, "Victory at Last");
             drums (p, "Battle March Drums", "Marching Army Kit"); band (p, "Royal Trumpets", "Herald Brass Section", "String Ensemble", "Timpani"); set (p, "bpm", 126); } },
         // ================= battle drums & percussion
-        { "Drums - Taiko War Ensemble", [] (ChordpeggioProcessor& p)
+        { "Drums - Medieval War Drums", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (ChordSection, "enabled"), 0); set (p, PID::sec (ArpSection, "enabled"), 0);
-            drums (p, "Taiko War Drums", "Taiko Ensemble"); synth (p, "War Toms"); set (p, "bpm", 120); } },
+            drums (p, "Field Drum Muster", "Medieval War Drums"); synth (p, "War Toms"); set (p, "bpm", 120); } },
         { "Drums - War Drum Charge", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (ChordSection, "enabled"), 0); set (p, PID::sec (ArpSection, "enabled"), 0);
             drums (p, "Charge Drums", "Marching Army Kit"); synth (p, "Battle Snare"); set (p, "bpm", 150); } },
@@ -391,7 +391,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
             set (p, "bpm", 100); } },
         { "Drums - Boss Battle Kit", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 4); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Hydra Battle"); set (p, "chordType", (float) CT::Power);
-            drums (p, "Boss Battle Drums", "Taiko Ensemble"); synth (p, "Epic Brass Stabs");
+            drums (p, "Boss Battle Drums", "Medieval War Drums"); synth (p, "Epic Brass Stabs");
             set (p, "bpm", 160); } },
         { "Percussion - Bodhran Reel", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "Merry Minstrel"); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Tavern Round", "Ostinato Pulse");
@@ -490,7 +490,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
             bass (p, "Creeping Bass"); band (p, "Tremolo Strings", "Pizzicato", "Spider Den", "Contrabass Pizzicato"); set (p, "bpm", 112); } },
         { "Monster - Beast Approaches", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "Beast Approaches"); arp (p, "Beast Stalking"); chords (p, "Beast Awakens");
-            drums (p, "Heartbeat Drum", "Orchestral Battle Kit"); band (p, "War Horns", "Low Strings", "Dungeon Depths", "Taiko War Drum"); set (p, "bpm", 96); } },
+            drums (p, "Heartbeat Drum", "Orchestral Battle Kit"); band (p, "War Horns", "Low Strings", "Dungeon Depths", "Medieval War Drum"); set (p, "bpm", 96); } },
         { "Monster - Dragon's Lair", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 9); mel (p, "Dragon Slayer"); arp (p, "Dragon's Breath"); chords (p, "Dragon's Lair");
             bass (p, "Doom Chug"); band (p, "War Horns", "Spiccato Strings", "Dragon Hoard Glimmer", "Low Brass"); set (p, "bpm", 148); } },
@@ -706,7 +706,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
             bass (p, "Boss Phase Two"); band (p, "Heroic Lead", "Tremolo Strings", "Battle Choir", "Tuba Section"); set (p, "bpm", 160); } },
         { "Drums - Legion March", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); set (p, PID::sec (MelodySection, "enabled"), 0); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Siege of the Citadel");
-            drums (p, "Doom Drums", "Taiko Ensemble"); band (p, "Solo Horn Call", "Frame Drum Deep", "Low Brass", "Taiko War Drum"); set (p, "bpm", 100); } },
+            drums (p, "Doom Drums", "Medieval War Drums"); band (p, "Solo Horn Call", "Frame Drum Deep", "Low Brass", "Medieval War Drum"); set (p, "bpm", 100); } },
         { "Drums - Orc War Band", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (MelodySection, "enabled"), 0); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Ambush in the Pass");
             drums (p, "Ritual War Drums", "Orchestral Battle Kit"); band (p, "War Horns", "War Toms", "Anvil Forge Hit", "Big Bass Drum"); set (p, "bpm", 126); } },
@@ -764,10 +764,10 @@ const std::vector<FactoryPreset>& getFactoryPresets()
             counter (p, "Charging Cellos", "Battle Choir"); drums (p, "Battle Drive", "Orchestral Battle Kit");
             set (p, "thru", 0); evolve (p, MelodySection, 4, true, Behavior::Brass); evolve (p, ArpSection, 1, true, Behavior::Strings);
             evolve (p, CounterSection, 2, false); evolve (p, DrumsSection, 3, true, Behavior::Percussion); set (p, "bpm", 148); } },
-        { "Orchestra - Taiko Siege", [] (ChordpeggioProcessor& p)
+        { "Orchestra - Timpani Siege", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 9); mel (p, "War Cry"); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Siege of the Citadel");
-            band (p, "War Horns", "Spiccato Strings", "Low Brass", "Taiko War Drum");
-            counter (p, "War Choir Counter", "Battle Choir"); drums (p, "Taiko Thunder", "Taiko Ensemble");
+            band (p, "War Horns", "Spiccato Strings", "Low Brass", "Medieval War Drum");
+            counter (p, "War Choir Counter", "Battle Choir"); drums (p, "Timpani Thunder", "Medieval War Drums");
             set (p, "thru", 0); evolve (p, MelodySection, 2, true, Behavior::Brass); evolve (p, DrumsSection, 4, false, Behavior::Percussion);
             set (p, "bpm", 120); } },
         { "Orchestra - Tavern Night", [] (ChordpeggioProcessor& p)
@@ -802,7 +802,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { "Orchestra - Prophecy Cutscene", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "The Prophecy"); arp (p, "Slow Revelation", 2); chords (p, "Prophecy Revealed");
             bass (p, "Slow Tide"); band (p, "Boy Soprano", "Concert Harp", "Velvet Twilight Pad", "Low Choir Bass");
-            counter (p, "Slow Answer", "Celestial Choir Pad"); drums (p, "Cinematic Build", "Taiko Ensemble");
+            counter (p, "Slow Answer", "Celestial Choir Pad"); drums (p, "Cinematic Build", "Medieval War Drums");
             set (p, "thru", 0); evolve (p, MelodySection, 2, true, Behavior::Strings); evolve (p, CounterSection, 1, true, Behavior::Strings);
             evolve (p, DrumsSection, 1, false, Behavior::Percussion); set (p, "bpm", 64); } },
         { "Orchestra - Overworld Journey", [] (ChordpeggioProcessor& p)
@@ -820,7 +820,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { "Orchestra - Follow the Drums", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 0); set (p, PID::sec (MelodySection, "enabled"), 0); set (p, PID::sec (ArpSection, "enabled"), 0); chords (p, "Ambush in the Pass");
             band (p, "War Horns", "Spiccato Strings", "Epic Brass Stabs", "Low Brass");
-            counter (p, "Low Strings Ostinato", "Battle Choir"); drums (p, "Orc War Band", "Taiko Ensemble");
+            counter (p, "Low Strings Ostinato", "Battle Choir"); drums (p, "Orc War Band", "Medieval War Drums");
             set (p, "thru", 0); set (p, "followSrc", 6); set (p, "followMode", (float) (int) FollowMode::Rhythm);
             evolve (p, DrumsSection, 2, true, Behavior::Percussion); set (p, "bpm", 126); } },
         { "Orchestra - Follow the Melody", [] (ChordpeggioProcessor& p)
@@ -870,7 +870,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { "Ensemble - Bass Follows the Drums", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); mel (p, "War Horn"); arp (p, "Final Boss Run"); chords (p, "Siege of the Fortress");
             bass (p, "Octave Hammer"); band (p, "War Horns", "Spiccato Strings", "Epic Brass Stabs", "Tuba Section");
-            drums (p, "Taiko War Drums", "Taiko Ensemble");
+            drums (p, "Field Drum Muster", "Medieval War Drums");
             set (p, "thru", 0); set (p, "followTgt", 4); set (p, "followSrc", 6); set (p, "followMode", (float) (int) FollowMode::Rhythm);
             set (p, "chordStyle", (float) (int) ChordStyle::Power);
             evolve (p, BassSection, 1, false, Behavior::Bass); evolve (p, DrumsSection, 3, true, Behavior::Percussion); set (p, "bpm", 132); } },
@@ -985,7 +985,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { "Monster Intro - Lizardmen Ambush", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 4); mel (p, "Lizardman Warcry"); arp (p, "Lizardmen Ambush"); chords (p, "Lizardmen Swamp");
             bass (p, "Swamp Creep"); band (p, "Dwarven Horn", "Spiccato Strings", "Low Strings Ominous", "Cello & Bass Section");
-            drums (p, "Lizardmen Drums", "Taiko Ensemble"); set (p, "thru", 0);
+            drums (p, "Lizardmen Drums", "Medieval War Drums"); set (p, "thru", 0);
             evolve (p, MelodySection, 2, true, Behavior::Brass); order (p, MelodySection, "1 2 1 2"); set (p, "bpm", 138); } },
         { "Monster Intro - Golem Awakens", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 9); mel (p, "The Golem Rises"); arp (p, "Golem Awakens", 2); chords (p, "Stone Golem");
@@ -1000,7 +1000,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { "Monster Intro - Cyclops Rampage", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 7); mel (p, "Cyclops Charge"); arp (p, "Cyclops Stomp"); chords (p, "Cyclops Cave");
             bass (p, "Golem Steps"); band (p, "War Horns", "Low Brass", "Epic Brass Stabs", "Tuba");
-            drums (p, "Cyclops Rampage", "Taiko Ensemble"); set (p, "thru", 0); set (p, "chordStyle", (float) (int) ChordStyle::Power);
+            drums (p, "Cyclops Rampage", "Medieval War Drums"); set (p, "thru", 0); set (p, "chordStyle", (float) (int) ChordStyle::Power);
             evolve (p, DrumsSection, 2, true, Behavior::Percussion); set (p, "bpm", 120); } },
         { "Monster Intro - Troll Bridge", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 5); arp (p, "Troll Toll Crossing"); chords (p, "Ogre Warlord"); bass (p, "Golem Steps");
@@ -1104,7 +1104,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { "Pre-Battle - The Armies Gather", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 2); arp (p, "Pre-Battle Cellos"); chords (p, "The Armies Gather"); bass (p, "Pre-Battle Pulse");
             set (p, PID::sec (ArpSection, "octave"), -1); band (p, "War Horns", "Cello Ostinato Marcato", "Low Strings Ominous", "Cello & Bass Section");
-            counter (p, "Low Strings Brace", "Low Strings"); drums (p, "Low Toms Before Battle", "Taiko Ensemble");
+            counter (p, "Low Strings Brace", "Low Strings"); drums (p, "Low Toms Before Battle", "Medieval War Drums");
             set (p, "thru", 0); evolve (p, ArpSection, 2, true, Behavior::Strings); order (p, ArpSection, "1 1 2 1"); set (p, "bpm", 132); } },
         { "Pre-Battle - Steel Resolve", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 9); arp (p, "Sharpening Blades"); chords (p, "Steel Resolve"); bass (p, "Low Strings Resolve");
@@ -1113,12 +1113,12 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { "Pre-Battle - War Council", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 4); mel (p, "Rally the Troops"); arp (p, "War Council"); chords (p, "Before the Battle");
             bass (p, "Marching Cellos"); band (p, "Horn Section Warm", "Cello Ostinato Marcato", "Low Strings Ominous", "Cello & Bass Section");
-            counter (p, "Low Strings Brace", "Wyrm Cello"); drums (p, "Low Toms Before Battle", "Taiko Ensemble");
+            counter (p, "Low Strings Brace", "Wyrm Cello"); drums (p, "Low Toms Before Battle", "Medieval War Drums");
             set (p, "thru", 0); set (p, "bpm", 108); } },
         { "Pre-Battle - Gathering Storm", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 0); arp (p, "Gathering Storm"); chords (p, "Before the Battle"); bass (p, "Pre-Battle Pulse");
             set (p, PID::sec (ArpSection, "octave"), -1); band (p, "Low Brass", "Spiccato Strings", "Tremolo Strings", "Cello & Bass Section");
-            drums (p, "Suspense Pulse", "Taiko Ensemble"); set (p, "thru", 0); set (p, "bpm", 140); } },
+            drums (p, "Suspense Pulse", "Medieval War Drums"); set (p, "thru", 0); set (p, "bpm", 140); } },
         { "Pre-Battle - March to the Front", [] (ChordpeggioProcessor& p)
           { resetToDefaults (p); set (p, "key", 7); mel (p, "Blades Drawn"); arp (p, "March to the Front"); chords (p, "Steel Resolve");
             bass (p, "Marching Cellos"); band (p, "War Horns", "Cello Ostinato Marcato", "Royal Brass Ensemble", "Low Strings");
@@ -1305,7 +1305,91 @@ const std::vector<FactoryPreset>& getFactoryPresets()
           { resetToDefaults (p); set (p, "key", 4); arpSteps (p, Rate::Sixteenth, "0 . 2 . 1 . . 3 0 . 2 . 4 . . .", 1); set (p, PID::sec (ChordSection, "enabled"), 0);
             synth (p, "FX Bone March Rattle"); set (p, "bpm", 110); } },
     };
-    return presets;
+
+    // v10: every preset plays real instruments from the SoundFont (harps, strings, brass, winds, choir,
+    // drums...) with a matching FX rack; synth pads, fantasy instruments and FX keep the built-in synth.
+    // The "SoundFont + FX" scenes then dial in their own FX on top of a preset above.
+    struct V10 { const char* name; const char* from; std::function<void (ChordpeggioProcessor&)> post; };
+    auto fx = [] (ChordpeggioProcessor& p, int s, const char* preset) { if (auto* f = findFxPreset (preset)) p.setFx (s, *f); };
+    auto uni = [] (ChordpeggioProcessor& p, int s, int voices, float cents, float mix)
+    {
+        auto f = p.getFx (s); f.unisonVoices = voices; f.unisonCents = cents; f.unisonMix = mix; p.setFx (s, f);
+    };
+    const std::vector<V10> extra = {
+        { "SoundFont + FX - Harp by the Fountain", "Respite - Healing Fountain", [=] (ChordpeggioProcessor& p)
+          { p.setSectionSource (ArpSection, true, 46); fx (p, ArpSection, "Soft Harp & Bells"); fx (p, ChordSection, "Huge Unison Pad"); } },
+        { "SoundFont + FX - Elvenwood Flute & Strings", "Elven - Elvenwood Flute", [=] (ChordpeggioProcessor& p)
+          { p.setSectionSource (MelodySection, true, 73); fx (p, MelodySection, "Elven Shimmer"); fx (p, ChordSection, "Warm Strings"); } },
+        { "SoundFont + FX - Silverbirch Glade", "Elven - Silverbirch Song", [=] (ChordpeggioProcessor& p)
+          { fx (p, MelodySection, "Elven Shimmer"); fx (p, ArpSection, "Soft Harp & Bells"); uni (p, ChordSection, 3, 10.0f, 0.5f); } },
+        { "SoundFont + FX - Royal Brass Hall", "Fanfare - Throne Room", [=] (ChordpeggioProcessor& p)
+          { for (int s : { (int) MelodySection, (int) ArpSection, (int) ChordSection, (int) BassSection }) fx (p, s, "Royal Brass Hall");
+            fx (p, DrumsSection, "Battle Drums"); } },
+        { "SoundFont + FX - For the Crown", "Fanfare - For the Crown", [=] (ChordpeggioProcessor& p)
+          { fx (p, MelodySection, "Royal Brass Hall"); fx (p, ChordSection, "Royal Brass Hall"); fx (p, DrumsSection, "Battle Drums"); } },
+        { "SoundFont + FX - Tavern Night Live", "Tavern - Brewer's Reel", [=] (ChordpeggioProcessor& p)
+          { for (int s = 0; s < NumSections; ++s) fx (p, s, "Tavern Room"); } },
+        { "SoundFont + FX - Drinking Song", "Tavern - Drinking Song", [=] (ChordpeggioProcessor& p)
+          { for (int s = 0; s < NumSections; ++s) fx (p, s, "Tavern Room"); } },
+        { "SoundFont + FX - Medieval War Drums", "Drums - Medieval War Drums", [=] (ChordpeggioProcessor& p)
+          { p.setSectionSource (DrumsSection, true, 48); fx (p, DrumsSection, "Battle Drums"); } },
+        { "SoundFont + FX - Timpani Siege", "Orchestra - Timpani Siege", [=] (ChordpeggioProcessor& p)
+          { p.setSectionSource (DrumsSection, true, 48); fx (p, DrumsSection, "Battle Drums"); fx (p, BassSection, "Low Strings Weight"); } },
+        { "SoundFont + FX - Armies Gather (Low Strings)", "Pre-Battle - The Armies Gather", [=] (ChordpeggioProcessor& p)
+          { for (int s : { (int) ArpSection, (int) ChordSection, (int) BassSection, (int) CounterSection }) fx (p, s, "Low Strings Weight");
+            fx (p, DrumsSection, "Battle Drums"); } },
+        { "SoundFont + FX - War Council", "Pre-Battle - War Council", [=] (ChordpeggioProcessor& p)
+          { fx (p, BassSection, "Low Strings Weight"); fx (p, ChordSection, "Low Strings Weight"); fx (p, DrumsSection, "Battle Drums"); } },
+        { "SoundFont + FX - Harpsichord in the Chapel", "Baroque - Harpsichord Prelude", [=] (ChordpeggioProcessor& p)
+          { p.setSectionSource (ArpSection, true, 6); fx (p, ArpSection, "Concert Hall"); fx (p, ChordSection, "Concert Hall"); } },
+        { "SoundFont + FX - Court Gavotte", "Baroque - Court Gavotte", [=] (ChordpeggioProcessor& p)
+          { for (int s = 0; s < NumSections; ++s) fx (p, s, "Small Room"); } },
+        { "SoundFont + FX - Item Shop Music Box", "Shop - Item Shop", [=] (ChordpeggioProcessor& p)
+          { p.setSectionSource (ArpSection, true, 10); fx (p, ArpSection, "Lo-Fi Music Box"); fx (p, ChordSection, "Small Room"); } },
+        { "SoundFont + FX - Potion Seller", "Shop - Potion Seller", [=] (ChordpeggioProcessor& p)
+          { fx (p, ArpSection, "Dreamy Delay"); fx (p, MelodySection, "Small Room"); } },
+        { "SoundFont + FX - Cathedral Choir", "Orchestra - Prophecy Cutscene", [=] (ChordpeggioProcessor& p)
+          { p.setSectionSource (ChordSection, true, 52); fx (p, ChordSection, "Cathedral"); fx (p, MelodySection, "Cathedral"); } },
+        { "SoundFont + FX - Dungeon Echo Harp", "Ambient - Dungeon Depths", [=] (ChordpeggioProcessor& p)
+          { p.setSectionSource (ArpSection, true, 46); fx (p, ArpSection, "Dungeon Echo"); } },
+        { "SoundFont + FX - Ghostly Unison", "Spooky - Ghast Hollow", [=] (ChordpeggioProcessor& p)
+          { fx (p, ArpSection, "Ghostly"); fx (p, ChordSection, "Ghostly"); } },
+        { "SoundFont + FX - Wight Barrow Echoes", "Spooky - Wight Barrow", [=] (ChordpeggioProcessor& p)
+          { fx (p, ArpSection, "Dungeon Echo"); fx (p, ChordSection, "Ghostly"); } },
+        { "SoundFont + FX - Wide Unison Synth Pad", "Respite - Starlit Rest", [=] (ChordpeggioProcessor& p)
+          { fx (p, ChordSection, "Huge Unison Pad"); fx (p, ArpSection, "Dreamy Delay"); } },
+        { "SoundFont + FX - Moonlit Pond Delay", "Respite - Moonlit Pond", [=] (ChordpeggioProcessor& p)
+          { fx (p, ArpSection, "Dreamy Delay"); fx (p, ChordSection, "Wide Unison"); } },
+        { "SoundFont + FX - Kingdom Rises", "Orchestra - Kingdom Rises", [=] (ChordpeggioProcessor& p)
+          { fx (p, MelodySection, "Royal Brass Hall"); fx (p, ChordSection, "Warm Strings"); fx (p, DrumsSection, "Battle Drums"); } },
+        { "SoundFont + FX - Final Boss", "Orchestra - Final Boss", [=] (ChordpeggioProcessor& p)
+          { fx (p, BassSection, "Low Strings Weight"); fx (p, DrumsSection, "Battle Drums"); fx (p, ArpSection, "Concert Hall"); } },
+        { "SoundFont + FX - Sea Shanty Deck", "Band - Sea Shanty", [=] (ChordpeggioProcessor& p)
+          { for (int s = 0; s < NumSections; ++s) fx (p, s, "Tavern Room"); } },
+        { "SoundFont + FX - Werewolf Moonrise", "Monster Intro - Werewolf Moonrise", [=] (ChordpeggioProcessor& p)
+          { fx (p, BassSection, "Low Strings Weight"); fx (p, DrumsSection, "Battle Drums"); fx (p, ArpSection, "Dungeon Echo"); } },
+    };
+
+    static const std::vector<FactoryPreset> all = [&]
+    {
+        std::vector<FactoryPreset> v;
+        for (auto& f : presets)
+        {
+            auto base = f.apply;
+            v.push_back ({ f.name, [base] (ChordpeggioProcessor& p) { base (p); p.applyAutoSoundSources(); } });
+        }
+        for (auto& e : extra)
+        {
+            std::function<void (ChordpeggioProcessor&)> base;
+            for (auto& f : v) if (f.name == e.from) base = f.apply;
+            jassert (base != nullptr);
+            if (base == nullptr) continue;
+            auto post = e.post;
+            v.push_back ({ e.name, [base, post] (ChordpeggioProcessor& p) { base (p); post (p); } });
+        }
+        return v;
+    }();
+    return all;
 }
 
 // ============================================================================ dice
@@ -1436,7 +1520,7 @@ juce::String randomizeSection (ChordpeggioProcessor& p, int section, std::mt1993
             const char* kit = inCat (dp.category, { "Tavern & Folk" }) ? "Medieval Folk Kit"
                             : inCat (dp.category, { "Marching & Royal" }) ? "Marching Army Kit"
                             : inCat (dp.category, { "Dungeon & Undead" }) ? "Dungeon Percussion"
-                            : chance (rng, 0.35f) ? "Taiko Ensemble" : "Orchestral Battle Kit";
+                            : chance (rng, 0.35f) ? "Medieval War Drums" : "Orchestral Battle Kit";
             const bool keepVst = p.sectionUsesVst (DrumsSection);
             drums (p, dp.name, keepVst ? nullptr : kit);
             pat = dp.name;
@@ -1464,6 +1548,7 @@ juce::String randomizeSection (ChordpeggioProcessor& p, int section, std::mt1993
         static const char* orders[] = { "1 2 1 2", "1 1 2 1", "1 2 1 3", "1 2 3 1", "1 1 2 2", "1 2 1 3 1 2 4 3" };
         p.setOrderText (section, orders[irand (rng, 0, npat >= 3 ? 5 : 2)]);
     }
+    p.applyAutoSoundSource (section);   // v10: a real instrument plays from the SoundFont, with FX to match
     return sectionName (section) + ": " + pat + (sound.isNotEmpty() ? " / " + sound : juce::String());
 }
 

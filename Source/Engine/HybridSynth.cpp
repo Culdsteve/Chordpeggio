@@ -47,6 +47,49 @@ SynthParams SynthParams::fromString (const std::string& s)
 }
 
 // ---------------------------------------------------------------------------
+// v10: harps, lutes, dulcimers, harpsichords, celestas, glockenspiels, chimes and music boxes were
+// too bright and cutting. Plucked strings get a darker string and pick; bells and mallets get a
+// lower filter ceiling and gentler FM (the FM partials were the shrill part).
+static bool isBellLike (const std::string& n)
+{
+    for (const char* k : { "Bell", "Chime", "Celesta", "Glock", "Music Box", "Kalimba", "Marimba", "Glass", "Crystal",
+                           "Dulcimer", "Lyre", "Zither", "Harp", "Lute", "Mandolin", "Kantele", "Harpsichord", "Ocarina" })
+        if (n.find (k) != std::string::npos) return true;
+    return false;
+}
+
+static bool isPluckOrBell (const SynthPreset& sp)
+{
+    const std::string name = sp.name, cat = sp.category;
+    if (name.rfind ("FX ", 0) == 0) return false;
+    const auto& p = sp.params;
+    return p.waveA == (int) Wave::Pluck || p.waveB == (int) Wave::Pluck
+        || cat == "Mallets & Bells" || cat == "Plucked" || cat == "Fantasy Instruments" || isBellLike (name);
+}
+
+static void tameBrightSounds (std::vector<SynthPreset>& v)
+{
+    for (auto& sp : v)
+    {
+        const std::string name = sp.name;
+        if (! isPluckOrBell (sp)) continue;
+        auto& p = sp.params;
+        const bool pluck = p.waveA == (int) Wave::Pluck || p.waveB == (int) Wave::Pluck;
+        if (pluck)
+        {
+            p.pluckTone = 0.12f + 0.6f * p.pluckTone;
+            p.cutoff = std::min (p.cutoff, 0.7f);
+            if (p.waveB == (int) Wave::Saw || p.waveB == (int) Wave::Square) p.mixB *= 0.55f;
+        }
+        else
+        {
+            p.cutoff = std::min (p.cutoff, 0.76f);
+            p.fm *= 0.7f;
+            if (p.semiB >= 12.0f) p.mixB *= 0.8f;
+        }
+    }
+}
+
 static const std::vector<SynthPreset>& rawSynthPresets()
 {
     static const std::vector<SynthPreset> presets = []
@@ -359,6 +402,7 @@ static const std::vector<SynthPreset>& rawSynthPresets()
 #include "SynthPresetsV5.inc"
 #include "SynthPresetsV9.inc"
         regroupByCategory (v);
+        tameBrightSounds (v);
         return v;
     }();
     return presets;
@@ -382,6 +426,11 @@ const std::vector<SynthPreset>& synthPresets (bool normalized)
         {
             for (auto* t = kLoudness; t->name != nullptr; ++t)
                 if (std::string (t->name) == sp.name) { sp.params.gain *= t->trim; break; }
+            // v10: plucks and bells are matched by their loudest moment, then sit a further
+            // 3.5 dB back: their attack cuts through a mix far more than a held pad does
+            if (isPluckOrBell (sp) && (sp.params.waveA == (int) Wave::Pluck || sp.params.waveB == (int) Wave::Pluck
+                                       || std::string (sp.category) != "Fantasy Instruments" || isBellLike (sp.name)))
+                sp.params.gain *= 0.67f;
             // long releases sounded like stuck notes once the key was let go
             sp.params.aR = std::min (sp.params.aR, 2.5f);
             sp.params.delayFeedback = std::min (sp.params.delayFeedback, 0.55f);
@@ -794,8 +843,10 @@ void HybridSynth::render (const std::vector<MidiEvent>& events, float* left, flo
 
 namespace cp
 {
-const SynthParams* findSynthPreset (const std::string& name)
+const SynthParams* findSynthPreset (const std::string& nameIn)
 {
+    // v10: sessions saved before the taiko was replaced load the medieval war drum
+    const std::string name = nameIn == "Taiko War Drum" ? std::string ("Medieval War Drum") : nameIn;
     for (auto& p : synthPresets()) if (name == p.name) return &p.params;
     return nullptr;
 }
@@ -808,10 +859,10 @@ const std::vector<DrumKitDef>& drumKits()
             { "Anvil Strike", 72, 0.7f }, { "War Toms", 43, 1.0f }, { "War Toms", 48, 1.0f }, { "War Toms", 53, 1.0f },
             { "Tambourine", 84, 0.5f }, { "Crash Cymbal", 72, 0.5f }, { "Tambourine", 72, 0.8f },
             { "Crash Cymbal", 60, 0.9f }, { "Tam-Tam Gong", 43, 0.9f } }} },
-        { "Taiko Ensemble", {{ { "Taiko War Drum", 36, 1.0f }, { "Woodblock", 76, 0.8f }, { "Taiko War Drum", 50, 0.9f },
-            { "Anvil Forge Hit", 72, 0.7f }, { "Taiko War Drum", 41, 1.0f }, { "Taiko War Drum", 45, 1.0f }, { "Taiko War Drum", 48, 1.0f },
+        { "Medieval War Drums", {{ { "Medieval War Drum", 36, 1.0f }, { "Woodblock", 76, 0.8f }, { "Medieval Field Snare", 55, 1.0f },
+            { "Medieval Field Snare", 50, 0.8f }, { "Concert Timpani", 41, 1.0f }, { "Concert Timpani", 45, 1.0f }, { "Concert Timpani", 48, 1.0f },
             { "Castanets", 79, 0.6f }, { "Tambourine", 76, 0.6f }, { "Tambourine", 72, 0.8f },
-            { "Tam-Tam Gong", 48, 0.9f }, { "Thunder Drum Ensemble", 36, 0.9f } }} },
+            { "Tam-Tam Gong", 48, 0.9f }, { "Timpani Roll", 40, 0.9f } }} },
         { "Medieval Folk Kit", {{ { "Bodhran", 40, 1.0f }, { "Castanets", 72, 0.8f }, { "Frame Drum", 55, 1.0f },
             { "Castanets", 67, 0.8f }, { "Frame Drum Deep", 43, 1.0f }, { "Frame Drum Deep", 48, 1.0f }, { "Frame Drum Deep", 52, 1.0f },
             { "Tambourine", 84, 0.45f }, { "Tambourine", 72, 0.6f }, { "Tambourine", 76, 0.8f },
@@ -828,8 +879,9 @@ const std::vector<DrumKitDef>& drumKits()
     return kits;
 }
 
-int findDrumKit (const std::string& name)
+int findDrumKit (const std::string& nameIn)
 {
+    const std::string name = nameIn == "Taiko Ensemble" ? std::string ("Medieval War Drums") : nameIn;
     auto& k = drumKits();
     for (size_t i = 0; i < k.size(); ++i) if (name == k[i].name) return (int) i;
     return -1;

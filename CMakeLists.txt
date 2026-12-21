@@ -1,5 +1,5 @@
 cmake_minimum_required (VERSION 3.22)
-project (Chordpeggio VERSION 9.0.0 LANGUAGES C CXX)
+project (Chordpeggio VERSION 10.0.0 LANGUAGES C CXX)
 
 set (CMAKE_CXX_STANDARD 17)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -20,7 +20,9 @@ add_library (chordpeggio_engine STATIC
     Source/Engine/HybridSynth.cpp
     Source/Engine/OfflineRender.cpp
     Source/Engine/Mixer.cpp
-    Source/Engine/Variation.cpp)
+    Source/Engine/Variation.cpp
+    Source/Engine/SoundFont.cpp
+    Source/Engine/TrackFx.cpp)
 target_include_directories (chordpeggio_engine PUBLIC Source/Engine)
 set_target_properties (chordpeggio_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
@@ -79,6 +81,7 @@ target_sources (Chordpeggio PRIVATE
     Source/Plugin/SequencerGrid.cpp
     Source/Plugin/SectionPanel.cpp
     Source/Plugin/MixerPanel.cpp
+    Source/Plugin/FxPanel.cpp
     Source/Plugin/SynthPanel.cpp
     Source/Plugin/Theme.cpp
     Source/Plugin/InstrumentHost.cpp
@@ -144,7 +147,7 @@ if (CHORDPEGGIO_BUILD_SELFTEST)
         Source/Plugin/SequencerGrid.cpp
         Source/Plugin/SectionPanel.cpp
         Source/Plugin/MixerPanel.cpp
-    Source/Plugin/MixerPanel.cpp
+        Source/Plugin/FxPanel.cpp
         Source/Plugin/SynthPanel.cpp
         Source/Plugin/Theme.cpp
         Source/Plugin/InstrumentHost.cpp

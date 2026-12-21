@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chordpeggio v9: Fantasy Orchestral Edition</title>
-<meta name="claude:search" content="Showcase page for Chordpeggio v9, a fantasy orchestral melody, counter-melody, arpeggio, chord, bass and drum sequencer VST3 for RPG game music on Windows. v9 adds numbered pattern squares, a Var switch per pattern and a pattern order box (1 2 1 3) on every section, plus 97 new factory presets: rest-area pads with simple arps, monster intros, spooky undead themes, brass fanfares, taverns, low-strings pre-battle themes, elven forests, baroque, shops, synth pads, fantasy instruments and magic, dungeon and monster sound effects. Visitors listen to 50 new audio examples and find the Windows download link.">
+<title>Chordpeggio v10: Fantasy Orchestral Edition</title>
+<meta name="claude:search" content="Showcase page for Chordpeggio v10, a fantasy orchestral melody, counter-melody, arpeggio, chord, bass and drum sequencer VST3 for RPG game music on Windows. v10 adds a SoundFont player with the free GeneralUser GS General MIDI bank, an FX section with EQ, unison, chorus, delay and reverb on every instrument track, softer harps and bells, and medieval war drums and timpani in place of the taiko. Visitors listen to 50 new audio examples and find the Windows download link.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -49,30 +49,38 @@ footer{border-top:1px solid var(--line)}
   <div class="wrap hero">
     <div>
       <h1>Chordpeggio</h1>
-      <p class="small" style="letter-spacing:.12em;text-transform:uppercase;color:var(--chord)">v9 · Pattern squares &amp; order · Var per pattern · 97 new fantasy scenes · Synth pads &amp; fantasy instruments</p>
-      <p class="lede">A melody, counter-melody, arpeggio, chord, bass and drum sequencer for symphonic, medieval and RPG game music. Hold one key and a whole little orchestra plays: a horn theme with a cello answering it, a harp arpeggio, string chords, a bass and a battle drum kit, each on its own sound and MIDI channel. v9 adds numbered pattern squares you click to see and edit each pattern, a Var switch per pattern, a pattern order like 1 2 1 3, and a big new library: resting-area pads with gentle arps, monster intros, spooky undead, brass fanfares, taverns, elven forests, baroque, shops, synth pads, fantasy instruments and magical sound effects.</p>
-      <p class="small">VST3 + Standalone · Windows x64 · 152 melodies · 45 counter lines · 336 arps · 296 progressions · 96 bass lines · 102 drum grooves · 255 level-matched sounds · 318 factory presets</p>
+      <p class="small" style="letter-spacing:.12em;text-transform:uppercase;color:var(--chord)">v10 · SoundFont player · FX on every track: EQ, Unison, Chorus, Delay, Reverb · Softer harps &amp; bells · Medieval war drums &amp; timpani</p>
+      <p class="lede">A melody, counter-melody, arpeggio, chord, bass and drum sequencer for symphonic, medieval and RPG game music. Hold one key and a whole little orchestra plays: a horn theme with a cello answering it, a harp arpeggio, string chords, a bass and a battle drum kit, each on its own sound and MIDI channel. v10 plays real harps, strings, brass, woodwinds, choirs and drums from a General MIDI SoundFont (GeneralUser GS, bundled), gives every track its own EQ, Unison, Chorus, Delay and Reverb, makes the plucked strings and bells quieter and softer, and swaps the taiko for medieval war drums and timpani.</p>
+      <p class="small">VST3 + Standalone · Windows x64 · 152 melodies · 45 counter lines · 336 arps · 296 progressions · 96 bass lines · 102 drum grooves · 257 level-matched sounds · 287 SoundFont instruments · 343 factory presets</p>
       <div class="cta">
         <a class="btn" href="https://github.com/Culdsteve/Chordpeggio/releases/download/windows-build/Chordpeggio-Windows-x64.zip">Download for Windows (zip)</a>
         <a class="btn alt" href="https://github.com/Culdsteve/Chordpeggio/tree/claude/peaceful-cannon-vi6dvc">Source on GitHub</a>
       </div>
-      <p class="small" style="margin-top:12px">Built with Visual Studio by GitHub Actions, straight from the public source. The zip also contains these MP3s.</p>
+      <p class="small" style="margin-top:12px">Built with Visual Studio by GitHub Actions, straight from the public source. The zip also contains these MP3s and the GeneralUser GS SoundFont.</p>
     </div>
-    <img src="screenshot.png" alt="Chordpeggio v9 window: every section has numbered pattern squares 1 to 4, a Var switch for the pattern shown and an Order box, next to its sound menu">
+    <img src="screenshot.png" alt="Chordpeggio v10 window with the FX tab open: the Arp track plays the SoundFont Orchestral Harp through its own EQ, Unison, Chorus, Delay and Reverb">
   </div>
 </section>
 
 <section class="band" style="background:#131729">
   <div class="wrap">
     <h2>Audio examples</h2>
-    <p class="small">All new for v9. Rendered offline by the plugin's engine, its built-in Orchestral Hybrid Synth and drum kits, every section on its own sound, through the default mix and master section. Each has a multi-track MIDI file (one track per section) in <code>docs/audio</code>.</p>
+    <p class="small">All new for v10. Rendered offline by the plugin's engine: real instruments from the GeneralUser GS SoundFont, synth pads, fantasy instruments and effects from the built-in Orchestral Hybrid Synth, every track through its own FX, then the default mix and master section. Each has a multi-track MIDI file (one track per section) in <code>docs/audio</code>.</p>
     <div class="tracks" id="tracks"></div>
   </div>
 </section>
 
 <section class="band">
   <div class="wrap">
-    <h2>New in v9: pattern squares, pattern order, a huge fantasy library</h2>
+    <h2>New in v10: SoundFonts, FX on every track, softer harps and bells</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--arp)"><b>Softer plucks &amp; bells</b>Harps, lutes, dulcimers, harpsichords, celestas, glockenspiels, chimes and music boxes are quieter and less shrill: a darker attack, gentler bell partials, and level matching by their loudest moment.</div>
+      <div class="mode" style="--c:var(--mel)"><b>SoundFont player</b>Any track can play from a General MIDI SoundFont. GeneralUser GS (free for commercial use) is bundled: harps, strings, brass, woodwinds, choirs, organs and 13 drum kits. Auto picks the instrument that matches the sound, or choose any of 128, or load your own .sf2.</div>
+      <div class="mode" style="--c:var(--chord)"><b>FX on every track</b>EQ (low/high cut, low/mid/high), Unison (1-4 voices), Chorus, tempo-synced ping-pong Delay and Reverb on Melody, Arp, Chord, Bass, Counter, Drums and Record, with 18 FX presets.</div>
+      <div class="mode" style="--c:var(--drums)"><b>Medieval war drums</b>The taiko is gone: a Medieval War Drum, Medieval Field Snare and Concert Timpani make up the new Medieval War Drums kit.</div>
+      <div class="mode" style="--c:var(--bass)"><b>25 SoundFont + FX presets</b>Harp by the fountain, royal brass hall, tavern night live, timpani siege, cathedral choir, dungeon echo harp, ghostly unison, wide unison synth pad...</div>
+    </div>
+    <h2 style="margin-top:36px">New in v9: pattern squares, pattern order, a huge fantasy library</h2>
     <div class="modes">
       <div class="mode" style="--c:var(--mel)"><b>Pattern squares 1 2 3 4</b>Click a number to see and edit that pattern. Pattern 1 is always the generated one: Gen, presets and Import write it. Patterns 2-4 grow from it until you edit them, then they keep your notes.</div>
       <div class="mode" style="--c:var(--arp)"><b>Var per pattern</b>The Var switch belongs to the pattern shown, so pattern 1 can vary while pattern 2 always plays as written.</div>
@@ -102,7 +110,7 @@ footer{border-top:1px solid var(--line)}
     <h2 style="margin-top:36px">New in v6: pads, drums, patterns and real-player behaviour</h2>
     <div class="modes">
       <div class="mode" style="--c:var(--pads)"><b>Pads</b>Rows are tones of the current chord (root, third, fifth and up), so pads follow the progression. 31 presets: sustained, swells, pulsing, rhythmic, royal, battle, ambient.</div>
-      <div class="mode" style="--c:var(--drums)"><b>Drums</b>Kick, snare, toms, hats, tambourine, crash and ride as General MIDI drums on channel 10. 39 grooves and 5 built-in kits: Orchestral Battle, Taiko, Medieval Folk, Marching Army, Dungeon.</div>
+      <div class="mode" style="--c:var(--drums)"><b>Drums</b>Kick, snare, toms, hats, tambourine, crash and ride as General MIDI drums on channel 10. 39 grooves and 5 built-in kits: Orchestral Battle, Medieval War Drums, Medieval Folk, Marching Army, Dungeon.</div>
       <div class="mode" style="--c:var(--mel)"><b>Pat 1–4</b>Each loop moves on to the next pattern: new sequences in the scale that fit the first one. Drums get new grooves. Longer melodic lines from one idea.</div>
       <div class="mode" style="--c:var(--arp)"><b>Var</b>Original, variation, original, variation… A new ending every other loop (or a drum fill), so loops stop sounding repetitive.</div>
       <div class="mode" style="--c:var(--chord)"><b>Behavior</b>Strings, Brass, Woodwinds or Drums/Perc: legato swells, tongued accents, one breath at a time, flams. Notes stay in range, and CC1/CC11 expression goes to your VST.</div>
@@ -169,535 +177,549 @@ footer{border-top:1px solid var(--line)}
   </div>
 </section>
 
-<footer class="band"><div class="wrap small">Chordpeggio v9 · JUCE 8 · built from the spec in PROMPT.md</div></footer>
+<footer class="band"><div class="wrap small">Chordpeggio v10 · JUCE 8 · SoundFont playback by TinySoundFont (MIT) · GeneralUser GS by S. Christian Collins · built from the spec in PROMPT.md</div></footer>
 
 <script>
 {
   const tracks = [
     [
-    "01_respite_healing_fountain_pad_and_arp",
-    "Respite healing fountain pad and arp",
-    "Rest & Respite: Fountain Ripples on the new Moon Harp over a Fountain Mist Pad (Healing Fountain, Lydian)",
-    [
-    "mel",
-    "arp",
-    "chord"
-    ],
-    "Rest & Respite"
-    ],
-    [
-    "02_respite_inn_at_twilight",
-    "Respite inn at twilight",
-    "Quiet Hearth elven lute over a Warm Analog Pad, for an inn at night",
-    [
-    "arp",
-    "chord"
-    ],
-    "Rest & Respite"
-    ],
-    [
-    "03_respite_peaceful_weapon_shop",
-    "Respite peaceful weapon shop",
-    "Peaceful Weapon Shop arp on a bright lute, Soft Square Pad and a harp bass",
-    [
-    "arp",
-    "chord",
-    "bass"
-    ],
-    "Rest & Respite"
-    ],
-    [
-    "04_respite_save_crystal",
-    "Respite save crystal",
-    "Save point: Save Point Glow on the Crystal Lyre over a Glass Choir Pad",
-    [
-    "mel",
-    "arp",
-    "chord"
-    ],
-    "Rest & Respite"
-    ],
-    [
-    "05_respite_wishing_well_with_counter",
-    "Respite wishing well with counter",
-    "Wishing Well on Spirit Bells over a Shimmer Pad, with a Faerie Ocarina counter echo",
-    [
-    "cnt",
-    "arp",
-    "chord"
-    ],
-    "Rest & Respite"
-    ],
-    [
-    "06_respite_temple_garden",
-    "Respite temple garden",
-    "Healing Spring on the Rune Kalimba over the Dreamweaver Pad (major pentatonic)",
-    [
-    "mel",
-    "arp",
-    "chord"
-    ],
-    "Rest & Respite"
-    ],
-    [
-    "07_monster_intro_lizardmen_ambush",
-    "Monster intro lizardmen ambush",
-    "Monster Intro: Lizardman Warcry on the Dwarven Horn, Lizardmen Drums on taikos; melody order 1 2 1 2",
-    [
-    "mel",
-    "arp",
-    "chord",
-    "drums"
-    ],
-    "Monster Intro"
-    ],
-    [
-    "08_monster_intro_golem_awakens",
-    "Monster intro golem awakens",
-    "The Golem Rises: Titan Hammer Harp, Imperial Trombones, power chords and Golem Footfalls",
-    [
-    "arp",
-    "chord"
-    ],
-    "Monster Intro"
-    ],
-    [
-    "09_monster_intro_werewolf_moonrise",
-    "Monster intro werewolf moonrise",
-    "Werewolf Moonrise spiccato arp in order 1 2 1 3 with Var, Wyrm Cello howl melody, Werewolf Pounce drums",
-    [
-    "mel",
-    "arp",
-    "chord",
-    "drums"
-    ],
-    "Monster Intro"
-    ],
-    [
-    "10_monster_intro_cyclops_rampage",
-    "Monster intro cyclops rampage",
-    "Cyclops Charge war horns, power-chord brass stabs and Cyclops Rampage taikos",
-    [
-    "arp",
-    "chord"
-    ],
-    "Monster Intro"
-    ],
-    [
-    "11_spooky_ghoul_feast",
-    "Spooky ghoul feast",
-    "Spooky: Ghoul's Dance waltz in 3/4, glass harmonica, castle organ, pizzicato",
-    [
-    "arp",
-    "chord"
-    ],
-    "Spooky Undead"
-    ],
-    [
-    "12_spooky_wight_barrow",
-    "Spooky wight barrow",
-    "Wight's Lament on the new Sirens Choir, tubular bells, undead choir and a funeral toll",
-    [
-    "mel",
-    "arp",
-    "chord"
-    ],
-    "Spooky Undead"
-    ],
-    [
-    "13_spooky_skeleton_warriors",
-    "Spooky skeleton warriors",
-    "Bones Rise Again marimba (order 1 1 2 1), low strings and Skeleton Warrior Drums",
-    [
-    "arp",
-    "chord",
-    "drums"
-    ],
-    "Spooky Undead"
-    ],
-    [
-    "14_spooky_ghast_hollow",
-    "Spooky ghast hollow",
-    "Ghast Lullaby music box over the Dark Matter Pad, with an FX Ghoul Moan counter",
-    [
-    "cnt",
-    "arp",
-    "chord"
-    ],
-    "Spooky Undead"
-    ],
-    [
-    "15_fanfare_throne_room_brass",
-    "Fanfare throne room brass",
-    "Royal Fanfare: Throne Room Herald on Fanfare Trumpets Bright, Royal Brass Ensemble, trombone counter, snare roll",
-    [
-    "cnt",
-    "arp",
-    "chord",
-    "drums"
-    ],
-    "Royal Fanfare"
-    ],
-    [
-    "16_fanfare_for_the_crown",
-    "Fanfare for the crown",
-    "Fanfare for the Crown: trumpets, herald brass, horn echo counter, throne-room timpani",
-    [
-    "cnt",
-    "arp",
-    "chord",
-    "drums"
-    ],
-    "Royal Fanfare"
-    ],
-    [
-    "17_tavern_brewers_reel",
-    "Tavern brewers reel",
-    "Tavern: Brewer's Reel on the Tavern Fiddle, Tavern Accordion chords, Mead Hall Thump",
-    [
-    "mel",
-    "arp",
-    "chord"
-    ],
-    "Tavern"
-    ],
-    [
-    "18_tavern_one_more_round",
-    "Tavern one more round",
-    "One More Round on the accordion, oompah tuba, Goblin Squeezebox counter, stomps and claps",
-    [
-    "mel",
-    "cnt",
-    "arp",
-    "chord",
-    "bass",
-    "drums"
-    ],
-    "Tavern"
-    ],
-    [
-    "19_pre_battle_low_strings_armies_gather",
-    "Pre battle low strings armies gather",
-    "Before the Battle: Pre-Battle Cellos (Cello Ostinato Marcato, order 1 1 2 1), Low Strings Ominous, low toms",
-    [
-    "arp",
-    "chord",
-    "drums"
-    ],
-    "Before the Battle"
-    ],
-    [
-    "20_pre_battle_war_council",
-    "Pre battle war council",
-    "Rally the Troops horn over War Council cellos and a Wyrm Cello counter",
-    [
-    "cnt",
-    "arp",
-    "chord"
-    ],
-    "Before the Battle"
-    ],
-    [
-    "21_elven_forest_flute_over_pad",
-    "Elven forest flute over pad",
-    "Elven Forest: Elvenwood Flute on the Elven Alto Flute, Moon Harp, Elysian Fields Pad, soft string counter",
-    [
-    "mel",
-    "cnt",
-    "arp",
-    "chord"
-    ],
-    "Elven Forest"
-    ],
-    [
-    "22_elven_silverbirch_flute_and_strings",
-    "Elven silverbirch flute and strings",
-    "Silverbirch Song on Sylvan Panpipes with court strings and a Forest Piccolo descant",
-    [
-    "arp",
-    "chord"
-    ],
-    "Elven Forest"
-    ],
-    [
-    "23_baroque_harpsichord_prelude",
-    "Baroque harpsichord prelude",
-    "Baroque: Harpsichord Prelude on the Baroque Harpsichord, Circle of Fifths Prelude, walking continuo",
-    [
-    "mel",
-    "arp",
-    "chord",
-    "bass"
-    ],
-    "Baroque"
-    ],
-    [
-    "24_baroque_court_gavotte",
-    "Baroque court gavotte",
-    "Court Gavotte on the Baroque Recorder, Alberti harpsichord, Baroque Strings, bassoon continuo",
-    [
-    "mel",
-    "arp",
-    "chord",
-    "bass"
-    ],
-    "Baroque"
-    ],
-    [
-    "25_shop_item_shop",
-    "Shop item shop",
-    "Shops: Welcome, Traveler! on the Faerie Ocarina, Merchant's Music Box, shop-bell shuffle",
-    [
-    "mel",
-    "arp",
-    "chord",
-    "drums"
-    ],
-    "Shops"
-    ],
-    [
-    "26_shop_potion_seller",
-    "Shop potion seller",
-    "Potions and Charms: clarinet, Starglass Marimba, Wisp Lantern Glass pad",
-    [
-    "arp",
-    "chord"
-    ],
-    "Shops"
-    ],
-    [
-    "27_shop_weapon_smithy",
-    "Shop weapon smithy",
-    "Blacksmith's Rhythm lute, hurdy-gurdy drone and the anvil groove",
-    [
-    "arp",
-    "chord",
-    "drums"
-    ],
-    "Shops"
-    ],
-    [
-    "28_synth_pad_dreamweaver",
-    "Synth pad dreamweaver",
-    "Synth Pads: Dreamweaver Pad under Starlit Respite",
-    [
-    "arp",
-    "chord"
-    ],
-    "Synth Pad"
-    ],
-    [
-    "29_synth_pad_moonlit_saw",
-    "Synth pad moonlit saw",
-    "Moonlit Saw Pad with Slow Bloom crystal chimes",
-    [
-    "arp",
-    "chord"
-    ],
-    "Synth Pad"
-    ],
-    [
-    "30_synth_pad_dark_matter",
-    "Synth pad dark matter",
-    "Dark Matter Pad, dark and wide, with glass harmonica",
-    [
-    "arp",
-    "chord"
-    ],
-    "Synth Pad"
-    ],
-    [
-    "31_synth_pad_sunbeam",
-    "Synth pad sunbeam",
-    "Sunbeam Pad with a Healing Spring celesta",
-    [
-    "arp",
-    "chord"
-    ],
-    "Synth Pad"
-    ],
-    [
-    "32_fantasy_instruments_dragonbone_flute",
-    "Fantasy instruments dragonbone flute",
-    "Fantasy Instruments: the Dragonbone Flute over an Elysian pad",
-    [
-    "mel",
-    "arp",
-    "chord"
-    ],
-    "Fantasy Instrument"
-    ],
-    [
-    "33_fantasy_instruments_wyrm_cello_and_moon_harp",
-    "Fantasy instruments wyrm cello and moon harp",
-    "The Wyrm Cello and the Moon Harp",
-    [
-    "arp",
-    "chord"
-    ],
-    "Fantasy Instrument"
-    ],
-    [
-    "34_fantasy_instruments_titan_hammer_harp",
-    "Fantasy instruments titan hammer harp",
-    "The Titan Hammer Harp playing Golem Awakens over the Dark Matter Pad",
-    [
-    "arp",
-    "chord"
-    ],
-    "Fantasy Instrument"
-    ],
-    [
-    "35_fantasy_instruments_panpipes_and_zither",
-    "Fantasy instruments panpipes and zither",
-    "Sylvan Panpipes and the Elven Zither",
-    [
-    "arp",
-    "chord"
-    ],
-    "Fantasy Instrument"
-    ],
-    [
-    "36_fx_magical_aura",
-    "Fx magical aura",
-    "Magic FX: Magical Aura (hold a chord)",
-    [
-    "arp"
-    ],
-    "Sound Effect"
-    ],
-    [
-    "37_fx_mysterious_light",
-    "Fx mysterious light",
-    "Mysterious Light over a misty pad",
-    [
-    "arp",
-    "chord"
-    ],
-    "Sound Effect"
-    ],
-    [
-    "38_fx_sirens_singing",
-    "Fx sirens singing",
-    "Sirens Singing over the Sirens Choir",
-    [
-    "arp",
-    "chord"
-    ],
-    "Sound Effect"
-    ],
-    [
-    "39_fx_bubbling_creek",
-    "Fx bubbling creek",
-    "Dungeon FX: Bubbling Creek over an underground waterfall",
-    [
-    "arp",
-    "chord"
-    ],
-    "Sound Effect"
-    ],
-    [
-    "40_fx_fountain_sparkle",
-    "Fx fountain sparkle",
-    "Fountain Sparkle",
-    [
-    "arp"
-    ],
-    "Sound Effect"
-    ],
-    [
-    "41_fx_echoing_cavern_wind",
-    "Fx echoing cavern wind",
-    "Echoing Cavern Wind",
-    [
-    "arp"
-    ],
-    "Sound Effect"
-    ],
-    [
-    "42_fx_golem_footsteps",
-    "Fx golem footsteps",
-    "Monster FX: Golem Footsteps",
-    [
-    "arp"
-    ],
-    "Sound Effect"
-    ],
-    [
-    "43_fx_werewolf_howl",
-    "Fx werewolf howl",
-    "Werewolf Howl",
-    [
-    "arp"
-    ],
-    "Sound Effect"
-    ],
-    [
-    "44_fx_cyclops_roar",
-    "Fx cyclops roar",
-    "Cyclops Roar",
-    [
-    "arp"
-    ],
-    "Sound Effect"
-    ],
-    [
-    "45_fx_ghoul_moan",
-    "Fx ghoul moan",
-    "Ghoul Moan",
-    [
-    "arp"
-    ],
-    "Sound Effect"
-    ],
-    [
-    "46_fx_wight_whisper",
-    "Fx wight whisper",
-    "Wight Whisper",
-    [
-    "arp"
-    ],
-    "Sound Effect"
-    ],
-    [
-    "47_pattern_order_1_2_1_3",
-    "Pattern order 1 2 1 3",
-    "Pattern order 1 2 1 3: a 2-bar shop melody, pattern 1 returning between patterns 2 and 3",
-    [
-    "mel",
-    "arp",
-    "chord"
-    ],
-    "Pattern order"
-    ],
-    [
-    "48_var_on_pattern_1_only_order_1_2_1_2",
-    "Var on pattern 1 only order 1 2 1 2",
-    "Var on pattern 1 only, order 1 2 1 2: pattern 1 varies each time, pattern 2 always plays as written",
-    [
-    "arp",
-    "chord"
-    ],
-    "Var per pattern"
-    ],
-    [
-    "49_hand_made_pattern_2_order_1_1_2_1",
-    "Hand made pattern 2 order 1 1 2 1",
-    "A hand-made pattern 2: the arp plays Item Shop Bounce three times, then a different hand-drawn pattern 2 (order 1 1 2 1)",
-    [
-    "arp",
-    "chord"
-    ],
-    "Hand-made pattern"
-    ],
-    [
-    "50_record_playback_each_section_its_own_instrument",
-    "Record playback each section its own instrument",
-    "The tavern band recorded, then played back from the Record section alone, each note on its own section's instrument",
-    [
-    "rec"
-    ],
-    "Record"
+        "01_sf_concert_harp_soft_harp_and_bells_fx_over_unison_pad",
+        "SoundFont concert harp soft harp and bells fx over unison pad",
+        "SoundFont harp (GeneralUser GS) with the Soft Harp & Bells FX over a synth pad with Unison — SF Orchestral Harp, Fountain Mist Pad",
+        [
+            "arp",
+            "chord"
+        ],
+        "SoundFont & FX"
+    ],
+    [
+        "02_fx_unison_4_voices_wide_synth_pad",
+        "FX unison 4 voices wide synth pad",
+        "Unison: 4 detuned voices spread wide on the Moonlit Saw Pad — SF Orchestral Harp, Moonlit Saw Pad",
+        [
+            "arp",
+            "chord"
+        ],
+        "SoundFont & FX"
+    ],
+    [
+        "03_fx_dreamy_delay_harp",
+        "FX dreamy delay harp",
+        "Delay: tempo-synced ping-pong echoes on a SoundFont harp (Dreamy Delay) — SF Orchestral Harp, Glass Choir Pad",
+        [
+            "arp",
+            "chord"
+        ],
+        "SoundFont & FX"
+    ],
+    [
+        "04_fx_elven_shimmer_chorus_lute",
+        "FX elven shimmer chorus lute",
+        "Chorus: the Elven Shimmer FX on a SoundFont lute (nylon guitar) — SF Nylon Guitar, Elysian Fields Pad",
+        [
+            "arp",
+            "chord"
+        ],
+        "SoundFont & FX"
+    ],
+    [
+        "05_sf_elven_flute_strings_harp_elven_shimmer",
+        "SoundFont elven flute strings harp elven shimmer",
+        "SoundFont flute, harp, strings and piccolo, each track with its own FX — SF Flute, SF Orchestral Harp, SF Fast Strings, SF Piccolo",
+        [
+            "mel",
+            "arp",
+            "chord",
+            "cnt"
+        ],
+        "SoundFont & FX"
+    ],
+    [
+        "06_fx_cathedral_reverb_choir",
+        "FX cathedral reverb choir",
+        "Reverb: the Cathedral FX on a SoundFont choir and celesta — SF Celeste, SF Concert Choir",
+        [
+            "arp",
+            "chord"
+        ],
+        "SoundFont & FX"
+    ],
+    [
+        "07_fx_dungeon_echo_harp",
+        "FX dungeon echo harp",
+        "Dungeon Echo: a dark EQ, long delay and big reverb on a SoundFont harp — SF Orchestral Harp, Dungeon Depths",
+        [
+            "arp",
+            "chord"
+        ],
+        "SoundFont & FX"
+    ],
+    [
+        "08_fx_ghostly_unison_choir",
+        "FX ghostly unison choir",
+        "Ghostly: unison, chorus and reverb on a SoundFont choir over a music box — SF Music Box, SF Voice Oohs",
+        [
+            "arp",
+            "chord"
+        ],
+        "SoundFont & FX"
+    ],
+    [
+        "09_sf_celesta_and_glockenspiel_soft_bells",
+        "SoundFont celesta and glockenspiel soft bells",
+        "SoundFont celesta and glockenspiel, softened by the Soft Harp & Bells EQ — SF Glockenspiel, SF Celeste, SF Slow Strings",
+        [
+            "mel",
+            "arp",
+            "chord"
+        ],
+        "SoundFont & FX"
+    ],
+    [
+        "10_builtin_synth_harp_and_celesta_tamed_v10",
+        "Builtin synth harp and celesta tamed v10",
+        "The built-in synth harp and celesta after the v10 fix: quieter and less shrill — Celesta, Concert Harp, Hall Strings Soft",
+        [
+            "mel",
+            "arp",
+            "chord"
+        ],
+        "Built-in synth, v10"
+    ],
+    [
+        "11_builtin_medieval_war_drums_and_timpani_synth_kit",
+        "Builtin medieval war drums and timpani synth kit",
+        "The built-in synth's new Medieval War Drums kit (war drum, field snare, timpani) in place of the taiko — SF Cello, SF Slow Strings, SF Double Bass, SF Fast Strings, Medieval War Drums",
+        [
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Built-in synth, v10"
+    ],
+    [
+        "12_respite_healing_fountain_pad_and_arp",
+        "Respite healing fountain pad and arp",
+        "Rest & Respite: Fountain Ripples on the new Moon Harp over a Fountain Mist Pad (Healing Fountain, Lydian) — Moon Harp, Fountain Mist Pad",
+        [
+            "mel",
+            "arp",
+            "chord"
+        ],
+        "Rest & Respite"
+    ],
+    [
+        "13_respite_inn_at_twilight",
+        "Respite inn at twilight",
+        "Quiet Hearth elven lute over a Warm Analog Pad, for an inn at night — SF Nylon Guitar, Warm Analog Pad",
+        [
+            "arp",
+            "chord"
+        ],
+        "Rest & Respite"
+    ],
+    [
+        "14_respite_peaceful_weapon_shop",
+        "Respite peaceful weapon shop",
+        "Peaceful Weapon Shop arp on a bright lute, Soft Square Pad and a harp bass — SF Nylon Guitar, Soft Square Pad, SF Orchestral Harp",
+        [
+            "arp",
+            "chord",
+            "bass"
+        ],
+        "Rest & Respite"
+    ],
+    [
+        "15_respite_save_crystal",
+        "Respite save crystal",
+        "Save point: Save Point Glow on the Crystal Lyre over a Glass Choir Pad — Crystal Lyre, Glass Choir Pad",
+        [
+            "mel",
+            "arp",
+            "chord"
+        ],
+        "Rest & Respite"
+    ],
+    [
+        "16_respite_wishing_well_with_counter",
+        "Respite wishing well with counter",
+        "Wishing Well on Spirit Bells over a Shimmer Pad, with a Faerie Ocarina counter echo — Spirit Bells, Shimmer Pad, Faerie Ocarina",
+        [
+            "cnt",
+            "arp",
+            "chord"
+        ],
+        "Rest & Respite"
+    ],
+    [
+        "17_respite_temple_garden",
+        "Respite temple garden",
+        "Healing Spring on the Rune Kalimba over the Dreamweaver Pad (major pentatonic) — Rune Kalimba, Dreamweaver Pad",
+        [
+            "mel",
+            "arp",
+            "chord"
+        ],
+        "Rest & Respite"
+    ],
+    [
+        "18_monster_intro_lizardmen_ambush",
+        "Monster intro lizardmen ambush",
+        "Monster Intro: Lizardman Warcry on the Dwarven Horn, Lizardmen Drums; melody order 1 2 1 2 — Dwarven Horn, SF Fast Strings, SF Slow Strings, SF Double Bass, SF Orchestral",
+        [
+            "mel",
+            "arp",
+            "chord",
+            "drums"
+        ],
+        "Monster Intro"
+    ],
+    [
+        "19_monster_intro_golem_awakens",
+        "Monster intro golem awakens",
+        "The Golem Rises: Titan Hammer Harp, Imperial Trombones, power chords and Golem Footfalls — SF Trombone, Titan Hammer Harp, Dark Matter Pad, SF Tuba, SF Orchestral",
+        [
+            "arp",
+            "chord"
+        ],
+        "Monster Intro"
+    ],
+    [
+        "20_monster_intro_werewolf_moonrise",
+        "Monster intro werewolf moonrise",
+        "Werewolf Moonrise spiccato arp in order 1 2 1 3 with Var, Wyrm Cello howl melody, Werewolf Pounce drums — Wyrm Cello, SF Fast Strings, SF Tremolo Strings, SF Double Bass, SF Orchestral",
+        [
+            "mel",
+            "arp",
+            "chord",
+            "drums"
+        ],
+        "Monster Intro"
+    ],
+    [
+        "21_monster_intro_cyclops_rampage",
+        "Monster intro cyclops rampage",
+        "Cyclops Charge war horns, power-chord brass stabs and Cyclops Rampage war drums — SF French Horns, SF Trombone, SF Brass Section, SF Tuba, SF Orchestral",
+        [
+            "arp",
+            "chord"
+        ],
+        "Monster Intro"
+    ],
+    [
+        "22_spooky_ghoul_feast",
+        "Spooky ghoul feast",
+        "Spooky: Ghoul's Dance waltz in 3/4, glass harmonica, castle organ, pizzicato — SF Bowed Glass, SF Pizzicato Strings, Vampire Castle Organ, SF Pizzicato Strings",
+        [
+            "arp",
+            "chord"
+        ],
+        "Spooky Undead"
+    ],
+    [
+        "23_spooky_wight_barrow",
+        "Spooky wight barrow",
+        "Wight's Lament on the new Sirens Choir, tubular bells, undead choir and a funeral toll — SF Voice Oohs, SF Tubular Bells, Undead Choir, SF Concert Choir, SF Orchestral",
+        [
+            "mel",
+            "arp",
+            "chord"
+        ],
+        "Spooky Undead"
+    ],
+    [
+        "24_spooky_skeleton_warriors",
+        "Spooky skeleton warriors",
+        "Bones Rise Again marimba (order 1 1 2 1), low strings and Skeleton Warrior Drums — SF Marimba, SF Pizzicato Strings, SF Slow Strings, SF Pizzicato Strings, SF Orchestral",
+        [
+            "arp",
+            "chord",
+            "drums"
+        ],
+        "Spooky Undead"
+    ],
+    [
+        "25_spooky_ghast_hollow",
+        "Spooky ghast hollow",
+        "Ghast Lullaby music box over the Dark Matter Pad, with an FX Ghoul Moan counter — SF Music Box, Dark Matter Pad, FX Ghoul Moan",
+        [
+            "cnt",
+            "arp",
+            "chord"
+        ],
+        "Spooky Undead"
+    ],
+    [
+        "26_fanfare_throne_room_brass",
+        "Fanfare throne room brass",
+        "Royal Fanfare: Throne Room Herald on Fanfare Trumpets Bright, Royal Brass Ensemble, trombone counter, snare roll — SF Trumpet, SF Brass Section, SF Brass Section, SF Tuba, SF Trombone, SF Orchestral",
+        [
+            "cnt",
+            "arp",
+            "chord",
+            "drums"
+        ],
+        "Royal Fanfare"
+    ],
+    [
+        "27_fanfare_for_the_crown",
+        "Fanfare for the crown",
+        "Fanfare for the Crown: trumpets, herald brass, horn echo counter, throne-room timpani — SF Trumpet, SF Brass Section, SF Brass Section, SF Tuba, SF French Horns, SF Orchestral",
+        [
+            "cnt",
+            "arp",
+            "chord",
+            "drums"
+        ],
+        "Royal Fanfare"
+    ],
+    [
+        "28_tavern_brewers_reel",
+        "Tavern brewers reel",
+        "Tavern: Brewer's Reel on the Tavern Fiddle, Tavern Accordion chords, Mead Hall Thump — SF Fiddle, SF Nylon Guitar, SF Accordion, SF Pizzicato Strings, SF Room",
+        [
+            "mel",
+            "arp",
+            "chord"
+        ],
+        "Tavern"
+    ],
+    [
+        "29_tavern_one_more_round",
+        "Tavern one more round",
+        "One More Round on the accordion, oompah tuba, Goblin Squeezebox counter, stomps and claps — SF Accordion, SF Steel Guitar, SF Fiddle, SF Tuba, Goblin Squeezebox, SF Room",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Tavern"
+    ],
+    [
+        "30_pre_battle_low_strings_armies_gather",
+        "Pre battle low strings armies gather",
+        "Before the Battle: Pre-Battle Cellos (Cello Ostinato Marcato, order 1 1 2 1), Low Strings Ominous, low toms — SF Cello, SF Slow Strings, SF Double Bass, SF Fast Strings, SF Orchestral",
+        [
+            "arp",
+            "chord",
+            "drums"
+        ],
+        "Before the Battle"
+    ],
+    [
+        "31_pre_battle_war_council",
+        "Pre battle war council",
+        "Rally the Troops horn over War Council cellos and a Wyrm Cello counter — SF French Horns, SF Cello, SF Slow Strings, SF Double Bass, Wyrm Cello, SF Orchestral",
+        [
+            "cnt",
+            "arp",
+            "chord"
+        ],
+        "Before the Battle"
+    ],
+    [
+        "32_elven_forest_flute_over_pad",
+        "Elven forest flute over pad",
+        "Elven Forest: Elvenwood Flute on the Elven Alto Flute, Moon Harp, Elysian Fields Pad, soft string counter — SF Flute, Moon Harp, Elysian Fields Pad, SF Slow Strings",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord"
+        ],
+        "Elven Forest"
+    ],
+    [
+        "33_elven_silverbirch_flute_and_strings",
+        "Elven silverbirch flute and strings",
+        "Silverbirch Song on Sylvan Panpipes with court strings and a Forest Piccolo descant — Sylvan Panpipes, SF Orchestral Harp, SF Fast Strings, SF Piccolo",
+        [
+            "arp",
+            "chord"
+        ],
+        "Elven Forest"
+    ],
+    [
+        "34_baroque_harpsichord_prelude",
+        "Baroque harpsichord prelude",
+        "Baroque: Harpsichord Prelude on the Baroque Harpsichord, Circle of Fifths Prelude, walking continuo — SF Harpsichord, SF Reed Organ, SF Double Bass",
+        [
+            "mel",
+            "arp",
+            "chord",
+            "bass"
+        ],
+        "Baroque"
+    ],
+    [
+        "35_baroque_court_gavotte",
+        "Baroque court gavotte",
+        "Court Gavotte on the Baroque Recorder, Alberti harpsichord, Baroque Strings, bassoon continuo — SF Recorder, SF Harpsichord, SF Fast Strings, SF Double Bass, SF Bassoon",
+        [
+            "mel",
+            "arp",
+            "chord",
+            "bass"
+        ],
+        "Baroque"
+    ],
+    [
+        "36_shop_item_shop",
+        "Shop item shop",
+        "Shops: Welcome, Traveler! on the Faerie Ocarina, Merchant's Music Box, shop-bell shuffle — Faerie Ocarina, SF Music Box, Soft Square Pad, SF Pizzicato Strings, SF Room",
+        [
+            "mel",
+            "arp",
+            "chord",
+            "drums"
+        ],
+        "Shops"
+    ],
+    [
+        "37_shop_potion_seller",
+        "Shop potion seller",
+        "Potions and Charms: clarinet, Starglass Marimba, Wisp Lantern Glass pad — SF Clarinet, Starglass Marimba, Wisp Lantern Glass, SF Pizzicato Strings",
+        [
+            "arp",
+            "chord"
+        ],
+        "Shops"
+    ],
+    [
+        "38_shop_weapon_smithy",
+        "Shop weapon smithy",
+        "Blacksmith's Rhythm lute, hurdy-gurdy drone and the anvil groove — SF Nylon Guitar, SF Fiddle, SF Pizzicato Strings, SF Room",
+        [
+            "arp",
+            "chord",
+            "drums"
+        ],
+        "Shops"
+    ],
+    [
+        "39_synth_pad_dreamweaver",
+        "Synth pad dreamweaver",
+        "Synth Pads: Dreamweaver Pad under Starlit Respite — Wisp Lantern Glass, Dreamweaver Pad",
+        [
+            "arp",
+            "chord"
+        ],
+        "Synth Pad"
+    ],
+    [
+        "40_synth_pad_moonlit_saw",
+        "Synth pad moonlit saw",
+        "Moonlit Saw Pad with Slow Bloom crystal chimes — SF Tinker Bell, Moonlit Saw Pad",
+        [
+            "arp",
+            "chord"
+        ],
+        "Synth Pad"
+    ],
+    [
+        "41_synth_pad_dark_matter",
+        "Synth pad dark matter",
+        "Dark Matter Pad, dark and wide, with glass harmonica — SF Bowed Glass, Dark Matter Pad",
+        [
+            "arp",
+            "chord"
+        ],
+        "Synth Pad"
+    ],
+    [
+        "42_synth_pad_sunbeam",
+        "Synth pad sunbeam",
+        "Sunbeam Pad with a Healing Spring celesta — SF Celeste, Sunbeam Pad",
+        [
+            "arp",
+            "chord"
+        ],
+        "Synth Pad"
+    ],
+    [
+        "43_fantasy_instruments_dragonbone_flute",
+        "Fantasy instruments dragonbone flute",
+        "Fantasy Instruments: the Dragonbone Flute over an Elysian pad — Dragonbone Flute, Elysian Fields Pad",
+        [
+            "mel",
+            "arp",
+            "chord"
+        ],
+        "Fantasy Instrument"
+    ],
+    [
+        "44_fantasy_instruments_wyrm_cello_and_moon_harp",
+        "Fantasy instruments wyrm cello and moon harp",
+        "The Wyrm Cello and the Moon Harp — Wyrm Cello, Moon Harp, SF Slow Strings",
+        [
+            "arp",
+            "chord"
+        ],
+        "Fantasy Instrument"
+    ],
+    [
+        "45_fantasy_instruments_titan_hammer_harp",
+        "Fantasy instruments titan hammer harp",
+        "The Titan Hammer Harp playing Golem Awakens over the Dark Matter Pad — Titan Hammer Harp, Dark Matter Pad",
+        [
+            "arp",
+            "chord"
+        ],
+        "Fantasy Instrument"
+    ],
+    [
+        "46_fantasy_instruments_panpipes_and_zither",
+        "Fantasy instruments panpipes and zither",
+        "Sylvan Panpipes and the Elven Zither — Sylvan Panpipes, Elven Zither, Glass Choir Pad",
+        [
+            "arp",
+            "chord"
+        ],
+        "Fantasy Instrument"
+    ],
+    [
+        "47_pattern_order_1_2_1_3",
+        "Pattern order 1 2 1 3",
+        "Pattern order 1 2 1 3: a 2-bar shop melody, pattern 1 returning between patterns 2 and 3 — Faerie Ocarina, Soft Square Pad, SF Pizzicato Strings",
+        [
+            "mel",
+            "arp",
+            "chord"
+        ],
+        "Pattern order"
+    ],
+    [
+        "48_var_on_pattern_1_only_order_1_2_1_2",
+        "Var on pattern 1 only order 1 2 1 2",
+        "Var on pattern 1 only, order 1 2 1 2: pattern 1 varies each time, pattern 2 always plays as written — SF Flute, SF Orchestral Harp, SF Fast Strings",
+        [
+            "arp",
+            "chord"
+        ],
+        "Var per pattern"
+    ],
+    [
+        "49_hand_made_pattern_2_order_1_1_2_1",
+        "Hand made pattern 2 order 1 1 2 1",
+        "A hand-made pattern 2: the arp plays Item Shop Bounce three times, then a different hand-drawn pattern 2 (order 1 1 2 1) — SF Nylon Guitar, SF Accordion, SF Pizzicato Strings",
+        [
+            "arp",
+            "chord"
+        ],
+        "Hand-made pattern"
+    ],
+    [
+        "50_record_playback_each_section_its_own_instrument",
+        "Record playback each section its own instrument",
+        "The tavern band recorded, then played back from the Record section alone, each note on its own section's instrument",
+        [
+            "rec"
+        ],
+        "Record"
     ]
     ];
   const label = { mel: "Melody", arp: "Arp", chord: "Chord", bass: "Bass", rec: "Record", cnt: "Counter", drums: "Drums" };

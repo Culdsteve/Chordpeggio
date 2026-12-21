@@ -255,7 +255,7 @@ const std::vector<ArpPreset>& arpPresets()
         { "Battle Rhythms", "Orc Warband",           R::Sixteenth,  "0 0 1 0 0 1 0 1 0 0 1 0 0 2 1 0" },
         { "Battle Rhythms", "Victory Charge",        R::SixteenthT, "0 1 2 3 4 5 6 5 4 3 4 5 6 7 8 9 10 11 10 9 8 9 10 11" },
         // ---- Battle Drums (play them with a drum sound, an octave or two down)
-        { "Battle Drums", "Taiko Ensemble",          R::Sixteenth,  "0 . . 0 . . 0 . 0 . 0 . 3 . 3 3" },
+        { "Battle Drums", "Timpani Ensemble",        R::Sixteenth,  "0 . . 0 . . 0 . 0 . 0 . 3 . 3 3" },
         { "Battle Drums", "War Drum Charge",         R::Sixteenth,  "0 0 3 0 0 3 0 3 0 0 3 0 3 3 3 3" },
         { "Battle Drums", "Marching Snares",         R::Sixteenth,  "3 . 3 3 3 . 3 . 3 . 3 3 3 3 3 ." },
         { "Battle Drums", "Thunder Drums",           R::ThirtySecond, "0 0 0 0 0 0 0 0 . . . . . . . . 0 . 0 . 3 . 3 . 0 0 0 0 3 3 3 3" },

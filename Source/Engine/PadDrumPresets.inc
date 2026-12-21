@@ -82,7 +82,7 @@ const std::vector<ArpPreset>& drumPresets()
         { "Battle & War", "War March",          R::Sixteenth, "0 . . . 2 . . . 0 . 0 . 2 . 2 2" },
         { "Battle & War", "Battle Drive",       R::Sixteenth, "0+7 . 7 . 2+7 . 7 0 0+7 . 7 . 2+7 . 7 7" },
         { "Battle & War", "Charge!",            R::Sixteenth, "0+2 . 2 2 0+2 . 2 2 0+2 . 2 2 0+2 2 2 2" },
-        { "Battle & War", "Taiko Thunder",      R::Sixteenth, "0 . . 4 0 . 4 . 0 . 5 . 6 5 4 0" },
+        { "Battle & War", "Timpani Thunder",      R::Sixteenth, "0 . . 4 0 . 4 . 0 . 5 . 6 5 4 0" },
         { "Battle & War", "Siege Pound",        R::Sixteenth, "0 . . . . . . . 0 . . . 4 . 4 ." },
         { "Battle & War", "Orc War Band",       R::Sixteenth, "0 . 0 . 4 . . . 0 0 . . 4 . 5 6" },
         { "Battle & War", "Cavalry Gallop",     R::Sixteenth, "0 . 2 2 0 . 2 2 0 . 2 2 0 . 2 2" },

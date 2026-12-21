@@ -4,6 +4,9 @@
 #include "../Engine/HybridSynth.h"
 #include "../Engine/OfflineRender.h"
 #include "../Engine/Mixer.h"
+#include "../Engine/SoundFont.h"
+#include "../Engine/TrackFx.h"
+#include <mutex>
 #include "InstrumentHost.h"
 
 /** Parameter id helpers: section params are "<prefix>_<name>", prefixes arp/chd/rec/mel/bas. */
@@ -73,6 +76,34 @@ public:
     void setSharedVstFlags (const juce::String& flags);
     /** What plays a section: "VST: name", "Shared VST: name" or the built-in sound's name. */
     juce::String sectionSoundLabel (int section) const;
+
+    // v10: SoundFont player and per-track FX ------------------------------------------------
+    /** The loaded SoundFont bank (null while loading or when none was found). Message thread. */
+    std::shared_ptr<const cp::SoundFontBank> getSoundFontBank() const;
+    /** "GeneralUser-GS.sf2 (287 instruments)", "Loading...", or why none is loaded. */
+    juce::String soundFontStatus() const;
+    /** Loads a .sf2 in the background ("" = the factory bank, GeneralUser GS). */
+    void loadSoundFont (const juce::String& path);
+    juce::String getSoundFontPath() const { return soundFontPath; }
+    /** Waits until the bank finished loading (tests, offline renders). */
+    bool waitForSoundFont (int timeoutMs);
+    juce::File findFactorySoundFont() const;
+    /** Program a section plays from the bank (Drums: GS kit), -1 when it plays the built-in synth. */
+    int soundFontProgram (int section) const;
+    /** What Auto picks for the section's current sound (-1 = no real-instrument match). */
+    int autoSoundFontProgram (int section) const { return autoProgram[(size_t) juce::jlimit (0, cp::NumSections - 1, section)].load(); }
+    /** The section wants the SoundFont and the bank has an instrument for it. */
+    bool sectionUsesSoundFont (int section) const;
+    bool sectionWantsSoundFont (int section) const;
+    void setSectionSource (int section, bool soundFont, int program = -1);
+    cp::FxSettings getFx (int section) const;
+    void setFx (int section, const cp::FxSettings& fx);
+    /** v10 defaults: real instruments play the SoundFont with a matching FX preset,
+        synth / fantasy / FX sounds keep the built-in synth. */
+    void applyAutoSoundSources();
+    void applyAutoSoundSource (int section);
+    cp::TrackSetup buildTrackSetup() const;
+    std::atomic<int> soundFontLoads { 0 };
 
     // Mixer
     cp::MixerSettings buildMixer() const;
@@ -172,6 +203,7 @@ public:
         std::array<int, cp::NumSections> behavior {};
         int drumKit = 0;
         cp::MixerSettings mix;
+        cp::TrackSetup tracks;
         std::unique_ptr<juce::AudioPluginInstance> shared;
         std::array<bool, cp::NumSections> onShared {};
         std::array<std::unique_ptr<juce::AudioPluginInstance>, cp::NumSections> own;
@@ -239,6 +271,28 @@ private:
     void writePatternExtras (juce::XmlElement& x, const juce::String& prefix = {});
     void readPatternExtras (const juce::XmlElement& x, const juce::String& prefix = {});
     juce::SpinLock engineLock, synthLock;
+    // v10 SoundFont racks: built by the loader thread, swapped in by the audio thread
+    struct SfRack
+    {
+        std::shared_ptr<const cp::SoundFontBank> bank;
+        std::array<std::unique_ptr<cp::SoundFontPlayer>, cp::NumSections> players;
+    };
+    std::unique_ptr<SfRack> sfActive, sfPending, sfRetired;
+    std::shared_ptr<const cp::SoundFontBank> sfBank;
+    mutable std::mutex sfMutex;
+    juce::String sfStatus { "Loading SoundFont..." }, soundFontPath;
+    std::atomic<bool> sfLoading { false };
+    class SfLoader;
+    std::unique_ptr<SfLoader> sfLoader;
+    void loadSoundFontNow (const juce::String& path);
+    std::array<std::atomic<int>, cp::NumSections> autoProgram;
+    void updateAutoPrograms();
+    std::array<bool, cp::NumSections> lastSf {};
+    std::array<cp::TrackFx, cp::NumSections> trackFx;
+    struct FxRaw { std::atomic<float>* v[21] {}; };
+    std::array<FxRaw, cp::NumSections> fxRaw;
+    std::array<std::atomic<float>*, cp::NumSections> srcRaw {}, progRaw {};
+    cp::FxSettings readFx (int section) const;
     std::unique_ptr<std::array<cp::HybridSynth, cp::NumSections>> synths;
     cp::DrumKitSynth drumKit;
     std::atomic<int> pendingKit { 0 };

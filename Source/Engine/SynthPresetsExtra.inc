@@ -50,10 +50,20 @@
 
         // ---------------- percussion & battle drums
         cat = "Percussion & Battle Drums";
-        add ("Taiko War Drum", [] (SynthParams& p) {
-            p.waveA = (int) W::Sine; p.waveB = (int) W::Noise; p.mixB = 0.22f; p.sub = 0.5f; p.drive = 0.35f;
-            p.pitchEnv = 14; p.pitchTime = 0.07f; p.cutoff = 0.28f; p.filterEnv = 0.35f; p.fA = 0.001f; p.fD = 0.08f; p.fS = 0.0f; p.keyTrack = 0.2f;
-            p.aA = 0.001f; p.aD = 0.75f; p.aS = 0.0f; p.aR = 0.7f; p.reverb = 0.55f; p.roomSize = 0.95f; p.gain = 1.2f; });
+        // v10: the taiko is gone; a European medieval war drum (rope-tuned, calfskin, a little snare buzz)
+        add ("Medieval War Drum", [] (SynthParams& p) {
+            p.waveA = (int) W::Sine; p.waveB = (int) W::Noise; p.mixB = 0.16f; p.sub = 0.35f; p.drive = 0.18f;
+            p.pitchEnv = 7; p.pitchTime = 0.05f; p.cutoff = 0.33f; p.filterEnv = 0.22f; p.fA = 0.001f; p.fD = 0.12f; p.fS = 0.05f; p.keyTrack = 0.25f;
+            p.aA = 0.001f; p.aD = 0.6f; p.aS = 0.0f; p.aR = 0.55f; p.reverb = 0.45f; p.roomSize = 0.8f; p.gain = 1.1f; });
+        add ("Medieval Field Snare", [] (SynthParams& p) {
+            p.waveA = (int) W::Noise; p.waveB = (int) W::Triangle; p.mixB = 0.45f; p.drive = 0.12f; p.pitchEnv = 4; p.pitchTime = 0.03f;
+            p.filterMode = (int) FilterMode::BandPass; p.cutoff = 0.6f; p.resonance = 0.25f; p.filterEnv = 0.1f; p.fD = 0.08f; p.fS = 0;
+            p.aA = 0.001f; p.aD = 0.28f; p.aS = 0.0f; p.aR = 0.22f; p.reverb = 0.35f; p.roomSize = 0.6f; p.gain = 0.9f; });
+        add ("Concert Timpani", [] (SynthParams& p) {
+            // pitched kettle drum: the fundamental plus the 1.5x "fifth" partial that makes a timpani sing
+            p.waveA = (int) W::Sine; p.waveB = (int) W::Sine; p.semiB = 7.02f; p.fineB = 0.0f; p.mixB = 0.28f; p.noise = 0.06f; p.sub = 0.1f;
+            p.pitchEnv = 1.2f; p.pitchTime = 0.04f; p.cutoff = 0.36f; p.filterEnv = 0.25f; p.fA = 0.001f; p.fD = 0.2f; p.fS = 0.1f;
+            p.aA = 0.002f; p.aD = 1.8f; p.aS = 0.0f; p.aR = 1.4f; p.reverb = 0.5f; p.roomSize = 0.85f; p.gain = 1.0f; });
         add ("Big Bass Drum", [] (SynthParams& p) {
             p.waveA = (int) W::Sine; p.waveB = (int) W::Noise; p.mixB = 0.08f; p.sub = 0.7f; p.drive = 0.3f;
             p.pitchEnv = 24; p.pitchTime = 0.05f; p.cutoff = 0.2f; p.keyTrack = 0.0f;

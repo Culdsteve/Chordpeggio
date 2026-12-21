@@ -1,32 +1,43 @@
 // Measures every factory synth sound and writes Source/Engine/SynthLoudness.inc: a gain trim
 // per preset so they all play at about the same loudness.
 //   measure_loudness > Source/Engine/SynthLoudness.inc
-// Loudness = the louder of (a) a held C major chord, 3 s, and (b) the same chord played
-// as short hits twice a second, measured as RMS with a high-pass to ignore sub rumble.
+//   measure_loudness --sf GeneralUser-GS.sf2 > Source/Engine/SoundFontLoudness.inc
+//
+// v10 loudness: a held C major chord (3 s) and the same chord as short hits twice a second.
+// The signal is weighted like the ear hears it (rumble ignored, 2 kHz and up counted double) and
+// each take scores the louder of its average level and its loudest 100 ms minus 6 dB. The second
+// term is what keeps short, bright sounds (harps, lutes, bells, celesta) from being turned up until
+// their attacks are shrill: v9 used only the average, which plucked sounds barely move.
 #include "HybridSynth.h"
+#include "SoundFont.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <functional>
 #include <sstream>
 #include <string>
 #include <vector>
+#include <atomic>
+#include <thread>
 
 using namespace cp;
+using RenderFn = std::function<void (const std::vector<MidiEvent>&, float*, float*, int)>;
 
-static double loudnessDb (const SynthParams& params, bool staccato)
+static double takeDb (const RenderFn& render, bool staccato, bool drums)
 {
     const double sr = 44100;
     const int B = 256;
-    HybridSynth s;
-    s.prepare (sr, B);
-    s.params = params;
     std::vector<float> L (B), R (B);
     std::vector<MidiEvent> ev;
     const long total = (long) (sr * 3.0);
     const long period = (long) (sr * 0.5), onLen = (long) (sr * 0.4);
-    double sum = 0, hpL = 0, hpR = 0, xL = 0, xR = 0;
-    const double a = std::exp (-2.0 * 3.14159265 * 80.0 / sr);   // 80 Hz high-pass
+    const double aLow = std::exp (-2.0 * 3.14159265 * 80.0 / sr);     // 80 Hz high-pass
+    const double aHigh = std::exp (-2.0 * 3.14159265 * 2000.0 / sr);  // 2 kHz high-pass (presence)
+    double sum = 0, win = 0, best = 0;
+    double hp1 = 0, x1 = 0, hp2 = 0, y1 = 0;
+    const long winLen = (long) (sr * 0.1);
+    long inWin = 0;
     for (long t = 0; t < total; t += B)
     {
         ev.clear();
@@ -35,30 +46,78 @@ static double loudnessDb (const SynthParams& params, bool staccato)
             long tt = t + i;
             bool on = staccato ? (tt % period == 0) : tt == 0;
             bool off = staccato && (tt % period == onLen);
+            if (drums)
+            {
+                // kick / snare / hat groove
+                const long eighth = (long) (sr * 0.25);
+                if (tt % eighth == 0)
+                {
+                    const long k = tt / eighth;
+                    ev.push_back (MidiEvent::noteOn (10, 42, 90, i));
+                    if (k % 4 == 0) ev.push_back (MidiEvent::noteOn (10, 36, 110, i));
+                    if (k % 4 == 2) ev.push_back (MidiEvent::noteOn (10, 38, 105, i));
+                }
+                continue;
+            }
             for (int n : { 48, 60, 64, 67 })
             {
                 if (on) ev.push_back (MidiEvent::noteOn (1, n, 100, i));
                 if (off) ev.push_back (MidiEvent::noteOff (1, n, i));
             }
         }
-        s.render (ev, L.data(), R.data(), B);
+        render (ev, L.data(), R.data(), B);
         for (int i = 0; i < B; ++i)
         {
-            hpL = a * (hpL + L[i] - xL); xL = L[i];
-            hpR = a * (hpR + R[i] - xR); xR = R[i];
-            sum += 0.5 * (hpL * hpL + hpR * hpR);
+            const double m = 0.5 * (L[(size_t) i] + R[(size_t) i]);
+            hp1 = aLow * (hp1 + m - x1); x1 = m;
+            hp2 = aHigh * (hp2 + hp1 - y1); y1 = hp1;
+            const double w = hp1 + hp2;            // presence counted double
+            sum += w * w;
+            win += w * w;
+            if (++inWin >= winLen) { best = std::max (best, win / winLen); win = 0; inWin = 0; }
         }
     }
-    return 10.0 * std::log10 (sum / total + 1e-20);
+    const double avg = 10.0 * std::log10 (sum / total + 1e-20);
+    const double shortMax = 10.0 * std::log10 (best + 1e-20);
+    return std::max (avg, shortMax - 6.0);
 }
 
-static double loudness (const SynthParams& p)
+static double loudness (const RenderFn& render, std::function<void()> reset, bool drums = false)
 {
-    return std::max (loudnessDb (p, false), loudnessDb (p, true));
+    if (drums) { reset(); return takeDb (render, false, true); }
+    reset();
+    double a = takeDb (render, false, false);
+    reset();
+    double b = takeDb (render, true, false);
+    return std::max (a, b);
+}
+
+static constexpr double kTarget = -19.0;
+
+static int measureSoundFont (const char* path)
+{
+    std::string err;
+    auto bank = SoundFontBank::load (path, err);
+    if (bank == nullptr) { std::fprintf (stderr, "%s\n", err.c_str()); return 1; }
+    std::printf ("// Generated by Tools/measure_loudness.cpp --sf %s (target %.1f). Do not edit by hand.\n", bank->name.c_str(), kTarget);
+    std::printf ("// { bank, program, trim dB }: bank 128 = drum kits\n");
+    for (auto& p : bank->presets)
+    {
+        if (p.bank != 0 && p.bank != 128) continue;
+        const bool drums = p.bank == 128;
+        SoundFontPlayer pl;
+        auto render = [&] (const std::vector<MidiEvent>& e, float* l, float* r, int n) { pl.render (e, l, r, n); };
+        auto reset = [&] { pl.init (bank, 44100); pl.setProgram (p.program, drums); };
+        double db = loudness (render, reset, drums);
+        double trim = std::clamp (kTarget - db, -30.0, 18.0);
+        std::printf ("    { %d, %d, %.1ff },   // %s\n", p.bank, p.program, trim, p.name.c_str());
+    }
+    return 0;
 }
 
 int main (int argc, char** argv)
 {
+    if (argc > 2 && std::string (argv[1]) == "--sf") return measureSoundFont (argv[2]);
     // measure_loudness --missing SynthLoudness.inc : only the presets the table doesn't have yet
     std::string existing;
     if (argc > 2 && std::string (argv[1]) == "--missing")
@@ -66,24 +125,39 @@ int main (int argc, char** argv)
         std::ifstream in (argv[2]);
         std::stringstream ss; ss << in.rdbuf(); existing = ss.str();
     }
-    const double target = -21.0;
     if (existing.empty())
-        std::printf ("// Generated by Tools/measure_loudness.cpp (target %.1f dB RMS). Do not edit by hand.\n", target);
-    for (auto& sp : synthPresets (false))
+        std::printf ("// Generated by Tools/measure_loudness.cpp (v10 weighted loudness, target %.1f). Do not edit by hand.\n", kTarget);
+    // presets are measured in parallel (each one is independent), printed in order
+    const auto& all = synthPresets (false);
+    std::vector<double> trims (all.size(), -1.0);
+    std::atomic<size_t> next { 0 };
+    auto worker = [&]
     {
-        if (! existing.empty() && existing.find ("\"" + std::string (sp.name) + "\"") != std::string::npos) continue;
-        // the output stage saturates, so search for the trim rather than computing it
-        double lo = 0.05, hi = 2.0;
-        for (int it = 0; it < 14; ++it)
+        for (size_t i; (i = next++) < all.size();)
         {
-            double mid = std::sqrt (lo * hi);
-            SynthParams p = sp.params;
-            p.gain *= (float) mid;
-            p.aR = std::min (p.aR, 2.5f);
-            p.delayFeedback = std::min (p.delayFeedback, 0.55f);
-            (loudness (p) > target ? hi : lo) = mid;
+            auto& sp = all[i];
+            if (! existing.empty() && existing.find ("\"" + std::string (sp.name) + "\"") != std::string::npos) continue;
+            // the output stage saturates, so search for the trim rather than computing it
+            double lo = 0.08, hi = 1.8;
+            for (int it = 0; it < 11; ++it)
+            {
+                double mid = std::sqrt (lo * hi);
+                SynthParams p = sp.params;
+                p.gain *= (float) mid;
+                p.aR = std::min (p.aR, 2.5f);
+                p.delayFeedback = std::min (p.delayFeedback, 0.55f);
+                HybridSynth s;
+                s.prepare (44100, 256);
+                auto render = [&] (const std::vector<MidiEvent>& e, float* l, float* r, int n) { s.render (e, l, r, n); };
+                auto reset = [&] { s.reset(); s.params = p; };
+                (loudness (render, reset) > kTarget ? hi : lo) = mid;
+            }
+            trims[i] = std::clamp (std::sqrt (lo * hi), 0.1, 1.6);
         }
-        double trim = std::clamp (std::sqrt (lo * hi), 0.15, 1.6);
-        std::printf ("    { \"%s\", %.3ff },\n", sp.name, trim);
-    }
+    };
+    std::vector<std::thread> pool;
+    for (unsigned t = 0; t < std::max (1u, std::thread::hardware_concurrency()); ++t) pool.emplace_back (worker);
+    for (auto& t : pool) t.join();
+    for (size_t i = 0; i < all.size(); ++i)
+        if (trims[i] >= 0) std::printf ("    { \"%s\", %.3ff },\n", all[i].name, trims[i]);
 }

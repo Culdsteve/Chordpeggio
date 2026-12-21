@@ -12,7 +12,38 @@ own VST3 orchestral libraries, and records everything you hear.
 
 The full build spec is in [`PROMPT.md`](PROMPT.md).
 
-![Chordpeggio v9 - pattern squares 1-4, Var and Order on every section](docs/screenshot-v9-pattern-squares.png)
+## What's new in v10: SoundFonts, an FX section, and softer harps and bells
+
+**Download:** [Chordpeggio-Windows-x64.zip](https://github.com/Culdsteve/Chordpeggio/releases/download/windows-build/Chordpeggio-Windows-x64.zip)
+(the Visual Studio build from GitHub Actions; the SoundFont is inside).
+
+- **Harps, lutes, dulcimers, harpsichords, celestas, glockenspiels, chimes and music boxes
+  are quieter and less shrill.** Their attack is darker, the shrill FM partials are
+  gentler, and every built-in sound is level-matched again by its loudest moment (not
+  just its average), with plucks and bells sitting a further 3.5 dB back.
+- **SoundFont player.** Every section can play from a General MIDI SoundFont instead of
+  the built-in synth. The factory bank is **GeneralUser GS** by S. Christian Collins (free
+  for any music, commercial included), bundled in the download: real harps, strings,
+  brass, woodwinds, choirs, organs, percussion and 13 drum kits.
+  - *Auto* picks the GM instrument that matches the section's sound (Concert Harp →
+    Orchestral Harp, Lute → Nylon Guitar, Medieval War Drum → Timpani ...). Synth pads,
+    fantasy instruments and magic FX stay on the built-in synth.
+  - Or pick any of the 128 GM instruments, or load your own `.sf2` (**Load .sf2...**).
+  - Factory presets, the dice and old sessions use the SoundFont for real instruments.
+- **FX section** (the new **FX** tab): every instrument track (Melody, Arp, Chord, Bass,
+  Counter, Drums, Record) has its own **EQ** (low/high cut, low/mid/high), **Unison**
+  (1-4 voices, detune, mix), **Chorus**, tempo-synced ping-pong **Delay** and **Reverb**.
+  There are 18 FX presets (Concert Hall, Cathedral, Tavern Room, Soft Harp & Bells, Elven
+  Shimmer, Wide Unison, Dungeon Echo, Dreamy Delay, Ghostly ...), *Copy FX to all tracks*
+  and *Reset FX*. The FX work on the built-in synth, the SoundFont and a section's own VST,
+  and in every export.
+- **No more taiko.** The synth's taiko is now a **Medieval War Drum**, with a **Medieval
+  Field Snare** and **Concert Timpani**; the *Taiko Ensemble* kit is the **Medieval War
+  Drums** kit. Old sessions load the new sounds.
+- **25 new "SoundFont + FX" factory presets.**
+- **All-new audio examples** (below); the old ones were deleted.
+
+![Chordpeggio v10 - the FX tab: sound source, SoundFont instrument, EQ, Unison, Chorus, Delay, Reverb](docs/screenshot-v10-fx.png)
 
 ## What's new in v9: pattern squares, pattern order, and a huge fantasy library
 
@@ -98,7 +129,7 @@ GitHub Actions (this is the fix for the "virus detected" warning, see below).
 - **The app opens where you left it**: the standalone remembers every setting, pattern,
   sound and VST when it closes, and brings them back the next time.
 - **The battle drum and percussion presets moved to the Drums section** (50 grooves, from
-  *Taiko War Drums* to *Gong Hits*). They no longer take up the Arp and Bass sections.
+  *Field Drum Muster* to *Gong Hits*). They no longer take up the Arp and Bass sections.
 - **18 new Ensemble scenes** that use Counter, Chord Styles, Thru, Follow, Octave, Var and
   patterns (221 factory presets).
 - Fixed: a rare stuck note when a drum flam landed right on a note-off.
@@ -115,8 +146,8 @@ GitHub Actions (this is the fix for the "virus detected" warning, see below).
   - **Drums**: 12 kit rows (Kick, Stick, Snare, Clap, three Toms, Closed / Open Hat,
     Tambourine, Crash, Ride) sent as General MIDI drum notes on **channel 10**. 39 grooves
     in Battle & War, Marching & Royal, Tavern & Folk, Adventure, Dungeon & Undead,
-    Cinematic and Percussion. There are 5 built-in kits: Orchestral Battle Kit, Taiko
-    Ensemble, Medieval Folk Kit, Marching Army Kit and Dungeon Percussion. A drum VST works
+    Cinematic and Percussion. There are 5 built-in kits: Orchestral Battle Kit, Medieval
+    War Drums (was Taiko Ensemble), Medieval Folk Kit, Marching Army Kit and Dungeon Percussion. A drum VST works
     too.
 - **RECORD is a tab** like MIXER, with more room for the piano roll.
 - **Thru** (this was *Follow*): the chords play **through** another section instead of
@@ -249,7 +280,7 @@ GitHub Actions (this is the fix for the "virus detected" warning, see below).
       Stone Door, Lever Clank, Mimic Bite…)
     - 12 *Spells & Combat FX*
     - 10 *Royal & Battle* sounds
-    - 15 *Percussion & Battle Drums* (Taiko, War Toms, Battle Snare, Timpani Roll,
+    - 15 *Percussion & Battle Drums* (war drums, War Toms, Battle Snare, Timpani Roll,
       Tam-Tam, Anvil, Castanets…)
     - 8 *Melody Leads* and 6 *Orchestral Bass* sounds
   - **162 factory presets** (126 new), in menu groups: Full Band, Royal Court, Battle,
@@ -412,63 +443,65 @@ With the Chord section off, they follow the chord you hold.
 
 ## Audio examples
 
-All 50 are new for v9. Each was rendered by `chordpeggio_render` with the built-in
-Orchestral Hybrid Synth and drum kits, every section on its own sound, through the default
-mix. Each has a multi-track `.mid` file next to it in [`docs/audio`](docs/audio), with one
-track per section (Drums on channel 10), like the **Song MIDI** export. They are also in the
-download zip, in `Audio Examples`.
+All 50 are new for v10 (the older ones were deleted). Each was rendered by `chordpeggio_render`
+with the **SoundFont player** (GeneralUser GS) for the real instruments and the built-in
+synth for synth pads, fantasy instruments and effects, and every track through its own
+**FX** (EQ, Unison, Chorus, Delay, Reverb). The instruments are listed after each line ("SF" =
+from the SoundFont). Each has a multi-track `.mid` file next to it in
+[`docs/audio`](docs/audio), with one track per section (Drums on channel 10), like the
+**Song MIDI** export. They are also in the download zip, in `Audio Examples`.
 
 | File | What it shows |
 |------|---------------|
-| `01_respite_healing_fountain_pad_and_arp.mp3` | **Rest & Respite**: *Fountain Ripples* on the new **Moon Harp** over a **Fountain Mist Pad** (*Healing Fountain*, Lydian) |
-| `02_respite_inn_at_twilight.mp3` | *Quiet Hearth* elven lute over a **Warm Analog Pad**, for an inn at night |
-| `03_respite_peaceful_weapon_shop.mp3` | *Peaceful Weapon Shop* arp on a bright lute, **Soft Square Pad** and a harp bass |
-| `04_respite_save_crystal.mp3` | Save point: *Save Point Glow* on the **Crystal Lyre** over a **Glass Choir Pad** |
-| `05_respite_wishing_well_with_counter.mp3` | *Wishing Well* on **Spirit Bells** over a **Shimmer Pad**, with a **Faerie Ocarina** counter echo |
-| `06_respite_temple_garden.mp3` | *Healing Spring* on the **Rune Kalimba** over the **Dreamweaver Pad** (major pentatonic) |
-| `07_monster_intro_lizardmen_ambush.mp3` | **Monster Intro**: *Lizardman Warcry* on the **Dwarven Horn**, *Lizardmen Drums* on taikos; melody order `1 2 1 2` |
-| `08_monster_intro_golem_awakens.mp3` | *The Golem Rises*: **Titan Hammer Harp**, **Imperial Trombones**, power chords and *Golem Footfalls* |
-| `09_monster_intro_werewolf_moonrise.mp3` | *Werewolf Moonrise* spiccato arp in order `1 2 1 3` with Var, **Wyrm Cello** howl melody, *Werewolf Pounce* drums |
-| `10_monster_intro_cyclops_rampage.mp3` | *Cyclops Charge* war horns, power-chord brass stabs and *Cyclops Rampage* taikos |
-| `11_spooky_ghoul_feast.mp3` | **Spooky**: *Ghoul's Dance* waltz in 3/4, glass harmonica, castle organ, pizzicato |
-| `12_spooky_wight_barrow.mp3` | *Wight's Lament* on the new **Sirens Choir**, tubular bells, undead choir and a funeral toll |
-| `13_spooky_skeleton_warriors.mp3` | *Bones Rise Again* marimba (order `1 1 2 1`), low strings and *Skeleton Warrior Drums* |
-| `14_spooky_ghast_hollow.mp3` | *Ghast Lullaby* music box over the **Dark Matter Pad**, with an **FX Ghoul Moan** counter |
-| `15_fanfare_throne_room_brass.mp3` | **Royal Fanfare**: *Throne Room Herald* on **Fanfare Trumpets Bright**, **Royal Brass Ensemble**, trombone counter, snare roll |
-| `16_fanfare_for_the_crown.mp3` | *Fanfare for the Crown*: trumpets, herald brass, horn echo counter, throne-room timpani |
-| `17_tavern_brewers_reel.mp3` | **Tavern**: *Brewer's Reel* on the **Tavern Fiddle**, **Tavern Accordion** chords, *Mead Hall Thump* |
-| `18_tavern_one_more_round.mp3` | *One More Round* on the accordion, oompah tuba, **Goblin Squeezebox** counter, stomps and claps |
-| `19_pre_battle_low_strings_armies_gather.mp3` | **Before the Battle**: *Pre-Battle Cellos* (**Cello Ostinato Marcato**, order `1 1 2 1`), **Low Strings Ominous**, low toms |
-| `20_pre_battle_war_council.mp3` | *Rally the Troops* horn over *War Council* cellos and a **Wyrm Cello** counter |
-| `21_elven_forest_flute_over_pad.mp3` | **Elven Forest**: *Elvenwood Flute* on the **Elven Alto Flute**, **Moon Harp**, **Elysian Fields Pad**, soft string counter |
-| `22_elven_silverbirch_flute_and_strings.mp3` | *Silverbirch Song* on **Sylvan Panpipes** with court strings and a **Forest Piccolo** descant |
-| `23_baroque_harpsichord_prelude.mp3` | **Baroque**: *Harpsichord Prelude* on the **Baroque Harpsichord**, *Circle of Fifths Prelude*, walking continuo |
-| `24_baroque_court_gavotte.mp3` | *Court Gavotte* on the **Baroque Recorder**, Alberti harpsichord, **Baroque Strings**, bassoon continuo |
-| `25_shop_item_shop.mp3` | **Shops**: *Welcome, Traveler!* on the **Faerie Ocarina**, **Merchant's Music Box**, shop-bell shuffle |
-| `26_shop_potion_seller.mp3` | *Potions and Charms*: clarinet, **Starglass Marimba**, **Wisp Lantern Glass** pad |
-| `27_shop_weapon_smithy.mp3` | *Blacksmith's Rhythm* lute, hurdy-gurdy drone and the anvil groove |
-| `28_synth_pad_dreamweaver.mp3` | **Synth Pads**: **Dreamweaver Pad** under *Starlit Respite* |
-| `29_synth_pad_moonlit_saw.mp3` | **Moonlit Saw Pad** with *Slow Bloom* crystal chimes |
-| `30_synth_pad_dark_matter.mp3` | **Dark Matter Pad**, dark and wide, with glass harmonica |
-| `31_synth_pad_sunbeam.mp3` | **Sunbeam Pad** with a *Healing Spring* celesta |
-| `32_fantasy_instruments_dragonbone_flute.mp3` | **Fantasy Instruments**: the **Dragonbone Flute** over an Elysian pad |
-| `33_fantasy_instruments_wyrm_cello_and_moon_harp.mp3` | The **Wyrm Cello** and the **Moon Harp** |
-| `34_fantasy_instruments_titan_hammer_harp.mp3` | The **Titan Hammer Harp** playing *Golem Awakens* over the Dark Matter Pad |
-| `35_fantasy_instruments_panpipes_and_zither.mp3` | **Sylvan Panpipes** and the **Elven Zither** |
-| `36_fx_magical_aura.mp3` | **Magic FX**: **Magical Aura** (hold a chord) |
-| `37_fx_mysterious_light.mp3` | **Mysterious Light** over a misty pad |
-| `38_fx_sirens_singing.mp3` | **Sirens Singing** over the Sirens Choir |
-| `39_fx_bubbling_creek.mp3` | **Dungeon FX**: **Bubbling Creek** over an underground waterfall |
-| `40_fx_fountain_sparkle.mp3` | **Fountain Sparkle** |
-| `41_fx_echoing_cavern_wind.mp3` | **Echoing Cavern Wind** |
-| `42_fx_golem_footsteps.mp3` | **Monster FX**: **Golem Footsteps** |
-| `43_fx_werewolf_howl.mp3` | **Werewolf Howl** |
-| `44_fx_cyclops_roar.mp3` | **Cyclops Roar** |
-| `45_fx_ghoul_moan.mp3` | **Ghoul Moan** |
-| `46_fx_wight_whisper.mp3` | **Wight Whisper** |
-| `47_pattern_order_1_2_1_3.mp3` | **Pattern order `1 2 1 3`**: a 2-bar shop melody, pattern 1 returning between patterns 2 and 3 |
-| `48_var_on_pattern_1_only_order_1_2_1_2.mp3` | **Var on pattern 1 only**, order `1 2 1 2`: pattern 1 varies each time, pattern 2 always plays as written |
-| `49_hand_made_pattern_2_order_1_1_2_1.mp3` | **A hand-made pattern 2**: the arp plays *Item Shop Bounce* three times, then a different hand-drawn pattern 2 (order `1 1 2 1`) |
+| `01_sf_concert_harp_soft_harp_and_bells_fx_over_unison_pad.mp3` | **SoundFont harp** (GeneralUser GS) with the *Soft Harp & Bells* FX over a synth pad with **Unison** — *SF Orchestral Harp, Fountain Mist Pad* |
+| `02_fx_unison_4_voices_wide_synth_pad.mp3` | **Unison**: 4 detuned voices spread wide on the Moonlit Saw Pad — *SF Orchestral Harp, Moonlit Saw Pad* |
+| `03_fx_dreamy_delay_harp.mp3` | **Delay**: tempo-synced ping-pong echoes on a SoundFont harp (*Dreamy Delay*) — *SF Orchestral Harp, Glass Choir Pad* |
+| `04_fx_elven_shimmer_chorus_lute.mp3` | **Chorus**: the *Elven Shimmer* FX on a SoundFont lute (nylon guitar) — *SF Nylon Guitar, Elysian Fields Pad* |
+| `05_sf_elven_flute_strings_harp_elven_shimmer.mp3` | SoundFont flute, harp, strings and piccolo, each track with its own FX — *SF Flute, SF Orchestral Harp, SF Fast Strings, SF Piccolo* |
+| `06_fx_cathedral_reverb_choir.mp3` | **Reverb**: the *Cathedral* FX on a SoundFont choir and celesta — *SF Celeste, SF Concert Choir* |
+| `07_fx_dungeon_echo_harp.mp3` | *Dungeon Echo*: a dark EQ, long delay and big reverb on a SoundFont harp — *SF Orchestral Harp, Dungeon Depths* |
+| `08_fx_ghostly_unison_choir.mp3` | *Ghostly*: unison, chorus and reverb on a SoundFont choir over a music box — *SF Music Box, SF Voice Oohs* |
+| `09_sf_celesta_and_glockenspiel_soft_bells.mp3` | SoundFont celesta and glockenspiel, softened by the *Soft Harp & Bells* EQ — *SF Glockenspiel, SF Celeste, SF Slow Strings* |
+| `10_builtin_synth_harp_and_celesta_tamed_v10.mp3` | The **built-in synth** harp and celesta after the v10 fix: quieter and less shrill — *Celesta, Concert Harp, Hall Strings Soft* |
+| `11_builtin_medieval_war_drums_and_timpani_synth_kit.mp3` | The built-in synth's new **Medieval War Drums** kit (war drum, field snare, timpani) in place of the taiko — *SF Cello, SF Slow Strings, SF Double Bass, SF Fast Strings, Medieval War Drums* |
+| `12_respite_healing_fountain_pad_and_arp.mp3` | **Rest & Respite**: *Fountain Ripples* on the new **Moon Harp** over a **Fountain Mist Pad** (*Healing Fountain*, Lydian) — *Moon Harp, Fountain Mist Pad* |
+| `13_respite_inn_at_twilight.mp3` | *Quiet Hearth* elven lute over a **Warm Analog Pad**, for an inn at night — *SF Nylon Guitar, Warm Analog Pad* |
+| `14_respite_peaceful_weapon_shop.mp3` | *Peaceful Weapon Shop* arp on a bright lute, **Soft Square Pad** and a harp bass — *SF Nylon Guitar, Soft Square Pad, SF Orchestral Harp* |
+| `15_respite_save_crystal.mp3` | Save point: *Save Point Glow* on the **Crystal Lyre** over a **Glass Choir Pad** — *Crystal Lyre, Glass Choir Pad* |
+| `16_respite_wishing_well_with_counter.mp3` | *Wishing Well* on **Spirit Bells** over a **Shimmer Pad**, with a **Faerie Ocarina** counter echo — *Spirit Bells, Shimmer Pad, Faerie Ocarina* |
+| `17_respite_temple_garden.mp3` | *Healing Spring* on the **Rune Kalimba** over the **Dreamweaver Pad** (major pentatonic) — *Rune Kalimba, Dreamweaver Pad* |
+| `18_monster_intro_lizardmen_ambush.mp3` | **Monster Intro**: *Lizardman Warcry* on the **Dwarven Horn**, *Lizardmen Drums*; melody order `1 2 1 2` — *Dwarven Horn, SF Fast Strings, SF Slow Strings, SF Double Bass, SF Orchestral* |
+| `19_monster_intro_golem_awakens.mp3` | *The Golem Rises*: **Titan Hammer Harp**, **Imperial Trombones**, power chords and *Golem Footfalls* — *SF Trombone, Titan Hammer Harp, Dark Matter Pad, SF Tuba, SF Orchestral* |
+| `20_monster_intro_werewolf_moonrise.mp3` | *Werewolf Moonrise* spiccato arp in order `1 2 1 3` with Var, **Wyrm Cello** howl melody, *Werewolf Pounce* drums — *Wyrm Cello, SF Fast Strings, SF Tremolo Strings, SF Double Bass, SF Orchestral* |
+| `21_monster_intro_cyclops_rampage.mp3` | *Cyclops Charge* war horns, power-chord brass stabs and *Cyclops Rampage* war drums — *SF French Horns, SF Trombone, SF Brass Section, SF Tuba, SF Orchestral* |
+| `22_spooky_ghoul_feast.mp3` | **Spooky**: *Ghoul's Dance* waltz in 3/4, glass harmonica, castle organ, pizzicato — *SF Bowed Glass, SF Pizzicato Strings, Vampire Castle Organ, SF Pizzicato Strings* |
+| `23_spooky_wight_barrow.mp3` | *Wight's Lament* on the new **Sirens Choir**, tubular bells, undead choir and a funeral toll — *SF Voice Oohs, SF Tubular Bells, Undead Choir, SF Concert Choir, SF Orchestral* |
+| `24_spooky_skeleton_warriors.mp3` | *Bones Rise Again* marimba (order `1 1 2 1`), low strings and *Skeleton Warrior Drums* — *SF Marimba, SF Pizzicato Strings, SF Slow Strings, SF Pizzicato Strings, SF Orchestral* |
+| `25_spooky_ghast_hollow.mp3` | *Ghast Lullaby* music box over the **Dark Matter Pad**, with an **FX Ghoul Moan** counter — *SF Music Box, Dark Matter Pad, FX Ghoul Moan* |
+| `26_fanfare_throne_room_brass.mp3` | **Royal Fanfare**: *Throne Room Herald* on **Fanfare Trumpets Bright**, **Royal Brass Ensemble**, trombone counter, snare roll — *SF Trumpet, SF Brass Section, SF Brass Section, SF Tuba, SF Trombone, SF Orchestral* |
+| `27_fanfare_for_the_crown.mp3` | *Fanfare for the Crown*: trumpets, herald brass, horn echo counter, throne-room timpani — *SF Trumpet, SF Brass Section, SF Brass Section, SF Tuba, SF French Horns, SF Orchestral* |
+| `28_tavern_brewers_reel.mp3` | **Tavern**: *Brewer's Reel* on the **Tavern Fiddle**, **Tavern Accordion** chords, *Mead Hall Thump* — *SF Fiddle, SF Nylon Guitar, SF Accordion, SF Pizzicato Strings, SF Room* |
+| `29_tavern_one_more_round.mp3` | *One More Round* on the accordion, oompah tuba, **Goblin Squeezebox** counter, stomps and claps — *SF Accordion, SF Steel Guitar, SF Fiddle, SF Tuba, Goblin Squeezebox, SF Room* |
+| `30_pre_battle_low_strings_armies_gather.mp3` | **Before the Battle**: *Pre-Battle Cellos* (**Cello Ostinato Marcato**, order `1 1 2 1`), **Low Strings Ominous**, low toms — *SF Cello, SF Slow Strings, SF Double Bass, SF Fast Strings, SF Orchestral* |
+| `31_pre_battle_war_council.mp3` | *Rally the Troops* horn over *War Council* cellos and a **Wyrm Cello** counter — *SF French Horns, SF Cello, SF Slow Strings, SF Double Bass, Wyrm Cello, SF Orchestral* |
+| `32_elven_forest_flute_over_pad.mp3` | **Elven Forest**: *Elvenwood Flute* on the **Elven Alto Flute**, **Moon Harp**, **Elysian Fields Pad**, soft string counter — *SF Flute, Moon Harp, Elysian Fields Pad, SF Slow Strings* |
+| `33_elven_silverbirch_flute_and_strings.mp3` | *Silverbirch Song* on **Sylvan Panpipes** with court strings and a **Forest Piccolo** descant — *Sylvan Panpipes, SF Orchestral Harp, SF Fast Strings, SF Piccolo* |
+| `34_baroque_harpsichord_prelude.mp3` | **Baroque**: *Harpsichord Prelude* on the **Baroque Harpsichord**, *Circle of Fifths Prelude*, walking continuo — *SF Harpsichord, SF Reed Organ, SF Double Bass* |
+| `35_baroque_court_gavotte.mp3` | *Court Gavotte* on the **Baroque Recorder**, Alberti harpsichord, **Baroque Strings**, bassoon continuo — *SF Recorder, SF Harpsichord, SF Fast Strings, SF Double Bass, SF Bassoon* |
+| `36_shop_item_shop.mp3` | **Shops**: *Welcome, Traveler!* on the **Faerie Ocarina**, **Merchant's Music Box**, shop-bell shuffle — *Faerie Ocarina, SF Music Box, Soft Square Pad, SF Pizzicato Strings, SF Room* |
+| `37_shop_potion_seller.mp3` | *Potions and Charms*: clarinet, **Starglass Marimba**, **Wisp Lantern Glass** pad — *SF Clarinet, Starglass Marimba, Wisp Lantern Glass, SF Pizzicato Strings* |
+| `38_shop_weapon_smithy.mp3` | *Blacksmith's Rhythm* lute, hurdy-gurdy drone and the anvil groove — *SF Nylon Guitar, SF Fiddle, SF Pizzicato Strings, SF Room* |
+| `39_synth_pad_dreamweaver.mp3` | **Synth Pads**: **Dreamweaver Pad** under *Starlit Respite* — *Wisp Lantern Glass, Dreamweaver Pad* |
+| `40_synth_pad_moonlit_saw.mp3` | **Moonlit Saw Pad** with *Slow Bloom* crystal chimes — *SF Tinker Bell, Moonlit Saw Pad* |
+| `41_synth_pad_dark_matter.mp3` | **Dark Matter Pad**, dark and wide, with glass harmonica — *SF Bowed Glass, Dark Matter Pad* |
+| `42_synth_pad_sunbeam.mp3` | **Sunbeam Pad** with a *Healing Spring* celesta — *SF Celeste, Sunbeam Pad* |
+| `43_fantasy_instruments_dragonbone_flute.mp3` | **Fantasy Instruments**: the **Dragonbone Flute** over an Elysian pad — *Dragonbone Flute, Elysian Fields Pad* |
+| `44_fantasy_instruments_wyrm_cello_and_moon_harp.mp3` | The **Wyrm Cello** and the **Moon Harp** — *Wyrm Cello, Moon Harp, SF Slow Strings* |
+| `45_fantasy_instruments_titan_hammer_harp.mp3` | The **Titan Hammer Harp** playing *Golem Awakens* over the Dark Matter Pad — *Titan Hammer Harp, Dark Matter Pad* |
+| `46_fantasy_instruments_panpipes_and_zither.mp3` | **Sylvan Panpipes** and the **Elven Zither** — *Sylvan Panpipes, Elven Zither, Glass Choir Pad* |
+| `47_pattern_order_1_2_1_3.mp3` | **Pattern order `1 2 1 3`**: a 2-bar shop melody, pattern 1 returning between patterns 2 and 3 — *Faerie Ocarina, Soft Square Pad, SF Pizzicato Strings* |
+| `48_var_on_pattern_1_only_order_1_2_1_2.mp3` | **Var on pattern 1 only**, order `1 2 1 2`: pattern 1 varies each time, pattern 2 always plays as written — *SF Flute, SF Orchestral Harp, SF Fast Strings* |
+| `49_hand_made_pattern_2_order_1_1_2_1.mp3` | **A hand-made pattern 2**: the arp plays *Item Shop Bounce* three times, then a different hand-drawn pattern 2 (order `1 1 2 1`) — *SF Nylon Guitar, SF Accordion, SF Pizzicato Strings* |
 | `50_record_playback_each_section_its_own_instrument.mp3` | The tavern band recorded, then played back from the Record section alone, each note on its own section's instrument |
 
 ## Install (Windows)
@@ -486,6 +519,11 @@ The binaries are not code-signed, so Windows SmartScreen may warn the first time
 (*More info → Run anyway*).
 
 User files are kept in `Documents\Chordpeggio\` (`Presets`, `Templates`, `MIDI`, `Exports`).
+
+The factory SoundFont (`GeneralUser-GS.sf2`, 32 MB) is inside the plug-in folder, in
+`Chordpeggio.vst3\Contents\Resources\`; the standalone app finds it there when it sits next
+to the `Chordpeggio.vst3` folder (as in the zip) or once the folder is in Common Files\VST3.
+You can also put `.sf2` files in `Documents\Chordpeggio\SoundFonts\`.
 
 ### "Virus detected" when downloading
 
@@ -583,6 +621,10 @@ release/          prebuilt Windows x64 zip
 ```
 
 ## Notes
+
+- Credits: SoundFont playback by [TinySoundFont](https://github.com/schellingb/TinySoundFont)
+  (MIT). Factory SoundFont: [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS)
+  by S. Christian Collins (its licence, `GeneralUser-GS-LICENSE.txt`, is in the zip).
 
 - MP3 export uses the Media Foundation encoder that ships with Windows. On Windows "N"
   editions without the Media Feature Pack, and on other systems without a `lame`

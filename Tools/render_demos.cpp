@@ -12,6 +12,8 @@
 #include <random>
 #include <string>
 #include <cmath>
+#include <cctype>
+#include <cstdlib>
 
 using namespace cp;
 
@@ -99,7 +101,37 @@ struct Band
     int kit = 0;          // Drums: built-in kit
     int renderBars = 0;   // 0 = two passes of the loop
     UserPatternSet user;  // v9: hand-made patterns 2..4
+    // v10: what plays each section: -2 = Auto (the SoundFont when the sound has a real-instrument
+    // match), -1 = the built-in synth, >= 0 = a GM program (Drums: a GS kit). FX: null = to suit it.
+    std::array<int, NumSections> sf { -2, -2, -2, -2, -2, -2, -2 };
+    std::array<const char*, NumSections> fx {};
 };
+static std::shared_ptr<const SoundFontBank> gBank;   // v10: the factory SoundFont (if found)
+
+/** v10: the SoundFont programs and FX of a band, the way the plugin picks them. */
+static TrackSetup trackSetupOf (const Band& b)
+{
+    TrackSetup ts;
+    ts.bank = gBank;
+    for (int s = 0; s < NumSections; ++s)
+    {
+        int prog = b.sf[(size_t) s];
+        if (prog == -2) prog = s == DrumsSection ? gmKitForDrumKit (drumKits()[(size_t) b.kit].name) : gmProgramForSound (b.sounds[(size_t) s]);
+        if (gBank == nullptr) prog = -1;
+        ts.source[(size_t) s] = prog >= 0 ? 1 : 0;
+        ts.sfProgram[(size_t) s] = prog;
+        const char* fxName = b.fx[(size_t) s] != nullptr ? b.fx[(size_t) s] : fxPresetForProgram (prog, s);
+        if (auto* f = findFxPreset (fxName)) ts.fx[(size_t) s] = *f;
+        else { std::printf ("missing FX preset %s\n", fxName); ++failures; }
+    }
+    return ts;
+}
+static std::string instrumentOf (const Band& b, int s)
+{
+    auto ts = trackSetupOf (b);
+    if (ts.usesSoundFont (s)) return "SF " + gBank->presetName (s == DrumsSection ? 128 : 0, ts.sfProgram[(size_t) s]);
+    return s == DrumsSection ? std::string (drumKits()[(size_t) b.kit].name) : std::string (b.sounds[(size_t) s]);
+}
 
 static void bandLine (Band& b, int section, const char* name)
 {
@@ -405,7 +437,7 @@ static void runV5Checks()
     }
     // loudness: a sample of factory sounds land within a few dB of each other
     {
-        const char* names[] = { "Elven Flute", "Low Brass", "War Horns", "Concert Harp", "String Ensemble", "Taiko War Drums", "Sub Drone Bass" };
+        const char* names[] = { "Elven Flute", "Low Brass", "War Horns", "Concert Harp", "String Ensemble", "Medieval War Drum", "Sub Drone Bass" };
         double lo = 1e9, hi = -1e9;
         for (auto* nm : names)
         {
@@ -524,6 +556,151 @@ static void runV7Checks()
         for (auto& a : arpPresets()) if (std::string (a.category) == "Battle Drums" || std::string (a.category) == "Percussion") gone = false;
         for (auto& b : bassPresets()) if (std::string (b.category) == "Battle Drums" || std::string (b.category) == "Percussion") gone = false;
         check (gone && moved >= 30, ("battle drums and percussion moved to the Drums section (" + std::to_string (moved) + " grooves)").c_str());
+    }
+}
+
+
+// ---- v10: SoundFont player, track FX, tamed plucks / bells, the taiko replaced
+static double chordPeakDb (const SynthParams& params, double* hfDb = nullptr)
+{
+    HybridSynth sy; sy.prepare (44100, 256); sy.params = params;
+    std::vector<float> L (256), R (256);
+    double pk = 0, sum = 0, hf = 0, x1 = 0;
+    for (int b = 0; b < 44100 * 3 / 256; ++b)
+    {
+        std::vector<MidiEvent> ev;
+        if (b % 86 == 0) for (int n : { 48, 60, 64, 67 }) ev.push_back (MidiEvent::noteOn (1, n, 100, 0));
+        if (b % 86 == 70) for (int n : { 48, 60, 64, 67 }) ev.push_back (MidiEvent::noteOff (1, n, 0));
+        sy.render (ev, L.data(), R.data(), 256);
+        for (int i = 0; i < 256; ++i)
+        {
+            double v = 0.5 * (L[(size_t) i] + R[(size_t) i]);
+            pk = std::max (pk, std::abs (v)); sum += v * v; hf += (v - x1) * (v - x1); x1 = v;
+        }
+    }
+    if (hfDb != nullptr) *hfDb = 10 * std::log10 (hf / (sum + 1e-20));
+    return 20 * std::log10 (pk + 1e-9);
+}
+
+static void runV10Checks()
+{
+    std::printf ("v10 checks\n");
+    // every built-in sound the SoundFont stands in for exists, and the taiko is gone
+    {
+        bool ok = true;
+        for (auto& [name, prog] : gmSoundTable())
+            if (findSynthPreset (name) == nullptr || prog < 0 || prog > 127) { ok = false; std::printf ("    no sound %s\n", name.c_str()); }
+        check (ok, ("all " + std::to_string (gmSoundTable().size()) + " SoundFont matches name a real built-in sound").c_str());
+        bool taiko = false;
+        for (auto& sp : synthPresets()) if (std::string (sp.name).find ("Taiko") != std::string::npos) taiko = true;
+        for (auto& k : drumKits()) if (std::string (k.name).find ("Taiko") != std::string::npos) taiko = true;
+        check (! taiko && findDrumKit ("Taiko Ensemble") == findDrumKit ("Medieval War Drums") && findDrumKit ("Medieval War Drums") >= 0
+               && findSynthPreset ("Taiko War Drum") == findSynthPreset ("Medieval War Drum") && findSynthPreset ("Concert Timpani") != nullptr,
+               "the taiko is replaced by medieval war drums and timpani (old names still load)");
+        auto& kit = drumKits()[(size_t) findDrumKit ("Medieval War Drums")];
+        check (std::string (kit.pieces[4].sound) == "Concert Timpani" && std::string (kit.pieces[0].sound) == "Medieval War Drum",
+               "Medieval War Drums kit: war drum kick, timpani toms");
+    }
+    // plucked strings and bells: no longer louder at the attack or shriller than sustained sounds
+    {
+        const double strings = chordPeakDb (*findSynthPreset ("String Ensemble"));
+        double worst = -100; std::string worstName;
+        for (const char* nm : { "Concert Harp", "Lute", "Hammered Dulcimer", "Harpsichord", "Bard's Mandolin", "Celesta", "Glockenspiel",
+                                "Music Box", "Tubular Bells", "Kalimba", "Crystal Chimes", "Moon Harp", "Crystal Lyre", "Elven Lute" })
+        {
+            double d = chordPeakDb (*findSynthPreset (nm)) - strings;
+            if (d > 5.0) std::printf ("    %s peaks %+.1f dB over the strings\n", nm, d);
+            if (d > worst) { worst = d; worstName = nm; }
+        }
+        check (worst < 6.5, ("plucks and bells peak at most 6.5 dB over the strings (worst " + worstName + " +" + std::to_string (worst).substr (0, 4) + " dB)").c_str());
+        double hfHarpsi = 0, hfDulc = 0, hfHarp = 0;
+        chordPeakDb (*findSynthPreset ("Harpsichord"), &hfHarpsi);
+        chordPeakDb (*findSynthPreset ("Hammered Dulcimer"), &hfDulc);
+        chordPeakDb (*findSynthPreset ("Concert Harp"), &hfHarp);
+        check (hfHarpsi < -8.0 && hfDulc < -11.0 && hfHarp < -16.0,
+               ("plucked tone softened (high-frequency share: harpsichord " + std::to_string (hfHarpsi).substr (0, 5) + ", dulcimer "
+                + std::to_string (hfDulc).substr (0, 5) + ", harp " + std::to_string (hfHarp).substr (0, 5) + " dB)").c_str());
+    }
+    // track FX
+    {
+        const double sr = 44100; const int n = 44100;
+        auto sine = [&] (double hz) { std::vector<float> v ((size_t) n); for (int i = 0; i < n; ++i) v[(size_t) i] = 0.5f * (float) std::sin (2 * 3.14159265 * hz * i / sr); return v; };
+        auto rms = [&] (const std::vector<float>& v, int from) { double e = 0; for (int i = from; i < (int) v.size(); ++i) e += v[(size_t) i] * v[(size_t) i]; return std::sqrt (e / std::max (1, (int) v.size() - from)); };
+        auto runFx = [&] (const FxSettings& f, std::vector<float> l, double bpm = 120)
+        {
+            TrackFx fx; fx.prepare (sr, 512);
+            auto r = l;
+            for (int i = 0; i < (int) l.size(); i += 512) fx.process (f, l.data() + i, r.data() + i, std::min (512, (int) l.size() - i), bpm);
+            return l;
+        };
+        auto in = sine (440);
+        FxSettings neutral;
+        auto out = runFx (neutral, in);
+        check (out == in, "FX with nothing turned up leave the sound untouched");
+        FxSettings lc; lc.lowCutHz = 400;
+        check (rms (runFx (lc, sine (50)), 4000) < rms (sine (50), 4000) * 0.1, "EQ low cut removes 50 Hz");
+        FxSettings hc; hc.highCutHz = 2000;
+        check (rms (runFx (hc, sine (10000)), 4000) < rms (sine (10000), 4000) * 0.1, "EQ high cut removes 10 kHz");
+        FxSettings hs; hs.highDb = -12;
+        check (rms (runFx (hs, sine (10000)), 4000) < rms (sine (10000), 4000) * 0.4, "EQ high shelf softens the top");
+        FxSettings un; un.unisonVoices = 4; un.unisonCents = 20; un.unisonMix = 0.8f;
+        auto u = runFx (un, in);
+        const double ur = rms (u, 4000) / rms (in, 4000);
+        check (u != in && ur > 0.6 && ur < 1.6, ("Unison thickens without jumping in level (" + std::to_string (ur).substr (0, 4) + "x)").c_str());
+        FxSettings ch; ch.chorusMix = 0.6f;
+        check (runFx (ch, in) != in, "Chorus changes the sound");
+        // delay: an impulse comes back a quarter note later (0.5 s at 120 BPM)
+        std::vector<float> imp ((size_t) n, 0.0f); imp[100] = 1.0f;
+        FxSettings dl; dl.delayMix = 0.5f; dl.delayDiv = 4; dl.delayFeedback = 0.3f;
+        auto e = runFx (dl, imp);
+        int at = 0; float best = 0;
+        for (int i = 1000; i < n; ++i) if (std::abs (e[(size_t) i]) > best) { best = std::abs (e[(size_t) i]); at = i; }
+        check (std::abs (at - (100 + 22050)) < 30 && best > 0.2f, ("Delay echoes on the beat (" + std::to_string (at) + " samples)").c_str());
+        FxSettings rv; rv.reverbMix = 0.5f; rv.reverbSize = 0.9f;
+        std::vector<float> burst ((size_t) n, 0.0f);
+        for (int i = 0; i < 4410; ++i) burst[(size_t) i] = 0.5f * (float) std::sin (2 * 3.14159265 * 440 * i / sr);
+        auto rt = runFx (rv, burst);
+        check (rms (rt, 13230) > 3e-3 && rms (burst, 13230) == 0, "Reverb rings on after the note stops");
+        FxSettings f2; f2.unisonVoices = 3; f2.delayDiv = 5; f2.reverbTone = 0.2f; f2.on = false;
+        auto back = FxSettings::fromString (f2.toString());
+        check (back.unisonVoices == 3 && back.delayDiv == 5 && std::abs (back.reverbTone - 0.2f) < 1e-4f && ! back.on && ! f2.active(), "FX settings save and load");
+        check (fxPresets().size() >= 15 && findFxPreset ("Soft Harp & Bells") != nullptr, "FX presets");
+    }
+    // the SoundFont player
+    if (gBank != nullptr)
+    {
+        check (gBank->presets.size() > 200 && gBank->has (0, 46) && gBank->has (128, 48), ("factory SoundFont: " + gBank->name + ", " + std::to_string (gBank->presets.size()) + " instruments").c_str());
+        auto level = [&] (int prog, bool drums, int note)
+        {
+            SoundFontPlayer pl; pl.init (gBank, 44100); pl.setProgram (prog, drums);
+            std::vector<float> L (512), R (512); double e = 0; double pk = 0;
+            for (int b = 0; b < 80; ++b)
+            {
+                std::vector<MidiEvent> ev;
+                if (b == 0) ev.push_back (MidiEvent::noteOn (1, note, 100, 0));
+                if (b == 60) ev.push_back (MidiEvent::noteOff (1, note, 0));
+                pl.render (ev, L.data(), R.data(), 512);
+                for (int i = 0; i < 512; ++i) { e += L[(size_t) i] * L[(size_t) i]; pk = std::max (pk, (double) std::abs (L[(size_t) i])); }
+            }
+            return pk;
+        };
+        check (level (46, false, 60) > 0.01, "SoundFont harp plays");
+        check (level (48, true, 41) > 0.01 && level (48, true, 36) > 0.01, "SoundFont orchestra kit: timpani and concert bass drum play");
+        check (level (8, true, 38) > 0.01, "SoundFont room kit plays");
+        const double whistle = level (78, false, 72), trumpet = level (56, false, 72);
+        check (whistle > 0 && trumpet > 0 && std::abs (20 * std::log10 (whistle / trumpet)) < 9.0, "SoundFont instruments are level-matched (whistle vs trumpet)");
+        // a whole band: Auto picks SoundFont instruments, synth pads stay on the synth
+        Band b = newBand ("v10check", 110, 50); bandArp (b, "Silverleaf Harp"); bandChords (b, "Elven Woodland");
+        b.sounds[ArpSection] = "Concert Harp"; b.sounds[ChordSection] = "Moonlit Saw Pad";
+        auto ts = trackSetupOf (b);
+        check (ts.usesSoundFont (ArpSection) && ts.sfProgram[ArpSection] == 46 && ! ts.usesSoundFont (ChordSection)
+               && ts.fx[ArpSection].reverbMix > 0 && ! ts.fx[ChordSection].active(), "Auto: harp from the SoundFont with FX, synth pad stays on the synth");
+        std::vector<float> l, r;
+        std::array<SynthParams, NumSections> sp;
+        for (int i = 0; i < NumSections; ++i) sp[(size_t) i] = i == DrumsSection ? SynthParams {} : *findSynthPreset (b.sounds[(size_t) i]);
+        renderAudioMulti (b.s, b.pats, sp, b.held, 16, 44100, 2.0, l, r, false, nullptr, 0, nullptr, &ts);
+        float pk = 0; for (auto x : l) pk = std::max (pk, std::abs (x));
+        check (pk > 0.02f && pk < 1.5f, ("offline render with SoundFont + FX (peak " + std::to_string (pk).substr (0, 4) + ")").c_str());
     }
 }
 
@@ -945,14 +1122,22 @@ static void runChecks()
     runV7Checks();
     runV8Checks();
     runV9Checks();
+    runV10Checks();
 }
 
 int main (int argc, char** argv)
 {
+    {
+        // v10: demos play real instruments from the factory SoundFont (GeneralUser GS)
+        const char* env = std::getenv ("CHORDPEGGIO_SOUNDFONT");
+        std::string err;
+        if (env != nullptr && *env) gBank = SoundFontBank::load (env, err);
+        if (gBank == nullptr) { std::printf ("No SoundFont (set CHORDPEGGIO_SOUNDFONT): SoundFont checks skipped, demos use the built-in synth. %s\n", err.c_str()); }
+    }
     runChecks();
     if (argc > 1 && std::string (argv[1]) == "--checks-only") return failures == 0 ? 0 : 1;
     std::string dir = argc > 1 ? argv[1] : ".";
-    std::printf ("\nRendering v9 demos to %s\n", dir.c_str());
+    std::printf ("\nRendering v10 demos to %s\n", dir.c_str());
     // The plugin's default mix: section faders and pans, master EQ / compressor / limiter on.
     MixerSettings mix;
     mix.volumeDb = { -3.0f, -4.0f, 0.0f, -1.0f, -2.0f, -4.0f, -3.0f };
@@ -984,7 +1169,7 @@ int main (int argc, char** argv)
       bandCounter (b, "Fountain Echo", "Faerie Ocarina"); add (b, five (b)); }
     { auto b = pad ("06_respite_temple_garden", 64, 55, "Healing Spring", "Temple Garden", "Rune Kalimba", "Dreamweaver Pad"); add (b, five (b)); }
     { auto b = newBand ("07_monster_intro_lizardmen_ambush", 138, 52); bandLine (b, MelodySection, "Lizardman Warcry"); bandArp (b, "Lizardmen Ambush");
-      bandChords (b, "Lizardmen Swamp"); bandLine (b, BassSection, "Swamp Creep"); bandDrums (b, "Lizardmen Drums", "Taiko Ensemble");
+      bandChords (b, "Lizardmen Swamp"); bandLine (b, BassSection, "Swamp Creep"); bandDrums (b, "Lizardmen Drums", "Medieval War Drums");
       evolve (b, MelodySection, 2, true, Behavior::Brass); order (b, MelodySection, "1 2 1 2");
       add (b, { "Spiccato Strings", "Low Strings Ominous", "Concert Harp", "Dwarven Horn", "Cello & Bass Section" }); }
     { auto b = newBand ("08_monster_intro_golem_awakens", 84, 45); bandLine (b, MelodySection, "The Golem Rises"); bandArp (b, "Golem Awakens", 2);
@@ -996,7 +1181,7 @@ int main (int argc, char** argv)
       evolve (b, ArpSection, 3, true, Behavior::Strings); order (b, ArpSection, "1 2 1 3");
       add (b, { "Spiccato Strings", "Tremolo Strings", "Concert Harp", "Wyrm Cello", "Cello & Bass Section" }); }
     { auto b = newBand ("10_monster_intro_cyclops_rampage", 120, 55); bandLine (b, MelodySection, "Cyclops Charge"); bandArp (b, "Cyclops Stomp");
-      bandChords (b, "Cyclops Cave"); bandLine (b, BassSection, "Golem Steps"); bandDrums (b, "Cyclops Rampage", "Taiko Ensemble");
+      bandChords (b, "Cyclops Cave"); bandLine (b, BassSection, "Golem Steps"); bandDrums (b, "Cyclops Rampage", "Medieval War Drums");
       b.s.chordStyle = ChordStyle::Power; evolve (b, DrumsSection, 2, true, Behavior::Percussion);
       add (b, { "Low Brass", "Epic Brass Stabs", "Concert Harp", "War Horns", "Tuba" }); }
     { auto b = newBand ("11_spooky_ghoul_feast", 104, 57); b.s.timeSig.num = 3; bandLine (b, MelodySection, "Ghoul's Dance"); bandArp (b, "Ghoul Crawl");
@@ -1029,11 +1214,11 @@ int main (int argc, char** argv)
       add (b, { "Bard's Mandolin", "Hurdy-Gurdy", "Concert Harp", "Tavern Accordion", "Tuba" }); }
     { auto b = newBand ("19_pre_battle_low_strings_armies_gather", 132, 50); bandArp (b, "Pre-Battle Cellos"); b.s.section[ArpSection].octave = -1;
       bandChords (b, "The Armies Gather"); bandLine (b, BassSection, "Pre-Battle Pulse"); bandCounter (b, "Low Strings Brace", "Low Strings");
-      bandDrums (b, "Low Toms Before Battle", "Taiko Ensemble"); evolve (b, ArpSection, 2, true, Behavior::Strings); order (b, ArpSection, "1 1 2 1");
+      bandDrums (b, "Low Toms Before Battle", "Medieval War Drums"); evolve (b, ArpSection, 2, true, Behavior::Strings); order (b, ArpSection, "1 1 2 1");
       add (b, { "Cello Ostinato Marcato", "Low Strings Ominous", "Concert Harp", "War Horns", "Cello & Bass Section" }); }
     { auto b = newBand ("20_pre_battle_war_council", 108, 52); bandLine (b, MelodySection, "Rally the Troops"); bandArp (b, "War Council");
       bandChords (b, "Before the Battle"); bandLine (b, BassSection, "Marching Cellos"); bandCounter (b, "Low Strings Brace", "Wyrm Cello");
-      bandDrums (b, "Low Toms Before Battle", "Taiko Ensemble");
+      bandDrums (b, "Low Toms Before Battle", "Medieval War Drums");
       add (b, { "Cello Ostinato Marcato", "Low Strings Ominous", "Concert Harp", "Horn Section Warm", "Cello & Bass Section" }); }
     { auto b = newBand ("21_elven_forest_flute_over_pad", 80, 52); bandLine (b, MelodySection, "Elvenwood Flute"); bandArp (b, "Silverleaf Harp");
       bandChords (b, "Elven Woodland"); b.s.chordStyle = ChordStyle::Pad; bandCounter (b, "Forest Strings Answer", "Hall Strings Soft");
@@ -1111,13 +1296,61 @@ int main (int argc, char** argv)
       b.s.section[ArpSection].patterns = 2; order (b, ArpSection, "1 1 2 1"); b.renderBars = 8;
       add (b, { "Bard's Lute Bright", "Tavern Accordion", "Concert Harp", "Tavern Fiddle", "Contrabass Pizzicato" }); }
 
+    // ---- v10: the scenes above now play SoundFont instruments with FX on every track. The synth-only
+    // FX sounds (36..46) are left out; the rest are renumbered and joined by FX / SoundFont showcases.
+    {
+        std::vector<Band> kept;
+        for (auto& b : bands)
+        {
+            const int num = std::atoi (b.file.substr (0, 2).c_str());
+            if (num >= 36 && num <= 46) continue;
+            kept.push_back (b);
+        }
+        bands.clear();
+        auto push = [&] (Band b)
+        {
+            char nm[16]; std::snprintf (nm, sizeof (nm), "%02d_", (int) bands.size() + 1);
+            const auto us = b.file.find ('_');
+            b.file = nm + (us != std::string::npos && std::isdigit ((unsigned char) b.file[0]) ? b.file.substr (us + 1) : b.file);
+            if (b.renderBars == 0) b.renderBars = std::min (24, std::max (8, cycleBars (b)));
+            bands.push_back (b);
+        };
+        auto find = [&] (const char* prefix) { for (auto& b : kept) if (b.file.rfind (prefix, 0) == 0) return b; std::printf ("no band %s\n", prefix); ++failures; return kept[0]; };
+        // showcases first: one effect or one SoundFont feature at a time
+        { auto b = pad ("sf_concert_harp_soft_harp_and_bells_fx_over_unison_pad", 72, 55, "Fountain Ripples", "Healing Fountain", "Concert Harp", "Fountain Mist Pad");
+          b.fx[ChordSection] = "Huge Unison Pad"; push (b); }
+        { auto b = pad ("fx_unison_4_voices_wide_synth_pad", 64, 52, "Starlit Respite", "Elven Woodland", "Concert Harp", "Moonlit Saw Pad");
+          b.fx[ChordSection] = "Huge Unison Pad"; b.fx[ArpSection] = "Dreamy Delay"; push (b); }
+        { auto b = pad ("fx_dreamy_delay_harp", 70, 57, "Slow Bloom", "Moon Elf Sanctum", "Concert Harp", "Glass Choir Pad");
+          b.fx[ArpSection] = "Dreamy Delay"; push (b); }
+        { auto b = pad ("fx_elven_shimmer_chorus_lute", 80, 52, "Silverleaf Harp", "Elven Woodland", "Elven Lute", "Elysian Fields Pad");
+          b.fx[ArpSection] = "Elven Shimmer"; push (b); }
+        { auto b = find ("22_elven"); b.file = "sf_elven_flute_strings_harp_elven_shimmer"; b.fx[MelodySection] = "Elven Shimmer";
+          b.sounds[MelodySection] = "Elven Flute"; b.sounds[CounterSection] = "Forest Piccolo"; push (b); }
+        { auto b = pad ("fx_cathedral_reverb_choir", 60, 50, "Slow Bloom", "Fallen Hero", "Celesta", "Cathedral Choir");
+          b.fx[ChordSection] = "Cathedral"; push (b); }
+        { auto b = pad ("fx_dungeon_echo_harp", 66, 45, "Creeping Shadow", "Ghast Hollow", "Concert Harp", "Dungeon Depths");
+          b.fx[ArpSection] = "Dungeon Echo"; push (b); }
+        { auto b = pad ("fx_ghostly_unison_choir", 60, 49, "Ghast Lullaby", "Ghast Hollow", "Music Box", "Ethereal Choir");
+          b.fx[ChordSection] = "Ghostly"; b.fx[ArpSection] = "Lo-Fi Music Box"; push (b); }
+        { auto b = pad ("sf_celesta_and_glockenspiel_soft_bells", 84, 55, "Healing Spring", "Silvan Sunrise", "Celesta", "Hall Strings Soft");
+          bandLine (b, MelodySection, "Silverbirch Song"); b.sounds[MelodySection] = "Glockenspiel"; b.s.section[MelodySection].velocity = 0.7f; push (b); }
+        { auto b = pad ("builtin_synth_harp_and_celesta_tamed_v10", 84, 55, "Healing Spring", "Silvan Sunrise", "Concert Harp", "Hall Strings Soft");
+          bandLine (b, MelodySection, "Silverbirch Song"); b.sounds[MelodySection] = "Celesta";
+          b.sf = { -1, -1, -1, -1, -1, -1, -1 }; b.fx[ArpSection] = "Concert Hall"; b.fx[MelodySection] = "Concert Hall"; push (b); }
+        { auto b = find ("19_pre_battle"); b.file = "builtin_medieval_war_drums_and_timpani_synth_kit"; b.sf[DrumsSection] = -1; b.fx[DrumsSection] = "Battle Drums"; push (b); }
+        // then every v9 scene, now with SoundFont instruments and FX
+        for (auto& b : kept) push (b);
+    }
+
     auto renderBand = [&] (const Band& b, bool recordOnly, const std::string& file, const MixerSettings* m)
     {
         double quarters = (b.renderBars > 0 ? b.renderBars : b.bars * 2) * b.s.timeSig.quartersPerBar();
         std::array<SynthParams, NumSections> sp;
         for (int i = 0; i < NumSections; ++i) sp[(size_t) i] = i == DrumsSection ? SynthParams {} : synth (b.sounds[(size_t) i]);
         std::vector<float> l, r;
-        renderAudioMulti (b.s, b.pats, sp, recordOnly ? std::vector<int>{} : b.held, quarters, 44100, 3.0, l, r, recordOnly, m, b.kit, &b.user);
+        TrackSetup ts = trackSetupOf (b);
+        renderAudioMulti (b.s, b.pats, sp, recordOnly ? std::vector<int>{} : b.held, quarters, 44100, 4.0, l, r, recordOnly, m, b.kit, &b.user, &ts);
         float peak = 0; for (auto x : l) peak = std::max (peak, std::abs (x));
         normalize (l, r);
         save (dir + "/" + file + ".wav", writeWav (l, r, 44100));
@@ -1133,13 +1366,16 @@ int main (int argc, char** argv)
         std::vector<MidiTrack> tracks;
         for (int s : { MelodySection, ArpSection, ChordSection, BassSection, CounterSection, DrumsSection })
         {
-            MidiTrack t; t.name = std::string (sectionName (s)) + " - " + (s == DrumsSection ? drumKits()[(size_t) b.kit].name : b.sounds[(size_t) s]);
+            MidiTrack t; t.name = std::string (sectionName (s)) + " - " + instrumentOf (b, s);
             if (s == DrumsSection) for (auto& n : notes) if (n.source == s) n.channel = 10;
             for (auto& n : notes) if (n.source == s) t.notes.push_back (n);
             if (! t.notes.empty()) tracks.push_back (t);
         }
         save (dir + "/" + b.file + ".mid", writeMidiTracks (tracks, b.s.bpm, b.s.timeSig, b.file));
-        std::printf ("  %-36s %5zu notes in %zu tracks, peak %.2f\n", b.file.c_str(), notes.size(), tracks.size(), peak);
+        std::string inst;
+        for (int s : { MelodySection, ArpSection, ChordSection, BassSection, CounterSection, DrumsSection })
+            if (b.s.section[(size_t) s].enabled && (s != ArpSection || ! b.pats[ArpSection].empty())) inst += (inst.empty() ? "" : ", ") + instrumentOf (b, s);
+        std::printf ("  %-56s %5zu notes, peak %.2f  [%s]\n", b.file.c_str(), notes.size(), peak, inst.c_str());
         if (peak < 0.01f) { std::printf ("    SILENT demo\n"); ++failures; }
     }
 
@@ -1147,14 +1383,15 @@ int main (int argc, char** argv)
     // Paladin band, then play the take back from the Record section alone.
     {
         Band b = bands[0];
-        for (auto& x : bands) if (x.file.rfind ("17_tavern", 0) == 0) b = x;
+        for (auto& x : bands) if (x.file.find ("_tavern_brewers_reel") != std::string::npos) b = x;
         double quarters = b.bars * b.s.timeSig.quartersPerBar();
         auto notes = renderNotes (b.s, b.pats, b.held, quarters);
         b.pats[RecordSection] = notesToRecordPattern (notes, rateToQuarters (Rate::Sixteenth));
         b.s.section[RecordSection].rate = Rate::Sixteenth;
         b.s.section[RecordSection].bars = b.bars;
         b.s.section[RecordSection].enabled = true;
-        b.file = "50_record_playback_each_section_its_own_instrument";
+        char nm[16]; std::snprintf (nm, sizeof (nm), "%02d_", (int) bands.size() + 1);
+        b.file = std::string (nm) + "record_playback_each_section_its_own_instrument";
         b.renderBars = b.bars * 2;
         float peak = renderBand (b, true, b.file, &mix);
         std::printf ("  %-36s %5zu recorded notes, peak %.2f\n", b.file.c_str(), notes.size(), peak);

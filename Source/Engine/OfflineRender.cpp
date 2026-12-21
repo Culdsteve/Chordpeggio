@@ -115,7 +115,7 @@ void renderAudio (const EngineSettings& settings, const std::array<Pattern, NumS
 void renderSections (std::array<HybridSynth, NumSections>& synths, const std::vector<MidiEvent>& events,
                      float* left, float* right, int n, std::vector<MidiEvent>& scratch,
                      std::vector<float>& tmpL, std::vector<float>& tmpR, int passThroughSection,
-                     const MixerSettings* mixer, MixerMeters* meters, DrumKitSynth* drums)
+                     const MixerSettings* mixer, MixerMeters* meters, DrumKitSynth* drums, TrackRack* rack)
 {
     if ((int) tmpL.size() < n) { tmpL.resize ((size_t) n); tmpR.resize ((size_t) n); }
     std::fill (left, left + n, 0.0f);
@@ -130,8 +130,10 @@ void renderSections (std::array<HybridSynth, NumSections>& synths, const std::ve
             // notes and a section's own CCs (behaviour expression) go to that section; host CCs to all
             if ((! isNote && e.source < 0) || src == sec) scratch.push_back (e);
         }
-        if (sec == DrumsSection && drums != nullptr) drums->render (scratch, tmpL.data(), tmpR.data(), n);
+        if (rack != nullptr && rack->sf[(size_t) sec] != nullptr) rack->sf[(size_t) sec]->render (scratch, tmpL.data(), tmpR.data(), n);
+        else if (sec == DrumsSection && drums != nullptr) drums->render (scratch, tmpL.data(), tmpR.data(), n);
         else synths[(size_t) sec].render (scratch, tmpL.data(), tmpR.data(), n);
+        if (rack != nullptr) rack->fx[(size_t) sec].process (rack->fxSettings[(size_t) sec], tmpL.data(), tmpR.data(), n, rack->bpm);
         float gl = 1, gr = 1;
         if (mixer != nullptr) sectionGains (*mixer, sec, gl, gr);
         float pk = 0;
@@ -150,8 +152,15 @@ void renderAudioMulti (const EngineSettings& settings, const std::array<Pattern,
                        const std::array<SynthParams, NumSections>& params, const std::vector<int>& held,
                        double quarters, double sr, double tailSeconds,
                        std::vector<float>& left, std::vector<float>& right, bool recordOnly,
-                       const MixerSettings* mixer, int drumKit, const UserPatternSet* user)
+                       const MixerSettings* mixer, int drumKit, const UserPatternSet* user, const TrackSetup* tracks)
 {
+    std::unique_ptr<TrackRack> rack;
+    if (tracks != nullptr)
+    {
+        rack = std::make_unique<TrackRack>();
+        rack->prepare (*tracks, sr, 256);
+        rack->bpm = settings.bpm;
+    }
     MasterBus master;
     master.prepare (sr);
     auto synths = std::make_unique<std::array<HybridSynth, NumSections>>();
@@ -170,11 +179,30 @@ void renderAudioMulti (const EngineSettings& settings, const std::array<Pattern,
     std::vector<MidiEvent> scratch;
     runEngine (settings, patterns, held, quarters, sr, tailSeconds, recordOnly, user, [&] (long long, int n, const std::vector<MidiEvent>& out)
     {
-        renderSections (*synths, out, l.data(), r.data(), n, scratch, tl, tr, ArpSection, mixer, nullptr, drums.get());
+        renderSections (*synths, out, l.data(), r.data(), n, scratch, tl, tr, ArpSection, mixer, nullptr, drums.get(), rack.get());
         if (mixer != nullptr) master.process (*mixer, l.data(), r.data(), n);
         left.insert (left.end(), l.begin(), l.begin() + n);
         right.insert (right.end(), r.begin(), r.begin() + n);
     });
+}
+
+void TrackRack::prepare (const TrackSetup& setup, double sampleRate, int block)
+{
+    for (int s = 0; s < NumSections; ++s)
+    {
+        sf[(size_t) s].reset();
+        if (setup.usesSoundFont (s))
+        {
+            auto p = std::make_unique<SoundFontPlayer>();
+            if (p->init (setup.bank, sampleRate))
+            {
+                p->setProgram (setup.sfProgram[(size_t) s], s == DrumsSection);
+                sf[(size_t) s] = std::move (p);
+            }
+        }
+        fx[(size_t) s].prepare (sampleRate, block);
+        fxSettings[(size_t) s] = setup.fx[(size_t) s];
+    }
 }
 
 static void put32 (std::vector<uint8_t>& v, uint32_t x) { for (int i = 3; i >= 0; --i) v.push_back ((uint8_t) (x >> (i * 8))); }

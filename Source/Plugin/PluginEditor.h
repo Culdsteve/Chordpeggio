@@ -4,6 +4,7 @@
 #include "Theme.h"
 #include "SectionPanel.h"
 #include "MixerPanel.h"
+#include "FxPanel.h"
 
 class ChordpeggioEditor : public juce::AudioProcessorEditor,
                           public juce::DragAndDropContainer,
@@ -33,7 +34,7 @@ private:
     void openSectionSoundEditor (int section);
     void closeSectionWindow (int section);
     void doUndo (bool redo);
-    void showBottomTab (int tab);   // 0 = Counter + Drums, 1 = Record, 2 = Mixer
+    void showBottomTab (int tab);   // 0 = Counter + Drums, 1 = Record, 2 = Mixer, 3 = FX
     /** Runs prepared audio exports on a background thread; playback and the UI keep going. */
     void runExportJobs (std::vector<std::unique_ptr<ChordpeggioProcessor::AudioJob>> jobs, int alreadyWritten,
                         const juce::String& doneText, const juce::File& shownPath);
@@ -65,9 +66,10 @@ private:
                      exportSongButton { "Song MIDI" }, exportStemsButton { "Stems" };
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" }, barsMinusButton { "-" }, barsPlusButton { "+" };
     juce::Label barsLabel;
-    juce::TextButton padsTab { "COUNTER + DRUMS" }, recordTab { "RECORD" }, mixerTab { "MIXER" };
+    juce::TextButton padsTab { "COUNTER + DRUMS" }, recordTab { "RECORD" }, mixerTab { "MIXER" }, fxTab { "FX" };
     std::unique_ptr<MixerPanel> mixer;
-    int bottomTab = 0;   // 0 Counter + Drums, 1 Record, 2 Mixer
+    std::unique_ptr<FxPanel> fxPanel;
+    int bottomTab = 0;   // 0 Counter + Drums, 1 Record, 2 Mixer, 3 FX
     int undoTicks = 0;
     std::array<std::unique_ptr<juce::DocumentWindow>, cp::NumSections> sectionWindows;
     juce::Label instrumentLabel, presetLabel;

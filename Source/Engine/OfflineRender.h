@@ -4,6 +4,9 @@
 #include "Engine.h"
 #include "HybridSynth.h"
 #include "Mixer.h"
+#include "SoundFont.h"
+#include "TrackFx.h"
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -16,6 +19,27 @@ struct UserPatternSet
 {
     std::array<std::array<Pattern, 3>, NumSections> patterns;
     std::array<std::array<bool, 3>, NumSections> owned {};
+};
+
+/** v10: what plays each section (built-in synth or SoundFont) and its FX, for offline renders. */
+struct TrackSetup
+{
+    std::array<int, NumSections> source {};       // 0 built-in synth, 1 SoundFont
+    std::array<int, NumSections> sfProgram {};    // GM program (Drums: GS kit), -1 = keep the synth
+    std::array<FxSettings, NumSections> fx {};
+    std::shared_ptr<const SoundFontBank> bank;
+    TrackSetup() { sfProgram.fill (-1); }
+    bool usesSoundFont (int s) const { return bank != nullptr && source[(size_t) s] == 1 && sfProgram[(size_t) s] >= 0; }
+};
+
+/** Live per-section SoundFont players and FX racks (renderSections). */
+struct TrackRack
+{
+    std::array<std::unique_ptr<SoundFontPlayer>, NumSections> sf;   // null = built-in synth
+    std::array<TrackFx, NumSections> fx;
+    std::array<FxSettings, NumSections> fxSettings {};
+    double bpm = 120;
+    void prepare (const TrackSetup& setup, double sampleRate, int block);
 };
 
 /** Renders the engine for `quarters` with `heldNotes` held the whole time
@@ -37,14 +61,14 @@ void renderAudioMulti (const EngineSettings& settings, const std::array<Pattern,
                        double quarters, double sampleRate, double tailSeconds,
                        std::vector<float>& left, std::vector<float>& right, bool recordOnly = false,
                        const MixerSettings* mixer = nullptr, int drumKit = 0,
-                       const UserPatternSet* user = nullptr);
+                       const UserPatternSet* user = nullptr, const TrackSetup* tracks = nullptr);
 
 /** Renders per-section synths for a block of tagged events (helper shared with the plugin). */
 void renderSections (std::array<HybridSynth, NumSections>& synths, const std::vector<MidiEvent>& events,
                      float* left, float* right, int numSamples, std::vector<MidiEvent>& scratch,
                      std::vector<float>& tmpL, std::vector<float>& tmpR, int passThroughSection = ArpSection,
                      const MixerSettings* mixer = nullptr, MixerMeters* meters = nullptr,
-                     DrumKitSynth* drums = nullptr);
+                     DrumKitSynth* drums = nullptr, TrackRack* rack = nullptr);
 
 /** One track of a multi-track MIDI file. Notes keep their own channels. */
 struct MidiTrack { std::string name; std::vector<TimedNote> notes; };

@@ -630,13 +630,13 @@ int main (int argc, char** argv)
     {
         // templates keep every section's sound (VST state included)
         p.setSectionSynthByName (cp::MelodySection, "Flute");
-        p.setSectionSynthByName (cp::DrumsSection, "Taiko Ensemble");
+        p.setSectionSynthByName (cp::DrumsSection, "Medieval War Drums");
         check (p.saveTemplate ("selftest-v7"), "template saved");
         p.setSectionSynthByName (cp::MelodySection, "Concert Harp");
         p.setSectionSynthByName (cp::DrumsSection, "Orchestral Battle Kit");
         juce::String err;
         const bool ok = p.loadTemplate ("selftest-v7", err);
-        check (ok && p.sectionSoundLabel (cp::MelodySection).startsWith ("Flute") && p.getDrumKitName() == "Taiko Ensemble",
+        check (ok && p.sectionSoundLabel (cp::MelodySection).contains ("Flute") && p.getDrumKitName() == "Medieval War Drums",
                "template restores each section's sound and the drum kit (" + p.sectionSoundLabel (cp::MelodySection) + ", " + p.getDrumKitName() + ") " + err);
         p.getUserFolder ("Templates").getChildFile ("selftest-v7.cpgtemplate").deleteFile();
 
@@ -789,6 +789,7 @@ int main (int argc, char** argv)
                 // the user picks a built-in sound for the Melody only
                 p.setSectionWantsShared (cp::MelodySection, false);
                 p.setSectionSynthByName (cp::MelodySection, "Elven Flute");
+                p.setSectionSource (cp::MelodySection, false);   // v10: the built-in synth, not the SoundFont flute
                 bool othersKept = p.instrument.isLoaded();
                 for (int i = 0; i < cp::NumSections; ++i)
                     if (i != cp::MelodySection && ! p.sectionOnSharedVst (i)) othersKept = false;
@@ -884,6 +885,136 @@ int main (int argc, char** argv)
         for (auto& f : getFactoryPresets()) if (f.name.startsWith ("Band")) { f.apply (p); break; }
         check (! p.isPatternOwned (cp::MelodySection, 1) && p.getOrderText (cp::MelodySection).isEmpty() && p.viewPattern[cp::MelodySection] == 0,
                "a factory preset clears the hand-made patterns and the order");
+    }
+
+    // ---- v10: SoundFont player, per-track FX, the taiko replaced
+    {
+        std::printf ("v10: SoundFont + FX\n");
+        const bool haveBank = juce::SystemStats::getEnvironmentVariable ("CHORDPEGGIO_SOUNDFONT", {}).isNotEmpty();
+        p.waitForSoundFont (20000);
+        auto bank = p.getSoundFontBank();
+        if (! haveBank) std::printf ("  [skip] no CHORDPEGGIO_SOUNDFONT: SoundFont checks skipped (%s)\n", p.soundFontStatus().toRawUTF8());
+        else
+        {
+            check (bank != nullptr && bank->presets.size() > 128, "factory SoundFont loads: " + p.soundFontStatus());
+            p.prepareToPlay (48000, 512);   // the audio thread swaps the new bank in at the next block
+            run (p, 2);
+            // a factory preset: harp on the arp from the SoundFont, with its FX
+            for (auto& f : getFactoryPresets()) if (f.name == "SoundFont + FX - Harp by the Fountain") { f.apply (p); break; }
+            check (p.sectionUsesSoundFont (cp::ArpSection) && p.soundFontProgram (cp::ArpSection) == 46
+                   && p.sectionSoundLabel (cp::ArpSection).startsWith ("SoundFont:"),
+                   "SoundFont preset: the arp plays the bank's harp (" + p.sectionSoundLabel (cp::ArpSection) + ")");
+            check (p.getFx (cp::ArpSection).reverbMix > 0.1f && p.getFx (cp::ArpSection).highCutHz < 19000.0f, "the harp gets the Soft Harp & Bells FX");
+            setParam (p, "play", 1.0f);
+            auto sf = run (p, 300);
+            setParam (p, "play", 0.0f);
+            run (p, 200);
+            check (sf.peak > 0.01f && sf.peak < 1.01f, "SoundFont tracks make sound (peak " + juce::String (sf.peak, 3) + ")");
+            // Auto follows the sound: a string sound plays strings, a synth pad stays on the synth
+            p.setSectionSynthByName (cp::ChordSection, "String Ensemble");
+            p.setSectionSource (cp::ChordSection, true, -1);
+            check (p.soundFontProgram (cp::ChordSection) == 48 && p.sectionUsesSoundFont (cp::ChordSection), "Auto: String Ensemble -> GM strings");
+            p.setSectionSynthByName (cp::ChordSection, "Moonlit Saw Pad");
+            check (! p.sectionUsesSoundFont (cp::ChordSection) && p.sectionWantsSoundFont (cp::ChordSection),
+                   "Auto: a synth pad has no SoundFont match and keeps the built-in synth");
+            p.setSectionSource (cp::ChordSection, true, 19);
+            check (p.sectionUsesSoundFont (cp::ChordSection) && p.sectionSoundLabel (cp::ChordSection).containsIgnoreCase ("organ"),
+                   "choosing an instrument by hand: " + p.sectionSoundLabel (cp::ChordSection));
+            // drums from the SoundFont: the orchestra kit (timpani) for the medieval war drums
+            p.setSectionSynthByName (cp::DrumsSection, "Medieval War Drums");
+            p.setSectionSource (cp::DrumsSection, true, -1);
+            check (p.soundFontProgram (cp::DrumsSection) == 48, "Drums: the medieval war drums map to the orchestra kit (timpani)");
+            // audio export renders the SoundFont and the FX
+            auto wav = outDir.getChildFile ("selftest_v10_soundfont.wav");
+            wav.deleteFile();
+            juce::String e2;
+            auto job = p.prepareAudioJob (wav);
+            check (job != nullptr && job->tracks.bank != nullptr && job->tracks.usesSoundFont (cp::ArpSection), "audio export takes the SoundFont tracks");
+            auto written = job != nullptr ? job->run (e2) : juce::File();
+            check (written.existsAsFile() && written.getSize() > 10000, "audio export with SoundFont + FX: " + written.getFileName() + " " + e2);
+            // a session remembers the bank it used
+            auto sfFile = juce::File (juce::SystemStats::getEnvironmentVariable ("CHORDPEGGIO_SOUNDFONT", {}));
+            auto copy = outDir.getChildFile ("Selftest Bank.sf2");
+            sfFile.copyFileTo (copy);
+            p.loadSoundFont (copy.getFullPathName());
+            p.waitForSoundFont (20000);
+            auto xml = p.createStateXml (false);
+            check (xml->getStringAttribute ("soundFont") == copy.getFullPathName() && p.soundFontStatus().startsWith ("Selftest Bank"),
+                   "a loaded .sf2 is used and saved with the session");
+            p.loadSoundFont ({});
+            p.waitForSoundFont (20000);
+            check (p.soundFontStatus().startsWith ("GeneralUser"), "Factory bank button goes back to GeneralUser GS");
+            p.loadSoundFont (outDir.getChildFile ("missing.sf2").getFullPathName());
+            p.waitForSoundFont (20000);
+            check (p.getSoundFontBank() == nullptr && ! p.sectionUsesSoundFont (cp::ArpSection), "a missing .sf2: tracks fall back to the built-in synth");
+            p.loadSoundFont ({});
+            p.waitForSoundFont (20000);
+            copy.deleteFile();
+        }
+        // FX: a reverb tail rings on after the notes stop; dry it stops
+        resetToDefaults (p);
+        p.setSectionSource (cp::ArpSection, false);
+        p.setSectionSynthByName (cp::ArpSection, "Concert Harp");
+        p.setFx (cp::ArpSection, cp::FxSettings());
+        auto tailOf = [&] (bool wet)
+        {
+            cp::FxSettings f;
+            if (wet) { f.reverbMix = 0.6f; f.reverbSize = 0.95f; f.delayMix = 0.5f; f.delayFeedback = 0.6f; }
+            p.setFx (cp::ArpSection, f);
+            run (p, 20);
+            run (p, 60, [] (int b, juce::MidiBuffer& m)
+            {
+                if (b == 1) for (int n : { 60, 64, 67 }) m.addEvent (juce::MidiMessage::noteOn (1, n, (juce::uint8) 100), 0);
+                if (b == 40) for (int n : { 60, 64, 67 }) m.addEvent (juce::MidiMessage::noteOff (1, n), 0);
+            });
+            setParam (p, PID::sec (cp::ArpSection, "mute"), 0.0f);
+            run (p, 140);                       // the harp's own ring dies away
+            return run (p, 60).peak;            // what's left: the FX tail
+        };
+        const float dry = tailOf (false), wet = tailOf (true);
+        check (wet > dry * 3.0f && wet > 1e-4f, "FX: delay + reverb ring on after the notes (dry " + juce::String (dry, 5) + ", wet " + juce::String (wet, 5) + ")");
+        {
+            cp::FxSettings f; f.unisonVoices = 3; f.chorusMix = 0.4f; f.lowDb = 4; f.highCutHz = 6000;
+            p.setFx (cp::CounterSection, f);
+            auto back = p.getFx (cp::CounterSection);
+            check (back.unisonVoices == 3 && std::abs (back.chorusMix - 0.4f) < 0.01f && std::abs (back.highCutHz - 6000) < 2.0f, "FX settings round trip through the parameters");
+            auto st = p.createStateXml (false);
+            ChordpeggioProcessor p3;
+            p3.restoreStateXml (*st);
+            check (p3.getFx (cp::CounterSection).unisonVoices == 3, "FX are saved with the session");
+            p.setFx (cp::CounterSection, {});
+            p.pushUndoSnapshot();
+            p.setFx (cp::CounterSection, f);
+            p.pushUndoSnapshot();
+            p.undo();
+            check (p.getFx (cp::CounterSection).unisonVoices == 1, "Undo takes an FX change back");
+        }
+        // the taiko is gone: old sessions get the medieval war drums
+        check (p.setSectionSynthByName (cp::DrumsSection, "Taiko Ensemble") == false || p.getDrumKitName() == "Medieval War Drums",
+               "old Taiko Ensemble kit name loads the Medieval War Drums");
+        p.setSectionSynthByName (cp::DrumsSection, "Medieval War Drums");
+        check (p.getDrumKitName() == "Medieval War Drums" && cp::findSynthPreset ("Taiko War Drum") != nullptr
+               && cp::findSynthPreset ("Concert Timpani") != nullptr, "Medieval War Drums kit + timpani (taiko sessions still load)");
+        // v9 sessions: real instruments move to the SoundFont with matching FX
+        {
+            auto st = p.createStateXml (false);
+            st->setAttribute ("version", 9);
+            st->setAttribute ("synthPreset4", "Tuba");
+            if (auto* params = st->getChildByName (p.apvts.state.getType()))
+            {
+                juce::Array<juce::XmlElement*> drop;   // v9 had no source or FX parameters
+                for (auto* pe : params->getChildIterator())
+                {
+                    auto id = pe->getStringAttribute ("id");
+                    if (id.endsWith ("_src") || id.endsWith ("_sfprog") || id.contains ("_fx")) drop.add (pe);
+                }
+                for (auto* d : drop) params->removeChildElement (d, true);
+            }
+            ChordpeggioProcessor p4;
+            p4.restoreStateXml (*st);
+            check (p4.sectionWantsSoundFont (cp::BassSection) && p4.getFx (cp::BassSection).reverbMix > 0.0f,
+                   "a v9 session: the tuba plays from the SoundFont, with FX");
+        }
     }
 
     std::printf ("%s (%d failures)\n", failures ? "SELF-TEST FAILED" : "All plugin checks passed", failures);

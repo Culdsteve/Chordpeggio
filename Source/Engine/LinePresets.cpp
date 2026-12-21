@@ -192,7 +192,7 @@ const std::vector<LinePreset>& bassPresets()
         { "Ambient & Cutscene", "Deep Tide",        R::Eighth, "0 _ _ _ -3 _ _ _" },
         { "Ambient & Cutscene", "Dream Bass",       R::Eighth, "0 _ _ 4 _ _ 7 _" },
         // ---- Battle Drums (use a drum sound and Bass Mode = Pedal Tonic)
-        { "Battle Drums", "Taiko War Drums",     R::Sixteenth, "0 . . 0 . . 0 . 0 . 0 . 7 . 7 7" },
+        { "Battle Drums", "Field Drum Muster",     R::Sixteenth, "0 . . 0 . . 0 . 0 . 0 . 7 . 7 7" },
         { "Battle Drums", "Battle March Drums",  R::Sixteenth, "0 . 4 4 0 . 4 . 0 . 4 4 0 4 4 4" },
         { "Battle Drums", "Siege Drums",         R::Sixteenth, "0 . . . 0 . . . 0 . 0 . 0 . 7 ." },
         { "Battle Drums", "Epic Drum Ensemble",  R::Sixteenth, "0 . 0 7 . 7 0 . 0 . 7 . 7 7 7 7" },
