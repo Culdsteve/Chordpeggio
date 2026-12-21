@@ -1146,6 +1146,105 @@ int main (int argc, char** argv)
         check (dr > 0 && dh > 0 && de == 30, "ROLL ALL: rhythm " + juce::String (dr) + ", harmony " + juce::String (dh) + ", enhancer " + juce::String (de) + "/30");
     }
 
+    // ---- v12: 6 song patterns, "Plays in" per track, modal + granular synth presets
+    {
+        std::printf ("v12: song patterns, Plays in, modal and granular sounds\n");
+        resetToDefaults (p);
+        bool params = p.apvts.getParameter ("songSync") != nullptr && p.apvts.getParameter ("songParts") != nullptr;
+        for (int s = 0; s < cp::NumSections; ++s)
+        {
+            for (int k = 1; k <= 6; ++k) params &= p.apvts.getParameter (PID::sec (s, "in" + juce::String (k))) != nullptr;
+            auto* pat = dynamic_cast<juce::RangedAudioParameter*> (p.apvts.getParameter (PID::sec (s, "patterns")));
+            params &= pat != nullptr && (int) pat->getNormalisableRange().end == 6;
+        }
+        check (params, "Song switch, song length and Plays in 1-6 on every track; up to 6 patterns");
+
+        auto apply = [&] (const char* name)
+        {
+            for (auto& fp : getFactoryPresets()) if (fp.name == juce::String (name)) { fp.apply (p); return true; }
+            return false;
+        };
+        int songs = 0, modal = 0, gran = 0;
+        for (auto& fp : getFactoryPresets())
+        {
+            songs += fp.name.startsWith ("Song - ");
+            modal += fp.name.startsWith ("Modal - ");
+            gran += fp.name.startsWith ("Granular - ");
+        }
+        check (songs >= 6 && modal >= 5 && gran >= 5, "v12 presets: " + juce::String (songs) + " songs, " + juce::String (modal) + " modal, " + juce::String (gran) + " granular");
+
+        // the melody starts in song pattern 2
+        check (apply ("Song - Wizard's Cottage, Melody from 2"), "load Song - Wizard's Cottage, Melody from 2");
+        const double songQ = p.songQuarters(), partQ = songQ / 6.0;
+        auto melody = p.renderSectionNotes (cp::MelodySection);
+        auto chordsN = p.renderSectionNotes (cp::ChordSection);
+        double firstMel = 1e9; for (auto& n : melody) firstMel = std::min (firstMel, n.startQ);
+        double firstChord = 1e9; for (auto& n : chordsN) firstChord = std::min (firstChord, n.startQ);
+        check (! melody.empty() && firstMel >= partQ - 1e-3 && firstChord < partQ,
+               "song export: chords from the start, the melody comes in at pattern 2 (" + juce::String (firstMel / 4.0, 2) + " of "
+               + juce::String (songQ / 4.0, 1) + " bars)");
+        check (p.getOrderText (cp::MelodySection).removeCharacters (" ") == "123234", "song presets use intro / verse / chorus / ending patterns");
+
+        // the arp plays only in song patterns 2 and 4
+        check (apply ("Song - Mummy's Tomb, Arp in 2 and 4"), "load Song - Mummy's Tomb, Arp in 2 and 4");
+        bool arpOk = true; int arpNotes = 0;
+        const double pq2 = p.songQuarters() / 6.0;
+        for (auto& n : p.renderSectionNotes (cp::ArpSection))
+        {
+            int part = (int) ((n.startQ + 1e-4) / pq2);
+            arpOk &= part == 1 || part == 3; ++arpNotes;
+        }
+        check (arpOk && arpNotes > 0, "Plays in: the arp only plays in song patterns 2 and 4 (" + juce::String (arpNotes) + " notes)");
+
+        // order text can use patterns 5 and 6, and the state keeps it all
+        setParam (p, PID::sec (cp::BassSection, "patterns"), 6);
+        p.setOrderText (cp::BassSection, "1 6 5");
+        check (p.getOrderText (cp::BassSection).removeCharacters (" ") == "165", "pattern order can use patterns 5 and 6");
+        juce::MemoryBlock st; p.getStateInformation (st);
+        ChordpeggioProcessor q; q.setStateInformation (st.getData(), (int) st.getSize());
+        check (q.getOrderText (cp::BassSection).removeCharacters (" ") == "165"
+               && q.apvts.getRawParameterValue (PID::sec (cp::ArpSection, "in1"))->load() < 0.5f
+               && q.apvts.getRawParameterValue (PID::sec (cp::ArpSection, "in2"))->load() > 0.5f
+               && q.apvts.getRawParameterValue ("songSync")->load() > 0.5f,
+               "session round trip keeps Plays in, Song and the 6-pattern order");
+        // a session saved before v12 keeps the old free-running patterns
+        if (auto xml = juce::AudioProcessor::getXmlFromBinary (st.getData(), (int) st.getSize()))
+        {
+            xml->setAttribute ("version", 11);
+            juce::MemoryBlock old; juce::AudioProcessor::copyXmlToBinary (*xml, old);
+            ChordpeggioProcessor o; o.setStateInformation (old.getData(), (int) old.getSize());
+            check (o.apvts.getRawParameterValue ("songSync")->load() < 0.5f, "a v11 session loads with Song off (patterns run as before)");
+        }
+
+        // the new sounds stay on the built-in synth and make sound
+        for (const char* nm : { "Modal - Bell Tower", "Granular - Aurora" })
+        {
+            check (apply (nm), juce::String ("load ") + nm);
+            check (p.getSectionSynthName (cp::ArpSection).startsWith ("Modal") && p.getSectionSynthName (cp::ChordSection).startsWith ("Granular"),
+                   juce::String (nm) + ": arp " + p.getSectionSynthName (cp::ArpSection) + ", pad " + p.getSectionSynthName (cp::ChordSection));
+        }
+        setParam (p, "sound", 1);
+        setParam (p, "play", 1);
+        juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer mb; float peak = 0;
+        p.prepareToPlay (44100, 512);
+        for (int i = 0; i < 300; ++i) { buf.clear(); mb.clear(); p.processBlock (buf, mb); peak = std::max (peak, buf.getMagnitude (0, 512)); }
+        setParam (p, "play", 0);
+        check (peak > 0.02f && peak < 1.5f, "Granular - Aurora plays the modal chimes over the granular pad (peak " + juce::String (peak, 3) + ")");
+
+        // the big dice sometimes arranges a song
+        std::mt19937 rng (12);
+        int arranged = 0;
+        for (int i = 0; i < 30; ++i)
+        {
+            randomizeAll (p, rng);
+            bool any = false;
+            for (int s = 0; s < cp::NumSections; ++s)
+                for (int k = 1; k <= 6; ++k) any |= p.apvts.getRawParameterValue (PID::sec (s, "in" + juce::String (k)))->load() < 0.5f;
+            arranged += any;
+        }
+        check (arranged > 0 && arranged < 30, "ROLL ALL arranges a song some of the time (" + juce::String (arranged) + "/30)");
+    }
+
     std::printf ("%s (%d failures)\n", failures ? "SELF-TEST FAILED" : "All plugin checks passed", failures);
     return failures ? 1 : 0;
 }

@@ -705,6 +705,98 @@ static void runV10Checks()
 }
 
 // ---- v11: Rhythm and Harmony buttons, master Enhancer, family FX presets, wider panning
+
+static void runV12Checks()
+{
+    std::printf ("v12 checks\n");
+    // song patterns: a 1-bar arp and a 4-bar melody, 2 patterns each
+    EngineSettings st; st.bpm = 120; st.thru = Thru::Off;
+    for (int i = 0; i < NumSections; ++i) st.section[(size_t) i].enabled = i == ArpSection || i == MelodySection;
+    st.section[ArpSection].bars = 1; st.section[ArpSection].rate = Rate::Sixteenth; st.section[ArpSection].patterns = 2;
+    st.section[MelodySection].bars = 4; st.section[MelodySection].rate = Rate::Eighth; st.section[MelodySection].patterns = 2;
+    check (std::abs (st.songPartQuarters() - 16.0) < 1e-9 && st.songLength() == 2, "a song pattern is as long as the longest loop (4 bars), 2 of them");
+    {
+        auto own = Engine::placeStep (st, ArpSection, 16);   // bar 2
+        st.songSync = true;
+        auto sync = Engine::placeStep (st, ArpSection, 16);
+        auto sync2 = Engine::placeStep (st, ArpSection, 64);  // bar 5 = song pattern 2
+        auto mel2 = Engine::placeStep (st, MelodySection, 32);
+        check (own.pattern == 1 && sync.pattern == 0 && sync2.pattern == 1 && mel2.pattern == 1 && sync.idx == 0 && sync2.idx == 0,
+               "Song on: the 1-bar arp stays on pattern 1 for 4 bars and moves to pattern 2 with the melody");
+    }
+    // 6 patterns, order up to 6
+    {
+        SectionSettings ss; ss.patterns = 6;
+        check (ss.patternCount() == 6 && ss.orderLength() == 6, "6 patterns per section");
+        ss.orderLen = 3; ss.order[0] = 0; ss.order[1] = 5; ss.order[2] = 0;
+        int p, v; Engine::variantFor (ss, 1, p, v);
+        check (p == 5, "the order can use pattern 6");
+        Engine::SectionVariants var;
+        EngineSettings es; es.section[MelodySection].patterns = 6;
+        auto base = makeLinePattern (melodyPresets()[0], TimeSig {}, 4, kMelodyRowOffset, kMelodyRows);
+        Engine::buildVariants (es, base, MelodySection, var);
+        check (var.count == 6 && ! var.pattern[4].empty() && ! var.pattern[5].empty(), "patterns 5 and 6 are made from pattern 1");
+    }
+    // Plays in: melody starts in song pattern 2, arp only in 2 and 4
+    {
+        std::array<Pattern, NumSections> pats;
+        pats[MelodySection] = makeLinePattern (melodyPresets()[0], TimeSig {}, 4, kMelodyRowOffset, kMelodyRows);
+        pats[ArpSection] = makeArpPattern (arpPresets()[0], TimeSig {}, 1);
+        st.songSync = true; st.songParts = 6;
+        st.section[ArpSection].patterns = 1; st.section[MelodySection].patterns = 1;
+        st.section[MelodySection].playMask = 0b111110;
+        st.section[ArpSection].playMask = 0b001010;
+        auto notes = renderNotes (st, pats, { 60, 64, 67 }, 16.0 * 6);
+        std::array<int, 6> mel {}, arp {};
+        for (auto& n : notes)
+        {
+            int part = std::clamp ((int) ((n.startQ + 1e-4) / 16.0), 0, 5);
+            if (n.source == MelodySection) ++mel[(size_t) part];
+            if (n.source == ArpSection) ++arp[(size_t) part];
+        }
+        check (mel[0] == 0 && mel[1] > 0 && mel[5] > 0, ("Plays in: the melody is silent in song pattern 1 and comes in at 2 ("
+               + std::to_string (mel[0]) + ", " + std::to_string (mel[1]) + ")").c_str());
+        check (arp[0] == 0 && arp[1] > 0 && arp[2] == 0 && arp[3] > 0 && arp[4] == 0 && arp[5] == 0,
+               "Plays in: the arp plays only in song patterns 2 and 4");
+    }
+
+    // ---- granular and modal synthesis
+    {
+        int modal = 0, gran = 0;
+        for (auto& sp : synthPresets()) { std::string c = sp.category; modal += c == "Modal Bells & Percussion"; gran += c == "Granular Textures"; }
+        check (modal >= 12 && gran >= 8 && (int) Wave::NumWaves == 9, "modal and granular synth presets exist (two new wave types)");
+        bool allOk = true;
+        for (auto& sp : synthPresets())
+        {
+            std::string c = sp.category;
+            if (c != "Modal Bells & Percussion" && c != "Granular Textures") continue;
+            HybridSynth sy; sy.prepare (44100, 44100); sy.params = sp.params;
+            std::vector<float> a (44100 * 2), b (44100 * 2);
+            sy.render ({ MidiEvent::noteOn (1, 64, 110, 0), MidiEvent::noteOn (1, 67, 100, 0) }, a.data(), b.data(), 44100);
+            sy.render ({}, a.data() + 44100, b.data() + 44100, 44100);
+            float pk = 0; bool fin = true;
+            for (size_t i = 0; i < a.size(); ++i) { fin &= std::isfinite (a[i]) && std::isfinite (b[i]); pk = std::max ({ pk, std::abs (a[i]), std::abs (b[i]) }); }
+            if (! fin || pk < 0.01f || pk > 1.2f) { allOk = false; std::printf ("    %s peak %.3f finite %d\n", sp.name, pk, (int) fin); }
+        }
+        check (allOk, "every modal / granular preset makes sound, finite and not clipped");
+
+        // a struck bell keeps ringing after the key is released
+        HybridSynth bell; bell.prepare (44100, 44100); bell.params = synth ("Modal Church Bell");
+        std::vector<float> l (44100 * 3), r (44100 * 3);
+        bell.render ({ MidiEvent::noteOn (1, 60, 110, 0), MidiEvent::noteOff (1, 60, 2000) }, l.data(), r.data(), 44100);
+        for (int i = 1; i < 3; ++i) bell.render ({}, l.data() + i * 44100, r.data() + i * 44100, 44100);
+        check (rms (l, 44100, 44100 + 8820) > 0.002, "modal bell rings on after a short note");
+
+        // granular clouds are wide: left and right differ
+        HybridSynth gr; gr.prepare (44100, 44100); gr.params = synth ("Granular Aurora Pad");
+        std::vector<float> gl (44100 * 2), grr (44100 * 2);
+        gr.render ({ MidiEvent::noteOn (1, 60, 100, 0) }, gl.data(), grr.data(), 44100 * 2);
+        double side = 0, mid = 0;
+        for (size_t i = 44100; i < gl.size(); ++i) { side += std::pow (gl[i] - grr[i], 2); mid += std::pow (gl[i] + grr[i], 2); }
+        check (side > mid * 0.05, "granular cloud has stereo width");
+    }
+}
+
 static void runV11Checks()
 {
     std::printf ("v11 checks\n");
@@ -1255,6 +1347,7 @@ static void runChecks()
     runV9Checks();
     runV10Checks();
     runV11Checks();
+    runV12Checks();
 }
 
 int main (int argc, char** argv)

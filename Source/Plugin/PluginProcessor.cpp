@@ -110,6 +110,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout ChordpeggioProcessor::create
     choice ("followMode", "Follow Mode", toSA (followModeNames()), 0);
     boolean ("latch", "Latch", false);
     boolean ("play", "Play", false);
+    // v12: song patterns: every section moves to its next pattern together; song length
+    boolean ("songSync", "Song Patterns Together", true);
+    integer ("songParts", "Song Length (patterns, 0 = auto)", 0, kMaxPatterns, 0);
     choice ("retrig", "Retrigger", { "Restart", "Continue", "Host" }, 0);
     boolean ("sound", "Sound", true);
     integer ("outCh", "MIDI Out Channel", 1, 16, 1);
@@ -148,9 +151,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout ChordpeggioProcessor::create
         ps.push_back (std::make_unique<AudioParameterInt> (ParameterID { PID::sec (s, "chan"), 1 }, n + " MIDI Channel", 0, 16,
                                                            s == DrumsSection ? 10 : 0, chanAttr));
         boolean (PID::sec (s, "varLoop"), n + " Variation After Loop", false);   // Var of pattern 1
-        for (int k = 2; k <= 4; ++k)
+        for (int k = 2; k <= kMaxPatterns; ++k)
             boolean (PID::sec (s, "var" + juce::String (k)), n + " Variation Pattern " + juce::String (k), false);
-        integer (PID::sec (s, "patterns"), n + " Patterns", 1, 4, 1);
+        integer (PID::sec (s, "patterns"), n + " Patterns", 1, kMaxPatterns, 1);
+        // v12: plays in song pattern 1..6 (off = silent there, like a mute)
+        for (int k = 1; k <= kMaxPatterns; ++k)
+            boolean (PID::sec (s, "in" + juce::String (k)), n + " Plays In Pattern " + juce::String (k), true);
         choice (PID::sec (s, "behavior"), n + " Behavior", toSA (behaviorNames()), 0);
         // v11: Rhythm and Harmony buttons
         boolean (PID::sec (s, "rhy"), n + " Rhythm", false);
@@ -353,6 +359,8 @@ EngineSettings ChordpeggioProcessor::buildSettings() const
     s.thru = (Thru) (int) p ("thru");
     s.thruSource = thruSourceSection ((int) p ("thruSrc"));
     s.globalOctave = (int) p ("gOctave");
+    s.songSync = p ("songSync") > 0.5f;
+    s.songParts = (int) p ("songParts");
     {
         static const int src[] = { -1, MelodySection, ArpSection, ChordSection, BassSection, CounterSection, DrumsSection };
         s.followSource = src[juce::jlimit (0, 6, (int) p ("followSrc"))];
@@ -396,7 +404,9 @@ EngineSettings ChordpeggioProcessor::buildSettings() const
         ss.solo = p (PID::sec (i, "solo")) > 0.5f;
         ss.varLoop = p (PID::sec (i, "varLoop")) > 0.5f;
         ss.patterns = (int) p (PID::sec (i, "patterns"));
-        for (int k = 0; k < 3; ++k) ss.varMore[(size_t) k] = p (PID::sec (i, "var" + juce::String (k + 2))) > 0.5f;
+        for (int k = 0; k < kMaxPatterns - 1; ++k) ss.varMore[(size_t) k] = p (PID::sec (i, "var" + juce::String (k + 2))) > 0.5f;
+        ss.playMask = 0;
+        for (int k = 0; k < kMaxPatterns; ++k) if (p (PID::sec (i, "in" + juce::String (k + 1))) > 0.5f) ss.playMask |= 1u << k;
         unpackOrder (orderPacked[(size_t) i].load(), ss);
         ss.behavior = (Behavior) (int) p (PID::sec (i, "behavior"));
         ss.rhythm = p (PID::sec (i, "rhy")) > 0.5f;
@@ -957,17 +967,17 @@ void ChordpeggioProcessor::setPattern (int s, const Pattern& pat)
 // --- v9: patterns 1..4, the order they play in, per-pattern Var -------------
 uint64_t ChordpeggioProcessor::packOrder (const std::vector<int>& order)
 {
-    // bits 0..4 = length (0..16), then 2 bits per entry (pattern 0..3) from bit 8
+    // bits 0..4 = length (0..16), then 3 bits per entry (pattern 0..5) from bit 8
     uint64_t v = (uint64_t) std::min<size_t> (order.size(), 16);
     for (size_t i = 0; i < order.size() && i < 16; ++i)
-        v |= (uint64_t) (juce::jlimit (0, 3, order[i]) & 3) << (8 + 2 * i);
+        v |= (uint64_t) (juce::jlimit (0, kMaxPatterns - 1, order[i]) & 7) << (8 + 3 * i);
     return v;
 }
 
 void ChordpeggioProcessor::unpackOrder (uint64_t v, SectionSettings& ss)
 {
     ss.orderLen = (int) (v & 31);
-    for (int i = 0; i < 16; ++i) ss.order[(size_t) i] = (int8_t) ((v >> (8 + 2 * i)) & 3);
+    for (int i = 0; i < 16; ++i) ss.order[(size_t) i] = (int8_t) std::min<int> (kMaxPatterns - 1, (int) ((v >> (8 + 3 * i)) & 7));
 }
 
 juce::String ChordpeggioProcessor::getOrderText (int s) const
@@ -983,7 +993,7 @@ std::vector<int> ChordpeggioProcessor::parseOrder (const juce::String& text)
 {
     std::vector<int> order;
     for (auto c : text)
-        if (c >= '1' && c <= '4' && order.size() < 16) order.push_back ((int) (c - '1'));
+        if (c >= '1' && c < '1' + kMaxPatterns && order.size() < 16) order.push_back ((int) (c - '1'));
     return order;
 }
 
@@ -1008,13 +1018,13 @@ bool ChordpeggioProcessor::isPatternOwned (int s, int k)
 {
     if (k <= 0) return true;
     const juce::SpinLock::ScopedLockType sl (engineLock);
-    return engine.userOwned[(size_t) s][(size_t) juce::jlimit (0, 2, k - 1)];
+    return engine.userOwned[(size_t) s][(size_t) juce::jlimit (0, kMaxPatterns - 2, k - 1)];
 }
 
 Pattern ChordpeggioProcessor::getPatternN (int s, int k)
 {
     if (k <= 0) return getPattern (s);
-    k = juce::jlimit (1, 3, k);
+    k = juce::jlimit (1, kMaxPatterns - 1, k);
     Pattern base;
     {
         const juce::SpinLock::ScopedLockType sl (engineLock);
@@ -1023,7 +1033,7 @@ Pattern ChordpeggioProcessor::getPatternN (int s, int k)
     }
     // made from pattern 1, the way the engine makes it
     auto st = buildSettings();
-    st.section[(size_t) s].patterns = 4;
+    st.section[(size_t) s].patterns = kMaxPatterns;
     auto v = std::make_unique<Engine::SectionVariants>();
     Engine::buildVariants (st, base, s, *v);
     return v->pattern[(size_t) k];
@@ -1032,7 +1042,7 @@ Pattern ChordpeggioProcessor::getPatternN (int s, int k)
 void ChordpeggioProcessor::setPatternN (int s, int k, const Pattern& pat)
 {
     if (k <= 0) { setPattern (s, pat); return; }
-    k = juce::jlimit (1, 3, k);
+    k = juce::jlimit (1, kMaxPatterns - 1, k);
     const juce::SpinLock::ScopedLockType sl (engineLock);
     engine.userPatterns[(size_t) s][(size_t) k - 1] = pat;
     engine.userPatterns[(size_t) s][(size_t) k - 1].sortByTime();
@@ -1043,8 +1053,8 @@ void ChordpeggioProcessor::resetPatternN (int s, int k)
 {
     if (k <= 0) return;
     const juce::SpinLock::ScopedLockType sl (engineLock);
-    engine.userOwned[(size_t) s][(size_t) juce::jlimit (1, 3, k) - 1] = false;
-    engine.userPatterns[(size_t) s][(size_t) juce::jlimit (1, 3, k) - 1] = {};
+    engine.userOwned[(size_t) s][(size_t) juce::jlimit (1, kMaxPatterns - 1, k) - 1] = false;
+    engine.userPatterns[(size_t) s][(size_t) juce::jlimit (1, kMaxPatterns - 1, k) - 1] = {};
 }
 
 void ChordpeggioProcessor::clearPatternExtras (int s)
@@ -1052,7 +1062,7 @@ void ChordpeggioProcessor::clearPatternExtras (int s)
     for (int i = 0; i < NumSections; ++i)
         if (s < 0 || s == i)
         {
-            for (int k = 1; k <= 3; ++k) resetPatternN (i, k);
+            for (int k = 1; k < kMaxPatterns; ++k) resetPatternN (i, k);
             orderPacked[(size_t) i].store (0);
             viewPattern[(size_t) i] = 0;
         }
@@ -1060,12 +1070,12 @@ void ChordpeggioProcessor::clearPatternExtras (int s)
 
 bool ChordpeggioProcessor::getPatternVar (int s, int k) const
 {
-    return p (k <= 0 ? PID::sec (s, "varLoop") : PID::sec (s, "var" + juce::String (juce::jlimit (1, 3, k) + 1))) > 0.5f;
+    return p (k <= 0 ? PID::sec (s, "varLoop") : PID::sec (s, "var" + juce::String (juce::jlimit (1, kMaxPatterns - 1, k) + 1))) > 0.5f;
 }
 
 void ChordpeggioProcessor::setPatternVar (int s, int k, bool on)
 {
-    auto id = k <= 0 ? PID::sec (s, "varLoop") : PID::sec (s, "var" + juce::String (juce::jlimit (1, 3, k) + 1));
+    auto id = k <= 0 ? PID::sec (s, "varLoop") : PID::sec (s, "var" + juce::String (juce::jlimit (1, kMaxPatterns - 1, k) + 1));
     if (auto* prm = apvts.getParameter (id)) prm->setValueNotifyingHost (on ? 1.0f : 0.0f);
 }
 
@@ -1076,6 +1086,16 @@ UserPatternSet ChordpeggioProcessor::userPatternSet()
     u.patterns = engine.userPatterns;
     u.owned = engine.userOwned;
     return u;
+}
+
+/** v12: the song has an arrangement: a set length, or a track switched off in one of its patterns. */
+static bool songArranged (const EngineSettings& s)
+{
+    if (s.songParts > 0) return true;
+    const unsigned all = (1u << kMaxPatterns) - 1;
+    for (int i = 0; i < NumSections; ++i)
+        if (i != RecordSection && s.section[(size_t) i].enabled && (s.section[(size_t) i].playMask & all) != all) return true;
+    return false;
 }
 
 /** Bars in one whole cycle of a section: every loop of the order, and every Var variation. */
@@ -1091,7 +1111,7 @@ void ChordpeggioProcessor::writePatternExtras (juce::XmlElement& x, const juce::
     {
         auto ot = getOrderText (i);
         if (ot.isNotEmpty()) x.setAttribute (prefix + "order" + juce::String (i), ot);
-        for (int k = 0; k < 3; ++k)
+        for (int k = 0; k < kMaxPatterns - 1; ++k)
             if (u.owned[(size_t) i][(size_t) k])
                 x.setAttribute (prefix + "pat" + juce::String (i) + "_" + juce::String (k + 2),
                                 juce::String (u.patterns[(size_t) i][(size_t) k].toString()));
@@ -1103,7 +1123,7 @@ void ChordpeggioProcessor::readPatternExtras (const juce::XmlElement& x, const j
     for (int i = 0; i < NumSections; ++i)
     {
         orderPacked[(size_t) i].store (packOrder (parseOrder (x.getStringAttribute (prefix + "order" + juce::String (i)))));
-        for (int k = 0; k < 3; ++k)
+        for (int k = 0; k < kMaxPatterns - 1; ++k)
         {
             auto id = prefix + "pat" + juce::String (i) + "_" + juce::String (k + 2);
             if (x.hasAttribute (id)) setPatternN (i, k + 1, Pattern::fromString (x.getStringAttribute (id).toStdString()));
@@ -1183,7 +1203,7 @@ juce::String ChordpeggioProcessor::suggestedFileName (const juce::String& suffix
 std::unique_ptr<juce::XmlElement> ChordpeggioProcessor::createStateXml (bool includeInstrument)
 {
     auto xml = std::make_unique<juce::XmlElement> ("ChordpeggioState");
-    xml->setAttribute ("version", 11);
+    xml->setAttribute ("version", 12);
     {
         const std::lock_guard<std::mutex> lock (sfMutex);
         if (soundFontPath.isNotEmpty()) xml->setAttribute ("soundFont", soundFontPath);
@@ -1328,6 +1348,9 @@ void ChordpeggioProcessor::restoreStateXml (const juce::XmlElement& xml)
     // v11: older sessions keep their sound: the master Sound Enhancer starts off for them
     if (xml.getIntAttribute ("version", 0) < 11)
         if (auto* prm = apvts.getParameter ("mEnhOn")) prm->setValueNotifyingHost (0.0f);
+    // v12: older sessions keep each section moving through its patterns on its own
+    if (xml.getIntAttribute ("version", 0) < 12)
+        if (auto* prm = apvts.getParameter ("songSync")) prm->setValueNotifyingHost (0.0f);
     stateChanged = true;
 }
 
@@ -1496,6 +1519,8 @@ std::vector<TimedNote> ChordpeggioProcessor::renderSectionNotes (int section)
     double bars = cycleBarsOf (own);
     if (s.section[ChordSection].enabled && section != ChordSection)
         bars = std::max (bars, (double) s.section[ChordSection].bars);
+    if (s.songSync && songArranged (s))   // v12: the whole song, so the section comes in and drops out on time
+        bars = std::max (bars, s.songPartQuarters() * s.songLength() / s.timeSig.quartersPerBar());
     bars = std::min (bars, 64.0);
     s.section[(size_t) section].enabled = true;
     s.section[RecordSection].enabled = false;
@@ -1642,12 +1667,19 @@ double ChordpeggioProcessor::songQuarters() const
     const double qpb = s.timeSig.quartersPerBar();
     if (recordHasSong (s, const_cast<ChordpeggioProcessor*> (this)->getPattern (RecordSection)))
         return s.section[RecordSection].bars * qpb;
+    // v12: an arrangement (a song length, or tracks switched off in some song patterns): one pass, intro to ending
+    if (s.songSync && songArranged (s))
+        return juce::jmin (s.songPartQuarters() * s.songLength(), 64.0 * qpb);
     // long enough for every section's whole cycle of patterns and Var Loop variations
+    // (with song patterns every section moves on once per song pattern, the longest loop)
+    const int partBars = juce::jmax (1, (int) std::lround (s.songPartQuarters() / qpb));
     int bars = 1;
     for (int i : { (int) ArpSection, (int) ChordSection, (int) MelodySection, (int) BassSection, (int) CounterSection, (int) DrumsSection })
     {
         auto& ss = s.section[(size_t) i];
-        if (ss.enabled) bars = std::max (bars, cycleBarsOf (ss));
+        if (! ss.enabled) continue;
+        auto t = ss; if (s.songSync && ss.patternCount() > 1) t.bars = partBars;
+        bars = std::max (bars, cycleBarsOf (t));
     }
     return juce::jmin (bars, 64) * qpb;
 }

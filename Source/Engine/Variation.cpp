@@ -78,7 +78,7 @@ Pattern drumGroove (const Pattern& p, int k, int perBar, int bars, std::mt19937&
     const int total = perBar * bars;
     const int eighth = std::max (1, perBar / 8), beat = std::max (1, perBar / 4);
     std::uniform_int_distribution<int> pick (0, std::max (0, total / eighth - 1));
-    if (k == 1)
+    if (k == 1 || k == 4)
     {
         for (int i = 0; i < bars * 2; ++i) addHit (out, pick (rng) * eighth, 0, 0.7f);   // extra kicks
         for (auto& n : out.notes)                                                         // open hat on the "and" of 4
@@ -118,12 +118,13 @@ Pattern snapRecordToScale (Pattern p, const EngineSettings& st)
 Pattern sequencePattern (const Pattern& base, int s, const EngineSettings& st, int k, int perBar, int bars)
 {
     std::mt19937 rng ((uint32_t) (st.section[(size_t) s].seed * 7919 + s * 104729 + k * 31337));
-    static const int melodyShift[] = { 3, -2, 4 };   // up a 4th, down a 3rd, up a 5th
-    static const int bassShift[]   = { 4, 2, -3 };   // the 5th, the 3rd, the 5th below
-    static const int toneShift[]   = { 1, 2, -1 };   // start on the next chord tone
-    static const int counterShift[] = { -2, 2, 3 };  // a 3rd under, a 3rd over, a 4th over
-    static const int chordShift[]  = { 5, 3, 4 };    // the progression on vi, IV, V
-    const int i = std::clamp (k - 1, 0, 2);
+    // patterns 2-4: up a 4th, down a 3rd, up a 5th; v12 patterns 5-6: up a 2nd, then home (an ending)
+    static const int melodyShift[] = { 3, -2, 4, 1, 0 };
+    static const int bassShift[]   = { 4, 2, -3, 3, 0 };   // the 5th, the 3rd, the 5th below, the 4th, home
+    static const int toneShift[]   = { 1, 2, -1, -2, 0 };  // start on another chord tone
+    static const int counterShift[] = { -2, 2, 3, -1, 0 }; // a 3rd under, a 3rd over, a 4th over, a 2nd under, home
+    static const int chordShift[]  = { 5, 3, 4, 1, 0 };    // the progression on vi, IV, V, ii, I
+    const int i = std::clamp (k - 1, 0, kMaxPatterns - 2);
     Pattern p;
     switch (s)
     {
@@ -141,7 +142,7 @@ Pattern sequencePattern (const Pattern& base, int s, const EngineSettings& st, i
         default:            p = shiftRows (base, s, toneShift[i]); break;
     }
     // pattern 3 also gets a new rhythm in its first bar, so the sequence keeps moving
-    if (k == 2 && ! p.empty()) p = varyArp (p, rng, perBar, bars, bars > 1 ? 0 : -1, sectionRows (s) - 1);
+    if ((k == 2 || k == 4) && ! p.empty()) p = varyArp (p, rng, perBar, bars, bars > 1 ? 0 : -1, sectionRows (s) - 1);
     return p;
 }
 
@@ -187,7 +188,7 @@ Pattern loopVariation (const Pattern& p, int s, const EngineSettings& st, int k,
 } // namespace
 
 void Engine::buildVariants (const EngineSettings& st, const Pattern& base, int s, SectionVariants& out,
-                            const std::array<const Pattern*, 3>& user)
+                            const std::array<const Pattern*, kMaxPatterns - 1>& user)
 {
     const auto& ss = st.section[(size_t) s];
     const int perBar = stepsPerBar (st.timeSig, ss.rate);
@@ -195,16 +196,16 @@ void Engine::buildVariants (const EngineSettings& st, const Pattern& base, int s
     Pattern b = base;
     b.trimTo (perBar * bars);
     out.count = ss.patternCount();
-    for (int k = 0; k < 4; ++k) out.var[(size_t) k] = ss.varOn (k);
+    for (int k = 0; k < kMaxPatterns; ++k) out.var[(size_t) k] = ss.varOn (k);
     out.varLoop = ss.anyVar();
     out.pattern[0] = b;
-    for (int k = 1; k < 4; ++k)
+    for (int k = 1; k < kMaxPatterns; ++k)
     {
         if (k >= out.count) { out.pattern[(size_t) k] = Pattern(); continue; }
         if (user[(size_t) k - 1] != nullptr) { out.pattern[(size_t) k] = *user[(size_t) k - 1]; out.pattern[(size_t) k].trimTo (perBar * bars); }
         else out.pattern[(size_t) k] = sequencePattern (b, s, st, k, perBar, bars);   // made from pattern 1
     }
-    for (int k = 0; k < 4; ++k)
+    for (int k = 0; k < kMaxPatterns; ++k)
         for (int vi = 0; vi < kVariations; ++vi)
             out.variation[(size_t) k][(size_t) vi] = (out.var[(size_t) k] && k < out.count)
                 ? loopVariation (out.pattern[(size_t) k], s, st, k, vi, perBar, bars) : Pattern();

@@ -1510,6 +1510,58 @@ const std::vector<FactoryPreset>& getFactoryPresets()
           [=] (ChordpeggioProcessor& p) { harmony (p, ArpSection, HarmonyType::ChordToneAbove); enh (p, "Soft Ambient", 0.5f); } },
     };
 
+    // ---- v12: the struck (modal) and granular synth, and songs that build up and wind down
+    auto onSynth = [] (ChordpeggioProcessor& p, int section, const char* sound) { snd (p, section, sound); p.setSectionSource (section, false); };
+    auto songForm = [] (ChordpeggioProcessor& p, int arrangement)
+    {
+        // intro 1, verse 2, chorus 3, verse 2, chorus 3, ending 4
+        for (int s : { (int) ArpSection, (int) ChordSection, (int) MelodySection, (int) BassSection, (int) CounterSection, (int) DrumsSection })
+        {
+            set (p, PID::sec (s, "patterns"), 4);
+            order (p, s, "1 2 3 2 3 4");
+        }
+        applyArrangement (p, arrangement);
+    };
+    const std::vector<V11> v12 = {
+        { "Modal - Bell Tower", nullptr, [=] (ChordpeggioProcessor& p) { padArp (p, 9, "Starlight Drift", "Evening Bells", "Modal Church Bell", "Granular Aurora Pad", 62); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Wide Cinematic", 0.4f); } },
+        { "Modal - Marimba Village", nullptr, [=] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); set (p, "key", 7); arp (p, "Overworld"); chords (p, "World Map"); synth (p, "Modal Marimba"); set (p, "bpm", 112); },
+          [=] (ChordpeggioProcessor& p) { onSynth (p, ChordSection, "Modal Rosewood Xylophone"); enh (p, "Warm & Full", 0.4f); } },
+        { "Modal - Music Box Lullaby", nullptr, [=] (ChordpeggioProcessor& p)
+          { resetToDefaults (p); arp (p, "Lute Fingerpicking"); chords (p, "Hero's Dawn"); synth (p, "Modal Music Box");
+            snd (p, ChordSection, "Granular Elven Breath"); set (p, "thru", 0); set (p, "chordStyle", (float) (int) ChordStyle::Pad);
+            set (p, PID::sec (ChordSection, "velocity"), 0.7f); set (p, "bpm", 80); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Soft Ambient", 0.5f); } },
+        { "Modal - Temple of the Gong", nullptr, [=] (ChordpeggioProcessor& p) { padArp (p, 2, "Cloud Harbor", "Mist over the Lake", "Modal Singing Bowl", "Granular Dark Nebula", 56); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Dungeon Depth", 0.4f); } },
+        { "Modal - Kalimba Glade", nullptr, [=] (ChordpeggioProcessor& p) { padArp (p, 4, "Elven Shimmer", "Elven City", "Modal Kalimba", "Granular Frozen Choir", 84); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Crystal Shimmer", 0.4f); } },
+        { "Modal - Timpani Charge", "Battle - Trumpeting Charge", nullptr,
+          [=] (ChordpeggioProcessor& p) { onSynth (p, BassSection, "Modal Concert Timpani"); } },
+        { "Granular - Aurora", nullptr, [=] (ChordpeggioProcessor& p) { padArp (p, 0, "Ambient Drift", "Calm Horizon", "Modal Crystal Chimes", "Granular Aurora Pad", 64); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Soft Ambient", 0.5f); } },
+        { "Granular - Frozen Time", nullptr, [=] (ChordpeggioProcessor& p) { padArp (p, 11, "Cloud Harbor", "Moonbeam Drift", "Modal Glass Bowl", "Granular Time Stop", 58); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Wide Cinematic", 0.5f); } },
+        { "Granular - Spirit Swarm", nullptr, [=] (ChordpeggioProcessor& p) { padArp (p, 1, "Floating Lanterns", "Mist over the Lake", "Granular Glass Rain", "Granular Spirit Swarm", 60); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Dungeon Depth", 0.4f); } },
+        { "Granular - Frozen Choir", nullptr, [=] (ChordpeggioProcessor& p) { padArp (p, 9, "Calm Tide", "Evening Bells", "Modal Handbell Choir", "Granular Frozen Choir", 60); },
+          [=] (ChordpeggioProcessor& p) { enh (p, "Soft Ambient", 0.5f); } },
+        { "Granular - Ghost Whispers", "Spooky - Witch's Hut", nullptr,
+          [=] (ChordpeggioProcessor& p) { onSynth (p, ChordSection, "Granular Ghost Whispers"); onSynth (p, ArpSection, "Modal Glass Bowl"); } },
+        { "Granular - Shimmer Faerie Forest", "Elven - Faerie Forest", nullptr,
+          [=] (ChordpeggioProcessor& p) { onSynth (p, ChordSection, "Granular Shimmer Cloud"); onSynth (p, ArpSection, "Modal Celesta"); } },
+        // ---- songs: tracks come in and drop out on certain patterns
+        { "Song - Noble Knight (intro to ending)", "Royal - Noble Knight", nullptr, [=] (ChordpeggioProcessor& p) { songForm (p, 1); } },
+        { "Song - Faerie Forest Build-up", "Elven - Faerie Forest", nullptr, [=] (ChordpeggioProcessor& p) { songForm (p, 2); } },
+        { "Song - Barbarian Battle Breakdown", "Battle - Barbarian Battle", nullptr, [=] (ChordpeggioProcessor& p) { songForm (p, 4); } },
+        { "Song - Wizard's Cottage, Melody from 2", "Cozy - Wizard's Cottage", nullptr, [=] (ChordpeggioProcessor& p) { songForm (p, 7); } },
+        { "Song - Mummy's Tomb, Arp in 2 and 4", "Spooky - Mummy's Tomb", nullptr, [=] (ChordpeggioProcessor& p) { songForm (p, 6); } },
+        { "Song - Trumpeting Charge Fade Out", "Battle - Trumpeting Charge", nullptr, [=] (ChordpeggioProcessor& p) { songForm (p, 8); } },
+        { "Song - Witch's Hut Call and Answer", "Spooky - Witch's Hut", nullptr, [=] (ChordpeggioProcessor& p) { songForm (p, 5); } },
+        { "Song - Magical Library, Quiet Intro", "Cozy - Magical Library", nullptr, [=] (ChordpeggioProcessor& p) { songForm (p, 3); } },
+    };
+
     static const std::vector<FactoryPreset> all = [&]
     {
         std::vector<FactoryPreset> v;
@@ -1527,7 +1579,8 @@ const std::vector<FactoryPreset>& getFactoryPresets()
             auto post = e.post;
             v.push_back ({ e.name, [base, post] (ChordpeggioProcessor& p) { base (p); post (p); } });
         }
-        for (auto& e : v11)
+        for (auto* list : { &v11, &v12 })
+        for (auto& e : *list)
         {
             std::function<void (ChordpeggioProcessor&)> base;
             if (e.from != nullptr) { for (auto& f : v) if (f.name == e.from) base = f.apply; }
@@ -1735,7 +1788,80 @@ juce::String randomizeAll (ChordpeggioProcessor& p, std::mt19937& rng)
     set (p, "mEnhOn", 1.0f);
     set (p, "mEnhPreset", (float) irand (rng, 0, (int) enhancerPresets().size() - 1));
     set (p, "mEnhAmt", 0.3f + 0.3f * (float) irand (rng, 0, 10) / 10.0f);
+    // v12: sometimes an arrangement, so tracks come and go over 6 song patterns
+    juce::String arrText;
+    if (chance (rng, 0.3f))
+    {
+        const int a = irand (rng, 1, arrangementNames().size() - 1);
+        applyArrangement (p, a);
+        arrText = " - " + arrangementNames()[a];
+    }
+    else
+    {
+        applyArrangement (p, 0);   // every track in every pattern again
+    }
     auto st = p.buildSettings();
     return "Rolled: " + juce::String (keyNames()[(size_t) st.key]) + " " + scaleNames()[(size_t) st.scale] + ", "
-           + juce::String (bpm) + " BPM - " + chordText.fromFirstOccurrenceOf (": ", false, false);
+           + juce::String (bpm) + " BPM - " + chordText.fromFirstOccurrenceOf (": ", false, false) + arrText;
+}
+
+// ---- v12: song arrangements --------------------------------------------------------------
+namespace
+{
+struct Arrangement
+{
+    const char* name;
+    // which song patterns 1-6 each section plays in ("1 0 1 1 1 1"); null = all
+    const char* arp; const char* chord; const char* melody; const char* bass; const char* counter; const char* drums;
+};
+
+const std::vector<Arrangement>& arrangements()
+{
+    static const std::vector<Arrangement> a = {
+        { "Every track in every pattern",                         nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+        { "Song: intro, verse, chorus, verse, chorus, ending",    "101111", "111111", "011111", "011110", "001010", "011110" },
+        { "Build-up: a new track every pattern",                  "011111", "111111", "000011", "001111", "000001", "000111" },
+        { "Intro and ending without bass and drums",              nullptr,  nullptr,  nullptr,  "011110", nullptr,  "011110" },
+        { "Breakdown in pattern 4",                               nullptr,  nullptr,  "111011", "111011", "111011", "111011" },
+        { "Call and answer: melody 1 3 5, counter 2 4 6",         nullptr,  nullptr,  "101010", nullptr,  "010101", nullptr  },
+        { "Arp only in patterns 2 and 4",                         "010100", nullptr,  nullptr,  nullptr,  nullptr,  nullptr  },
+        { "Melody starts in pattern 2",                           nullptr,  nullptr,  "011111", nullptr,  nullptr,  nullptr  },
+        { "Fade out: tracks drop away",                           nullptr,  nullptr,  "111110", "111110", "111100", "111100" },
+    };
+    return a;
+}
+} // namespace
+
+juce::StringArray arrangementNames()
+{
+    juce::StringArray n;
+    for (auto& a : arrangements()) n.add (a.name);
+    return n;
+}
+
+void setPlaysIn (ChordpeggioProcessor& p, int section, const char* mask)
+{
+    for (int k = 0; k < kMaxPatterns; ++k)
+        set (p, PID::sec (section, "in" + juce::String (k + 1)), mask == nullptr || (k < 6 && mask[k] != '0') ? 1.0f : 0.0f);
+}
+
+void applyArrangement (ChordpeggioProcessor& p, int index)
+{
+    auto& all = arrangements();
+    auto& a = all[(size_t) juce::jlimit (0, (int) all.size() - 1, index)];
+    set (p, "songSync", 1.0f);
+    set (p, "songParts", index == 0 ? 0.0f : 6.0f);
+    setPlaysIn (p, ArpSection, a.arp);
+    setPlaysIn (p, ChordSection, a.chord);
+    setPlaysIn (p, MelodySection, a.melody);
+    setPlaysIn (p, BassSection, a.bass);
+    setPlaysIn (p, CounterSection, a.counter);
+    setPlaysIn (p, DrumsSection, a.drums);
+    setPlaysIn (p, RecordSection, nullptr);
+}
+
+void giveSixPatterns (ChordpeggioProcessor& p)
+{
+    for (int s : { (int) ArpSection, (int) ChordSection, (int) MelodySection, (int) BassSection, (int) CounterSection, (int) DrumsSection })
+        set (p, PID::sec (s, "patterns"), (float) kMaxPatterns);
 }

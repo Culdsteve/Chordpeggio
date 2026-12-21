@@ -1,7 +1,8 @@
 #pragma once
 // Built-in "hybrid" orchestral polysynth: virtual-analog + morphing wavetable + FM +
-// Karplus-Strong plucked strings, with filter, envelopes, delayed vibrato, a vowel formant
-// filter (choirs) and an FX chain (chorus, delay, hall reverb).
+// Karplus-Strong plucked strings + (v12) granular clouds and modal (struck-object) synthesis,
+// with filter, envelopes, delayed vibrato, a vowel formant filter (choirs) and an FX chain
+// (chorus, delay, hall reverb).
 #include "Engine.h"
 #include <array>
 #include <string>
@@ -10,7 +11,9 @@
 
 namespace cp
 {
-enum class Wave { Sine, Saw, Square, Triangle, Table, Noise, Pluck, NumWaves };
+enum class Wave { Sine, Saw, Square, Triangle, Table, Noise, Pluck, Grain, Modal, NumWaves };
+/** v12: modal materials: the ring of a struck object (its partials and how they fade). */
+enum class ModalMaterial { WoodBar, Bell, Glass, Gong, Timpani, Tine, NumMaterials };
 enum class FilterMode { LowPass, BandPass, HighPass, NumModes };
 
 struct SynthParams
@@ -49,6 +52,17 @@ struct SynthParams
     // vowel formant filter (choir / voice colours)
     float formant = 0.0f;            // 0..1 wet amount
     float vowel = 0.0f;              // 0..1 morphs A -> O -> U
+    // v12: granular (Wave::Grain): a cloud of short overlapping grains of the Table A wave
+    float grainSize = 0.4f;          // 0..1 -> 15 .. 400 ms per grain
+    float grainDensity = 0.5f;       // 0..1 -> 4 .. 90 grains per second
+    float grainSpray = 0.3f;         // 0..1 random pitch (up to 60 cents) and timing scatter
+    float grainShimmer = 0.0f;       // 0..1 share of grains an octave or a 12th up (or an octave down)
+    // v12: modal (Wave::Modal): resonant modes of a struck object, hit by a mallet
+    int modalMaterial = (int) ModalMaterial::Bell;
+    float modalDecay = 0.5f;         // 0..1 -> 0.15 .. 14 s ring of the lowest mode
+    float modalDamp = 0.4f;          // 0..1 how much faster the high modes die away
+    float modalHardness = 0.5f;      // 0..1 soft felt mallet .. hard metal beater
+    float modalSpread = 0.0f;        // 0..1 stretches the partials (more clangorous)
     // fx
     float chorus = 0.0f, delay = 0.0f, delayTime = 0.375f, delayFeedback = 0.35f, reverb = 0.15f;
     float roomSize = 0.5f;           // 0..1 reverb size (chamber .. cathedral)
@@ -99,12 +113,25 @@ private:
         std::vector<float> ks;       // Karplus-Strong string
         int ksW = 0; float ksLp = 0; double ksD = 100;
         float attackScale = 1, releaseScale = 1, scoop = 0, scoopTime = 0.05f, bright = 0;
+        // v12 granular
+        struct Grain { double phase = 0, inc = 0; int age = 0, len = 0; float gl = 0, gr = 0; bool on = false; };
+        std::array<Grain, 24> grains {};
+        double grainWait = 0;
+        // v12 modal
+        static constexpr int kModes = 12;
+        std::array<float, kModes> mY1 {}, mY2 {}, mB1 {}, mB2 {}, mG {};
+        int modes = 0, exciteLeft = 0, exciteLen = 1;
+        float exciteLp = 0;
     };
 
     void noteOn (int note, int vel);
     void noteOff (int note);
     float osc (int wave, double phase, double inc, float table, float pw);
     void renderVoice (Voice& v, float* l, float* r, int n);
+    float rnd();   // -1..1
+    void startModal (Voice& v, double baseNote);
+    void grainCloud (Voice& v, double baseNote, float& l, float& r);
+    float modalSample (Voice& v);
 
     double sr = 44100;
     std::array<Voice, 24> voices;

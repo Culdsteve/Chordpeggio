@@ -17,7 +17,9 @@ static constexpr double kTwoPi = 6.283185307179586;
     X(fm) X(unison) X(detune) X(filterMode) X(cutoff) X(resonance) X(filterEnv) X(keyTrack) X(drive) \
     X(aA) X(aD) X(aS) X(aR) X(fA) X(fD) X(fS) X(fR) X(lfoRate) X(lfoPitch) X(lfoFilter) \
     X(vibDelay) X(pitchEnv) X(pitchTime) X(pluckDecay) X(pluckTone) X(formant) X(vowel) \
-    X(chorus) X(delay) X(delayTime) X(delayFeedback) X(reverb) X(roomSize) X(gain)
+    X(chorus) X(delay) X(delayTime) X(delayFeedback) X(reverb) X(roomSize) X(gain) \
+    X(grainSize) X(grainDensity) X(grainSpray) X(grainShimmer) \
+    X(modalMaterial) X(modalDecay) X(modalDamp) X(modalHardness) X(modalSpread)
 
 std::string SynthParams::toString() const
 {
@@ -58,11 +60,18 @@ static bool isBellLike (const std::string& n)
     return false;
 }
 
+static bool isNewEngine (const SynthParams& p)
+{
+    for (int w : { p.waveA, p.waveB }) if (w == (int) Wave::Grain || w == (int) Wave::Modal) return true;
+    return false;
+}
+
 static bool isPluckOrBell (const SynthPreset& sp)
 {
     const std::string name = sp.name, cat = sp.category;
     if (name.rfind ("FX ", 0) == 0) return false;
     const auto& p = sp.params;
+    if (isNewEngine (p)) return false;   // v12: granular and modal sounds are voiced (and level-matched) as they are
     return p.waveA == (int) Wave::Pluck || p.waveB == (int) Wave::Pluck
         || cat == "Mallets & Bells" || cat == "Plucked" || cat == "Fantasy Instruments" || isBellLike (name);
 }
@@ -402,6 +411,7 @@ static const std::vector<SynthPreset>& rawSynthPresets()
 #include "SynthPresetsV5.inc"
 #include "SynthPresetsV9.inc"
 #include "SynthPresetsV11.inc"
+#include "SynthPresetsV12.inc"
         regroupByCategory (v);
         tameBrightSounds (v);
         return v;
@@ -433,7 +443,7 @@ const std::vector<SynthPreset>& synthPresets (bool normalized)
                                        || std::string (sp.category) != "Fantasy Instruments" || isBellLike (sp.name)))
                 sp.params.gain *= 0.67f;
             // long releases sounded like stuck notes once the key was let go
-            sp.params.aR = std::min (sp.params.aR, 2.5f);
+            sp.params.aR = std::min (sp.params.aR, isNewEngine (sp.params) ? 6.0f : 2.5f);   // v12: a bell rings on
             sp.params.delayFeedback = std::min (sp.params.delayFeedback, 0.55f);
         }
         return v;
@@ -550,6 +560,13 @@ void HybridSynth::noteOn (int note, int vel)
         v.ksW = (int) need - 1;
         v.ksLp = 0;
     }
+    if (params.waveA == (int) Wave::Modal || params.waveB == (int) Wave::Modal)
+        startModal (v, note + (params.waveA == (int) Wave::Modal ? 0.0 : params.semiB + params.fineB));
+    if (params.waveA == (int) Wave::Grain || params.waveB == (int) Wave::Grain)
+    {
+        for (auto& g : v.grains) g.on = false;
+        v.grainWait = 0;
+    }
     if (wasSilent)
     {
         v.amp.level = 0; v.filt.level = 0; v.ic1 = v.ic2 = 0;
@@ -606,6 +623,139 @@ float HybridSynth::osc (int wave, double ph, double inc, float table, float pw)
     }
 }
 
+
+// ---------------------------------------------------------------------------
+// v12: granular and modal synthesis
+float HybridSynth::rnd()
+{
+    noiseSeed = noiseSeed * 196314165u + 907633515u;
+    return (float) ((int) (noiseSeed >> 9) - (1 << 22)) / (float) (1 << 22);
+}
+
+namespace
+{
+struct MaterialDef { int n; float ratio[12]; float amp[12]; };
+// partial frequencies (relative to the note) and levels of each struck object
+const MaterialDef& material (int m)
+{
+    static const MaterialDef defs[(int) ModalMaterial::NumMaterials] = {
+        // wood bar (marimba, xylophone): tuned bar, few strong partials
+        { 4, { 1.0f, 3.99f, 10.65f, 20.8f }, { 1.0f, 0.38f, 0.12f, 0.04f } },
+        // bell: hum (octave below), prime, minor third, fifth, nominal, and upper partials
+        { 10, { 0.5f, 1.0f, 1.183f, 1.506f, 2.0f, 2.514f, 2.662f, 3.011f, 4.166f, 5.433f },
+              { 0.55f, 1.0f, 0.62f, 0.4f, 0.65f, 0.3f, 0.26f, 0.22f, 0.14f, 0.08f } },
+        // glass / celesta / singing bowl
+        { 5, { 1.0f, 2.756f, 5.404f, 8.933f, 13.34f }, { 1.0f, 0.45f, 0.22f, 0.1f, 0.05f } },
+        // gong / metal plate: dense and inharmonic
+        { 12, { 1.0f, 1.42f, 1.79f, 2.31f, 2.66f, 3.17f, 3.73f, 4.41f, 5.08f, 5.82f, 6.63f, 7.51f },
+              { 1.0f, 0.85f, 0.8f, 0.7f, 0.62f, 0.55f, 0.48f, 0.4f, 0.34f, 0.28f, 0.22f, 0.18f } },
+        // timpani / drum membrane (the tuned principal mode and its neighbours)
+        { 9, { 1.0f, 1.504f, 1.742f, 2.0f, 2.245f, 2.494f, 2.8f, 2.92f, 3.15f },
+             { 1.0f, 0.7f, 0.45f, 0.5f, 0.35f, 0.28f, 0.2f, 0.18f, 0.12f } },
+        // tine / kalimba / music-box comb
+        { 4, { 1.0f, 5.9f, 9.1f, 16.7f }, { 1.0f, 0.25f, 0.1f, 0.06f } },
+    };
+    return defs[std::clamp (m, 0, (int) ModalMaterial::NumMaterials - 1)];
+}
+} // namespace
+
+void HybridSynth::startModal (Voice& v, double note)
+{
+    const auto& p = params;
+    const auto& md = material (p.modalMaterial);
+    const double f0 = 440.0 * std::pow (2.0, (note - 69.0) / 12.0);
+    const double baseT = 0.15 * std::pow (14.0 / 0.15, (double) std::clamp (p.modalDecay, 0.f, 1.f));
+    const float stretch = 1.0f + std::clamp (p.modalSpread, 0.f, 1.f) * 0.09f;
+    v.modes = 0;
+    for (int k = 0; k < md.n && v.modes < Voice::kModes; ++k)
+    {
+        const double r = std::pow ((double) md.ratio[k], (double) stretch);
+        const double f = f0 * r;
+        if (f > sr * 0.42 || f < 20.0) continue;
+        const double w = kTwoPi * f / sr;
+        const double t60 = baseT / (1.0 + std::clamp (p.modalDamp, 0.f, 1.f) * 2.5 * std::max (0.0, r - 1.0)) * (r < 1.0 ? 1.4 : 1.0);
+        const double rad = std::exp (-6.9078 / (std::max (0.02, t60) * sr));
+        const int m = v.modes++;
+        v.mB1[(size_t) m] = (float) (2.0 * rad * std::cos (w));
+        v.mB2[(size_t) m] = (float) (-rad * rad);
+        // impulse response peaks at about 1 / sin(w): scale the input so every mode starts at its level
+        v.mG[(size_t) m] = md.amp[k] * (float) std::sin (w);
+        v.mY1[(size_t) m] = v.mY2[(size_t) m] = 0;   // a new strike; the old ring was cut by the envelope anyway
+    }
+    // the mallet: a short half-sine push; harder = shorter = brighter
+    const float hard = std::clamp (p.modalHardness, 0.f, 1.f);
+    v.exciteLen = std::max (2, (int) (sr * (0.0004 + (1.0 - hard) * 0.007)));
+    v.exciteLeft = v.exciteLen;
+    v.exciteLp = 0;
+}
+
+float HybridSynth::modalSample (Voice& v)
+{
+    float x = 0;
+    if (v.exciteLeft > 0)
+    {
+        const float ph = 1.0f - (float) v.exciteLeft / (float) v.exciteLen;
+        const float hard = std::clamp (params.modalHardness, 0.f, 1.f);
+        x = std::sin (3.14159265f * ph) * (1.0f + rnd() * (0.15f + 0.5f * hard)) * (0.4f + 0.6f * v.velocity);
+        x *= 6.0f / std::sqrt ((float) v.exciteLen);   // the same push from a soft or a hard mallet
+        --v.exciteLeft;
+    }
+    float y = 0;
+    for (int m = 0; m < v.modes; ++m)
+    {
+        const size_t i = (size_t) m;
+        const float o = v.mB1[i] * v.mY1[i] + v.mB2[i] * v.mY2[i] + v.mG[i] * x;
+        v.mY2[i] = v.mY1[i]; v.mY1[i] = o;
+        y += o;
+    }
+    return y * 0.12f;
+}
+
+void HybridSynth::grainCloud (Voice& v, double baseNote, float& outL, float& outR)
+{
+    const auto& p = params;
+    const double density = 4.0 + 86.0 * std::pow ((double) std::clamp (p.grainDensity, 0.f, 1.f), 1.5);
+    const double lenS = 0.015 + 0.385 * std::pow ((double) std::clamp (p.grainSize, 0.f, 1.f), 1.6);
+    const float spray = std::clamp (p.grainSpray, 0.f, 1.f);
+    v.grainWait -= 1.0;
+    if (v.grainWait <= 0)
+    {
+        for (auto& g : v.grains)
+            if (! g.on)
+            {
+                double semis = rnd() * spray * 0.6;   // up to +-60 cents
+                const float sh = std::clamp (p.grainShimmer, 0.f, 1.f);
+                const float pick = (rnd() + 1.0f) * 0.5f;
+                if (pick < sh * 0.45f) semis += 12.0;
+                else if (pick < sh * 0.7f) semis += 19.0;
+                else if (pick < sh * 0.8f) semis -= 12.0;
+                const double f = 440.0 * std::pow (2.0, (baseNote + semis - 69.0) / 12.0);
+                g.inc = f / sr;
+                g.phase = (rnd() + 1.0) * 0.5;
+                g.len = std::max (16, (int) (lenS * sr * (1.0 + rnd() * spray * 0.4)));
+                g.age = 0;
+                const float pan = 0.5f + rnd() * 0.45f;
+                g.gl = std::sqrt (1.0f - pan); g.gr = std::sqrt (pan);
+                g.on = true;
+                break;
+            }
+        v.grainWait += sr / density * (1.0 + rnd() * spray * 0.8);
+    }
+    float l = 0, r = 0;
+    for (auto& g : v.grains)
+    {
+        if (! g.on) continue;
+        const float w = std::sin (3.14159265f * (float) g.age / (float) g.len);
+        const float s = osc ((int) Wave::Table, g.phase, g.inc, p.tableA, 0.5f) * w * w;
+        l += s * g.gl; r += s * g.gr;
+        g.phase += g.inc; if (g.phase >= 1.0) g.phase -= 1.0;
+        if (++g.age >= g.len) g.on = false;
+    }
+    // overlapping grains add up: keep the cloud about as loud as one oscillator
+    const float norm = 1.0f / std::sqrt ((float) std::max (1.0, density * lenS * 0.5));
+    outL = l * norm; outR = r * norm;
+}
+
 void HybridSynth::renderVoice (Voice& v, float* L, float* R, int n)
 {
     const auto& p = params;
@@ -653,6 +803,18 @@ void HybridSynth::renderVoice (Voice& v, float* L, float* R, int n)
             v.ks[(size_t) v.ksW] = v.ksLp * fb;
             ksOut = sOut * 1.6f;
         }
+        // v12: granular cloud and modal ring (computed once per voice, not per unison voice)
+        float gL = 0, gR = 0, gM = 0, modalOut = 0;
+        const bool grain = p.waveA == (int) Wave::Grain || p.waveB == (int) Wave::Grain;
+        if (grain) { grainCloud (v, baseNote + (p.waveA == (int) Wave::Grain ? 0.0 : p.semiB + p.fineB), gL, gR); gM = 0.5f * (gL + gR); }
+        if (p.waveA == (int) Wave::Modal || p.waveB == (int) Wave::Modal) modalOut = modalSample (v);
+        auto special = [&] (int w, float& out) -> bool
+        {
+            if (w == (int) Wave::Pluck) { out = ksOut; return true; }
+            if (w == (int) Wave::Grain) { out = gM; return true; }
+            if (w == (int) Wave::Modal) { out = modalOut; return true; }
+            return false;
+        };
         float sumL = 0, sumR = 0;
         for (int u = 0; u < U; ++u)
         {
@@ -660,8 +822,9 @@ void HybridSynth::renderVoice (Voice& v, float* L, float* R, int n)
             double fA = 440.0 * std::pow (2.0, (baseNote + spread - 69.0) / 12.0);
             double fB = fA * std::pow (2.0, (p.semiB + p.fineB) / 12.0);
             double incA = fA / sr, incB = fB / sr;
-            float b = p.waveB == (int) Wave::Pluck ? ksOut : osc (p.waveB, v.phaseB[(size_t) u], incB, p.tableB, p.pulseWidth);
-            float a = p.waveA == (int) Wave::Pluck ? ksOut : osc (p.waveA, v.phaseA[(size_t) u] + p.fm * 0.5 * b, incA, p.tableA, p.pulseWidth);
+            float b = 0, a = 0;
+            if (! special (p.waveB, b)) b = osc (p.waveB, v.phaseB[(size_t) u], incB, p.tableB, p.pulseWidth);
+            if (! special (p.waveA, a)) a = osc (p.waveA, v.phaseA[(size_t) u] + p.fm * 0.5 * b, incA, p.tableA, p.pulseWidth);
             v.phaseA[(size_t) u] += incA; if (v.phaseA[(size_t) u] >= 1.0) v.phaseA[(size_t) u] -= 1.0;
             v.phaseB[(size_t) u] += incB; if (v.phaseB[(size_t) u] >= 1.0) v.phaseB[(size_t) u] -= 1.0;
             float s = (1.f - p.mixB) * a + p.mixB * b;
@@ -670,6 +833,12 @@ void HybridSynth::renderVoice (Voice& v, float* L, float* R, int n)
             sumR += s * (0.3f + pan * 0.7f);
         }
         sumL *= uNorm; sumR *= uNorm;
+        if (grain)
+        {
+            // keep the cloud's own stereo spread (the grains are panned one by one)
+            const float share = p.waveA == (int) Wave::Grain ? (1.f - p.mixB) : p.mixB;
+            sumL += 0.5f * (gL - gR) * share; sumR -= 0.5f * (gL - gR) * share;
+        }
 
         double fSub = 440.0 * std::pow (2.0, (baseNote - 12.0 - 69.0) / 12.0);
         float sub = (v.phaseSub < 0.5 ? 1.f : -1.f) * p.sub;

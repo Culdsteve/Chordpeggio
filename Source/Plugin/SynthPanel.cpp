@@ -22,11 +22,13 @@ SynthPanel::SynthPanel (ChordpeggioProcessor& p, int sec) : proc (p), section (s
     title.setFont (juce::Font (juce::FontOptions (18.0f, juce::Font::bold)));
     addAndMakeVisible (title);
 
-    juce::StringArray waves { "Sine", "Saw", "Square", "Triangle", "Wavetable", "Noise", "Pluck (String)" };
+    juce::StringArray waves { "Sine", "Saw", "Square", "Triangle", "Wavetable", "Noise", "Pluck (String)",
+                              "Granular (cloud)", "Modal (struck)" };
     choices.push_back ({ "Osc A", &SynthParams::waveA, waves, 0, nullptr, nullptr });
     choices.push_back ({ "Osc B", &SynthParams::waveB, waves, 0, nullptr, nullptr });
     choices.push_back ({ "Filter", &SynthParams::filterMode, { "Low Pass", "Band Pass", "High Pass" }, 0, nullptr, nullptr });
     choices.push_back ({ "Unison", &SynthParams::unison, { "1", "2", "3", "4" }, 1, nullptr, nullptr });
+    choices.push_back ({ "Material", &SynthParams::modalMaterial, { "Wood Bar", "Bell", "Glass", "Gong", "Timpani", "Tine" }, 0, nullptr, nullptr });
 
     auto f = [&] (const char* n, float SynthParams::* fld, float lo, float hi)
     { floats.push_back ({ n, fld, lo, hi, nullptr, nullptr }); };
@@ -51,6 +53,11 @@ SynthPanel::SynthPanel (ChordpeggioProcessor& p, int sec) : proc (p), section (s
     f ("Dly Time", &SynthParams::delayTime, 0.05f, 1.5f); f ("Dly Fbk", &SynthParams::delayFeedback, 0, 0.9f);
     f ("Reverb", &SynthParams::reverb, 0, 1);        f ("Room Size", &SynthParams::roomSize, 0, 1);
     f ("Gain", &SynthParams::gain, 0, 1.5f);
+    // v12: granular and modal
+    f ("Grain Size", &SynthParams::grainSize, 0, 1);  f ("Grain Dens", &SynthParams::grainDensity, 0, 1);
+    f ("Grain Spray", &SynthParams::grainSpray, 0, 1); f ("Shimmer", &SynthParams::grainShimmer, 0, 1);
+    f ("Ring", &SynthParams::modalDecay, 0, 1);       f ("Hi Damp", &SynthParams::modalDamp, 0, 1);
+    f ("Mallet", &SynthParams::modalHardness, 0, 1);  f ("Inharm", &SynthParams::modalSpread, 0, 1);
 
     for (auto& c : choices)
     {
@@ -76,7 +83,7 @@ SynthPanel::SynthPanel (ChordpeggioProcessor& p, int sec) : proc (p), section (s
         addAndMakeVisible (*fc.label);
     }
     loadFromProcessor();
-    setSize (980, 560);
+    setSize (1040, 640);
     startTimerHz (4);
 }
 

@@ -31,6 +31,18 @@ Standalone app
   - You can submit the zip as a false positive at
     https://www.microsoft.com/wdsi/filesubmission
 
+New in v12
+  - Two new kinds of synthesis in the built-in synth: Modal (struck bells,
+    marimba, kalimba, music box, gongs, timpani) and Granular (cloud pads).
+    24 new sounds, in "Modal Bells & Percussion" and "Granular Textures".
+  - Up to 6 patterns per track, and a "Plays in 1-6" row of switches so a
+    track can sit out certain patterns (an intro without drums, a melody that
+    starts on pattern 2, an arp only on patterns 2 and 4...).
+  - Song, Length and Arrange in the top bar: tracks change pattern together,
+    and the Arrange menu sets up intros, build-ups, breakdowns and endings.
+  - 20 new presets ("Modal -", "Granular -", "Song -") and 26 new audio
+    examples.
+
 New in v11
   - Rhythm and Harmony buttons on Melody, Arp, Chord, Bass and Counter, with
     20 rhythm types (gallop, ostinato, jig, march, heartbeat...) and 10

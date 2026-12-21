@@ -117,6 +117,11 @@ private:
     juce::ToggleButton rhyButton { "Rhythm" }, harmButton { "Harmony" };
     juce::ComboBox rhyTypeBox, harmTypeBox;
     bool hasShaping() const { return section != cp::RecordSection && section != cp::DrumsSection; }
+    // v12: plays in song pattern 1..6
+    juce::Label playsInLabel;
+    juce::OwnedArray<juce::TextButton> inButtons;
+    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> inAtts;
+    int shownSongLen = -1, shownPart = -2;
     juce::Label timerLabel;
     juce::Array<juce::PluginDescription> vstChoices;
     DragMidiButton dragButton;
@@ -140,7 +145,7 @@ private:
     int lineOffset() const { return section == cp::MelodySection ? cp::kMelodyRowOffset : section == cp::CounterSection ? cp::kCounterRowOffset : cp::kBassRowOffset; }
     const std::vector<cp::LinePreset>& linePresets() const;
 
-    int viewed() const { return juce::jlimit (0, 3, proc.viewPattern[(size_t) section]); }
+    int viewed() const { return juce::jlimit (0, cp::kMaxPatterns - 1, proc.viewPattern[(size_t) section]); }
     /** Shows pattern k (0..3) in the grid; picking one above the count adds patterns up to it. */
     void showPattern (int k, bool announce = true);
     void commitOrder();

@@ -17,8 +17,8 @@ struct TimedNote { double startQ, lengthQ; int note, velocity; int source = -1; 
 /** v9: the patterns 2..4 the user drew or edited, per section (unowned ones are made from pattern 1). */
 struct UserPatternSet
 {
-    std::array<std::array<Pattern, 3>, NumSections> patterns;
-    std::array<std::array<bool, 3>, NumSections> owned {};
+    std::array<std::array<Pattern, kMaxPatterns - 1>, NumSections> patterns;
+    std::array<std::array<bool, kMaxPatterns - 1>, NumSections> owned {};
 };
 
 /** v10: what plays each section (built-in synth or SoundFont) and its FX, for offline renders. */

@@ -84,7 +84,8 @@ constexpr int kMelodyRowOffset = 4, kMelodyRows = 20;   // degrees -4 .. +15 fro
 constexpr int kBassRowOffset = 7, kBassRows = 18;       // degrees -7 .. +10 from the chord root
 constexpr int kArpRows = 12, kChordRows = 14;
 constexpr int kCounterRowOffset = 4, kCounterRows = 20;   // degrees -4 .. +15, an octave under the melody
-constexpr int kVariations = 3;    // Var: variations played after each pattern's first pass
+constexpr int kVariations = 3;
+constexpr int kMaxPatterns = 6;  // v12: patterns 1..6 per section (e.g. intro, verse, chorus, verse, chorus, ending)    // Var: variations played after each pattern's first pass
 constexpr int kDrumRows = 12;     // kit pieces (General MIDI drum notes)
 /** General MIDI note of a Drums row, and the rows' names. */
 int drumRowNote (int row);
@@ -112,24 +113,28 @@ struct SectionSettings
     bool mute = false;     // section keeps its place in time but sends no notes
     bool solo = false;     // when any section is soloed, only soloed sections sound
     bool varLoop = false;  // Var for pattern 1: after its first pass it plays variations (A, A1, A2, A3, A1 ...)
-    std::array<bool, 3> varMore {};   // v9: Var for patterns 2, 3 and 4 (each pattern has its own switch)
-    int patterns = 1;      // 1..4 patterns
+    std::array<bool, kMaxPatterns - 1> varMore {};   // v9: Var for patterns 2.. (each pattern has its own switch)
+    int patterns = 1;      // 1..kMaxPatterns patterns
     // v9: the order the patterns play in, e.g. 1 2 1 3 (stored 0-based); empty = 1, 2, ... patterns
     std::array<int8_t, 16> order {};
     int orderLen = 0;
+    // v12: which song patterns this section plays in (bit k = song pattern k + 1); off = silent there
+    // (like a mute that switches itself on and off as the song moves on)
+    unsigned playMask = (1u << kMaxPatterns) - 1;
+    bool playsIn (int part) const { return ((playMask >> (unsigned) std::clamp (part, 0, kMaxPatterns - 1)) & 1u) != 0; }
 
-    bool varOn (int p) const { return p <= 0 ? varLoop : varMore[(size_t) std::min (p - 1, 2)]; }
-    bool anyVar() const { return varLoop || varMore[0] || varMore[1] || varMore[2]; }
+    bool varOn (int p) const { return p <= 0 ? varLoop : varMore[(size_t) std::min (p - 1, kMaxPatterns - 2)]; }
+    bool anyVar() const { bool a = varLoop; for (bool b : varMore) a = a || b; return a; }
     /** How many patterns exist: the Patterns setting, raised to the highest one the order uses. */
     int patternCount() const
     {
-        int c = std::clamp (patterns, 1, 4);
+        int c = std::clamp (patterns, 1, kMaxPatterns);
         for (int i = 0; i < orderLen; ++i) c = std::max (c, (int) order[(size_t) i] + 1);
-        return std::min (c, 4);
+        return std::min (c, kMaxPatterns);
     }
     /** Loops in one pass of the order. */
     int orderLength() const { return orderLen > 0 ? orderLen : patternCount(); }
-    int orderAt (int i) const { return orderLen > 0 ? std::clamp ((int) order[(size_t) (i % orderLen)], 0, 3) : i % patternCount(); }
+    int orderAt (int i) const { return orderLen > 0 ? std::clamp ((int) order[(size_t) (i % orderLen)], 0, kMaxPatterns - 1) : i % patternCount(); }
     Behavior behavior = Behavior::Off;
     bool rhythm = false;   // v11: re-strike notes on rhythmTypes()[rhythmType]
     int rhythmType = 0;
@@ -164,6 +169,14 @@ struct EngineSettings
     int followTarget = kFollowAll;  // the section that follows, or kFollowAll (every other section)
     FollowMode followMode = FollowMode::Rhythm;
     int globalOctave = 0;           // -3..+3: moves everything but the drums, for play and export
+    // v12: song patterns. With songSync every section moves to its next pattern together, once per
+    // song pattern (as long as the longest section's loop); shorter loops repeat inside it.
+    bool songSync = false;
+    int songParts = 0;              // song length in patterns (1..kMaxPatterns); 0 = the longest order
+    /** Quarters in one song pattern: the longest loop of the enabled sections (Record aside). */
+    double songPartQuarters() const;
+    /** Song patterns in one pass of the song. */
+    int songLength() const;
 
     /** Target section of Thru, -1 when Off, kThruAll for All. */
     int thruTargetSection() const
@@ -279,13 +292,13 @@ public:
 
     EngineSettings settings;
     std::array<Pattern, NumSections> patterns;
-    /** v9: patterns 2..4 the user has drawn or edited (else they are made from pattern 1). */
-    std::array<std::array<Pattern, 3>, NumSections> userPatterns;
-    std::array<std::array<bool, 3>, NumSections> userOwned {};
-    std::array<const Pattern*, 3> userPatternsOf (int s) const
+    /** v9: patterns 2.. the user has drawn or edited (else they are made from pattern 1). */
+    std::array<std::array<Pattern, kMaxPatterns - 1>, NumSections> userPatterns;
+    std::array<std::array<bool, kMaxPatterns - 1>, NumSections> userOwned {};
+    std::array<const Pattern*, kMaxPatterns - 1> userPatternsOf (int s) const
     {
-        std::array<const Pattern*, 3> u {};
-        for (int k = 0; k < 3; ++k) if (userOwned[(size_t) s][(size_t) k]) u[(size_t) k] = &userPatterns[(size_t) s][(size_t) k];
+        std::array<const Pattern*, kMaxPatterns - 1> u {};
+        for (int k = 0; k < kMaxPatterns - 1; ++k) if (userOwned[(size_t) s][(size_t) k]) u[(size_t) k] = &userPatterns[(size_t) s][(size_t) k];
         return u;
     }
 
@@ -341,25 +354,31 @@ public:
     // --- Var Loop and Patterns ---
     struct SectionVariants
     {
-        std::array<Pattern, 4> pattern;     // [0] = the drawn pattern
-        std::array<std::array<Pattern, kVariations>, 4> variation;   // the Var variations of each pattern
+        std::array<Pattern, kMaxPatterns> pattern;     // [0] = the drawn pattern
+        std::array<std::array<Pattern, kVariations>, kMaxPatterns> variation;   // the Var variations of each pattern
         int count = 1;
         bool varLoop = false;               // any pattern has Var on
-        std::array<bool, 4> var {};         // which patterns have Var on
+        std::array<bool, kMaxPatterns> var {};         // which patterns have Var on
         uint64_t signature = 0;
     };
     /** Rebuilds the patterns 2..4 and variations of any section whose pattern or settings changed. */
     void refreshVariants();
     /** Builds the patterns and variations of one section (pure: used by the grid too). */
     static void buildVariants (const EngineSettings& s, const Pattern& base, int section, SectionVariants& out,
-                               const std::array<const Pattern*, 3>& userPatterns = {});
+                               const std::array<const Pattern*, kMaxPatterns - 1>& userPatterns = {});
     /** Which pattern / variation (0 = original, 1..kVariations) loop number `cycle` plays. */
     static void variantFor (const SectionSettings& ss, long long cycle, int& patternIndex, int& variation);
+    /** v12: where step k of section s falls: its step in the loop, the loop count (for Range),
+        the pattern and variation, and whether the section is switched off in this song pattern. */
+    struct StepPlace { int idx = 0; long long cycle = 0; int pattern = 0; int variation = 0; int part = 0; bool silent = false; };
+    static StepPlace placeStep (const EngineSettings& s, int section, long long k);
     const SectionVariants& getVariants (int section) const { return variants[(size_t) section]; }
     /** The pattern (index 0..3) or variation (1..kVariations) of a section's variants. */
     static const Pattern& variantPattern (const SectionVariants& v, const Pattern& base, int patternIndex, int variation);
     /** Pattern index (0..3) * 4 + variation (0 = original), or -1. */
     int getPlayingVariant (int section) const { return playingVariant[(size_t) section].load(); }
+    /** v12: song pattern (0-based) the section is playing, or -1. */
+    int getPlayingPart (int section) const { return playingPart[(size_t) section].load(); }
 
 private:
     struct Voice
@@ -377,6 +396,7 @@ private:
     void handleInput (const MidiEvent& e, std::vector<MidiEvent>& out);
     void fireStep (int section, long long k, double clockAt);
     const Pattern& patternFor (int section, long long cycle);
+    const Pattern& patternAt (int section, const StepPlace& place);
     void soundNote (int s, const SeqNote& n, double on, double len, int vel, long long cycle, bool sound = true);
     void playFollowers (double on, double len);
     void play (int s, int note, int vel, double on, double off, bool chordMember, int route = -1);
@@ -428,6 +448,7 @@ private:
     std::array<double, NumSections> lastCCOn {}, lastOff {};
     std::array<SectionVariants, NumSections> variants;
     std::array<std::atomic<int>, NumSections> playingVariant;
+    std::array<std::atomic<int>, NumSections> playingPart;
     double segE0 = 0;              // engine clock at the start of the segment being advanced
     int followDegree = 0;          // Harmony follow: scale degree of the leader's latest note
     double lastLeaderOn = -1;

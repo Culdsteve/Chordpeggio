@@ -76,6 +76,11 @@ private:
 
     std::unique_ptr<SectionPanel> sections[cp::NumSections];
     DiceButton rollAllButton { "ROLL ALL" };
+    // v12: song patterns
+    juce::ToggleButton songButton { "Song" };
+    juce::ComboBox songLenBox;
+    juce::TextButton arrangeButton { "Arrange" };
+    juce::Label songLenLabel;
     juce::TextEditor styleEditor;
     juce::Label styleLabel;
     std::mt19937 rng { (unsigned) juce::Time::currentTimeMillis() };

@@ -301,7 +301,7 @@ juce::String SequencerGrid::noteLabel (const SeqNote& n) const
 void SequencerGrid::refresh()
 {
     settings = proc.buildSettings();
-    const int view = juce::jlimit (0, 3, proc.viewPattern[(size_t) section]);
+    const int view = juce::jlimit (0, cp::kMaxPatterns - 1, proc.viewPattern[(size_t) section]);
     pattern = view == 0 || proc.isPatternOwned (section, view) ? proc.getPatternN (section, view) : Pattern();
     pool = proc.engine.getLabelPool();
     if (pool.empty())
@@ -329,13 +329,13 @@ void SequencerGrid::refresh()
         {
             auto base = proc.getPattern (section);
             auto user = proc.userPatternSet();
-            std::array<const Pattern*, 3> up {};
-            for (int k = 0; k < 3; ++k) if (user.owned[(size_t) section][(size_t) k]) up[(size_t) k] = &user.patterns[(size_t) section][(size_t) k];
+            std::array<const Pattern*, kMaxPatterns - 1> up {};
+            for (int k = 0; k < kMaxPatterns - 1; ++k) if (user.owned[(size_t) section][(size_t) k]) up[(size_t) k] = &user.patterns[(size_t) section][(size_t) k];
             auto st = settings;
-            st.section[(size_t) section].patterns = 4;   // every square has a pattern to show
+            st.section[(size_t) section].patterns = kMaxPatterns;   // every square has a pattern to show
             juce::String vs;
             vs << base.toString() << "|" << ss.seed << ss.bars << (int) ss.rate << (int) ss.varLoop
-               << (int) ss.varMore[0] << (int) ss.varMore[1] << (int) ss.varMore[2]
+               << (int) ss.varMore[0] << (int) ss.varMore[1] << (int) ss.varMore[2] << (int) ss.varMore[3] << (int) ss.varMore[4]
                << settings.timeSig.num << settings.timeSig.den << settings.key << settings.scale;
             for (auto* u : up) vs << "|" << (u != nullptr ? juce::String (u->toString()) : juce::String ("-"));
             if (vs != variantsSig) { variantsSig = vs; Engine::buildVariants (st, base, section, variants, up); }
@@ -710,7 +710,7 @@ void SequencerGrid::paint (juce::Graphics& g)
 
 void SequencerGrid::edit (std::function<void (Pattern&)> fn)
 {
-    const int view = juce::jlimit (0, 3, proc.viewPattern[(size_t) section]);
+    const int view = juce::jlimit (0, cp::kMaxPatterns - 1, proc.viewPattern[(size_t) section]);
     if (view == 0) proc.editPattern (section, [&] (Pattern& p) { fn (p); });
     else
     {

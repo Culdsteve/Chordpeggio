@@ -1307,3 +1307,52 @@ The user's v11 request, as given:
   `--dice-demo <seed> out.wav` render through the real plugin (looped to at least ~24 s).
 - The demo page is also served by GitHub Pages from `docs/` (`docs/index.html`), so it can
   be shared as a public link.
+
+## v12 additions
+
+The user's v12 request, as given (after asking which kinds of synthesis the built-in synth
+uses, and whether another kind would make a difference — the answer was granular plus modal
+synthesis, about 20 presets, with before/after demos against the current bells and pads):
+
+> Yes, build that and also add a new feature. These sequences that are created all start
+> with the arps, melodies, bass, etc. in real music those things often get added as the track
+> builds. For example, maybe add an arp that only plays on pattern 2 and pattern 4. Or maybe
+> start the melody on pattern 2. Maybe increase the number of patterns to 6 to allow for an
+> intro and ending with patterns 2 through 5 running the chorus, verse, etc. please provide
+> audio demos of the new synth and this new feature where melodies and things start and end
+> on certain patterns. It would basically work the same as temporarily muting and unmuting
+> the section. I'll change the settings on the GitHub after you make this update. Also
+> download link to the app, Thanks
+
+### Synth
+
+- **Modal synthesis** (new Osc A wave `Modal`): 12 two-pole resonators per voice, tuned to
+  the ratios and amplitudes of a material table (Wood Bar, Bell, Glass, Gong, Timpani,
+  Tine). Excited by a half-sine mallet 0.4-7.4 ms long (`modalHardness`). Decay 0.15-14 s
+  (`modalDecay`), higher modes decay faster (`modalDamp`), ratios stretched by
+  `modalSpread`. The voice rings on after note-off (release up to 6 s).
+- **Granular synthesis** (new wave `Grain`): up to 24 grains per voice, 4-90 grains/s
+  (`grainDensity`), 15-400 ms long (`grainSize`), Hann-squared window, read from the table-morph
+  oscillator; `grainSpray` adds up to ±60 cents and timing jitter; `grainShimmer` adds +12,
+  +19 and -12 grains; each grain gets a random pan. Output normalised by density × length.
+- 14 modal and 10 granular presets, level-matched (SynthLoudness.inc); the synth editor gets
+  a Material menu and 8 knobs.
+
+### Songs: 6 patterns and Plays in
+
+- `kMaxPatterns = 6`: pattern squares, order text (`1`-`6`), user patterns 2-6, variation
+  shifts for patterns 5 and 6.
+- Per track `in1`..`in6` ("Plays in"): when the current song pattern is switched off, the
+  track's steps are silent (like a mute), and Follow/Thru followers stay silent with it.
+- Global `songSync` (Song, default on) and `songParts` (Length: Auto or 1-6). With Song on,
+  a song pattern lasts as long as the longest enabled loop; every track starts its loop again
+  at each song pattern and moves to the next entry of its order together. Variations still
+  count each track's own loop repeats.
+- Arrange menu with 9 arrangements plus "Give every track 6 patterns"; ROLL ALL picks a random
+  arrangement 30% of the time.
+- Song MIDI / Export MP3 render one full pass of an arranged song (up to 64 bars).
+- State version 12; older sessions load with Song off.
+- Tests: engine checks (song pattern length, sync, Plays in silence, patterns 5/6, modal and
+  granular sounds ring, stereo width, no clipping) and plugin checks (params, presets, song
+  export starts the melody on pattern 2, arp only in patterns 2 and 4, state round trip, old
+  sessions, dice arrangements).

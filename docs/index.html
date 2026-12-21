@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chordpeggio v11 — Fantasy Chord &amp; Arp MIDI Plugin</title>
-<meta name="claude:search" content="Showcase page for Chordpeggio v11, a fantasy orchestral melody, counter-melody, arpeggio, chord, bass and drum sequencer VST3 for RPG game music on Windows. v11 adds Rhythm and Harmony buttons on every track with 20 rhythm types and 10 harmony types, a master Sound Enhancer with 10 presets, instrument-family FX presets for brass, strings, bass, woodwinds and percussion, spread-out panning, and new spooky, monster, battle, cozy and relaxing ambient pad themes. Visitors listen to 41 new audio examples, including big dice rolls, and find the Windows download link.">
+<title>Chordpeggio v12 — Fantasy Chord &amp; Arp MIDI Plugin</title>
+<meta name="claude:search" content="Showcase page for Chordpeggio v12, a fantasy orchestral melody, counter-melody, arpeggio, chord, bass and drum sequencer VST3 for RPG game music on Windows. v12 adds two new kinds of synthesis to the built-in synth, modal (struck bells, marimba, kalimba, gongs, timpani) and granular (cloud pads), up to 6 patterns per track, and Plays in switches so tracks can start and stop on certain song patterns for intros, build-ups, breakdowns and endings. Visitors compare before and after audio of the new synth, listen to arranged songs and find the Windows download link.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -49,30 +49,40 @@ footer{border-top:1px solid var(--line)}
   <div class="wrap hero">
     <div>
       <h1>Chordpeggio</h1>
-      <p class="small" style="letter-spacing:.12em;text-transform:uppercase;color:var(--chord)">v11 · Rhythm &amp; Harmony buttons on every track · Sound Enhancer on the master · Instrument-family FX presets · Spooky, monster, battle, cozy &amp; ambient themes</p>
-      <p class="lede">A melody, counter-melody, arpeggio, chord, bass and drum sequencer for symphonic, medieval and RPG game music. Hold one key and a whole little orchestra plays: a horn theme with a cello answering it, a harp arpeggio, string chords, a bass and a battle drum kit, each on its own sound and MIDI channel. v11 gives every track a Rhythm button (gallop, ostinato, jig, march, heartbeat and 15 more) and a Harmony button (3rds, 6ths, power 5ths, octaves, a choir), puts a one-knob Sound Enhancer with 10 presets on the master, spreads the tracks across the stereo field, and adds mummy tombs, witch huts, graveyards, haunted forests, headless horsemen, treants, gorgons, knights, barbarians, faerie forests, wizard cottages, magical libraries and relaxing ambient pads.</p>
-      <p class="small">VST3 + Standalone · Windows x64 · 168 melodies · 51 counter lines · 356 arps · 316 progressions · 111 bass lines · 116 drum grooves · 269 level-matched sounds · 287 SoundFont instruments · 31 FX presets · 374 factory presets</p>
+      <p class="small" style="letter-spacing:.12em;text-transform:uppercase;color:var(--chord)">v12 · Modal &amp; granular synthesis · 6 song patterns · Tracks that start and stop on certain patterns · Intros, build-ups, breakdowns &amp; endings</p>
+      <p class="lede">A melody, counter-melody, arpeggio, chord, bass and drum sequencer for symphonic, medieval and RPG game music. Hold one key and a whole little orchestra plays: a horn theme with a cello answering it, a harp arpeggio, string chords, a bass and a battle drum kit, each on its own sound and MIDI channel. v12 adds two new kinds of synthesis to the built-in synth: <b>modal</b> (struck bells, marimba, kalimba, music box, gongs and timpani that ring like real objects) and <b>granular</b> (pads made of thousands of tiny grains: clouds, frozen choirs, shimmer). And songs now build: each track can have up to 6 patterns and a row of <b>Plays in 1-6</b> switches, so the melody can wait for pattern 2, an arp can play only in patterns 2 and 4, and patterns 1 and 6 can be a quiet intro and ending.</p>
+      <p class="small">VST3 + Standalone · Windows x64 · 168 melodies · 51 counter lines · 356 arps · 316 progressions · 111 bass lines · 116 drum grooves · 293 level-matched sounds · 287 SoundFont instruments · 31 FX presets · 394 factory presets</p>
       <div class="cta">
         <a class="btn" href="https://github.com/Culdsteve/Chordpeggio/releases/download/windows-build/Chordpeggio-Windows-x64.zip">Download for Windows (zip)</a>
         <a class="btn alt" href="https://github.com/Culdsteve/Chordpeggio/tree/claude/peaceful-cannon-vi6dvc">Source on GitHub</a>
       </div>
       <p class="small" style="margin-top:12px">Built with Visual Studio by GitHub Actions, straight from the public source. The zip also contains these MP3s and the GeneralUser GS SoundFont.</p>
     </div>
-    <img src="site/screenshot.png" alt="Chordpeggio v11 window: every track has Rhythm and Harmony buttons, and the Mixer tab shows the master Sound Enhancer, spread-out pans, the clean-up EQ and compressor">
+    <img src="site/screenshot.png" alt="Chordpeggio v12 window: a song arrangement with Song and Arrange in the top bar, 6 pattern squares and a Plays in 1-6 row on every track">
   </div>
 </section>
 
 <section class="band" style="background:#131729">
   <div class="wrap">
     <h2>Audio examples</h2>
-    <p class="small">All new for v11, rendered by the real plugin from its factory presets: the new themes, the relaxing ambient pads, the Rhythm and Harmony buttons, the Sound Enhancer (with an off/on comparison), and six untouched rolls of the big ROLL ALL dice. Each lists its sounds, which tracks use Rhythm or Harmony, and the enhancer preset.</p>
+    <p class="small">All new for v12, rendered by the real plugin from its factory presets. <b>Before / after</b> pairs play the same notes on the old sound and on the new modal or granular sound. The <b>Songs</b> each run 6 patterns where tracks come in and drop out (intro, verse, chorus, breakdown, ending), exactly like muting and unmuting a track on certain patterns.</p>
     <div class="tracks" id="tracks"></div>
   </div>
 </section>
 
 <section class="band">
   <div class="wrap">
-    <h2>New in v11: Rhythm &amp; Harmony buttons, a Sound Enhancer, new themes</h2>
+    <h2>New in v12: modal &amp; granular synthesis, songs that build</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--arp)"><b>Modal synthesis</b>A new Osc A type, "Modal (struck)": a mallet hits a bank of tuned resonators shaped like a real object. Materials: Wood Bar, Bell, Glass, Gong, Timpani, Tine. Knobs: Ring, Hi Damp, Mallet, Inharm. 14 sounds: Church Bell, Tubular Bells, Handbell Choir, Celesta, Glass Bowl, Crystal Chimes, Marimba, Rosewood Xylophone, Kalimba, Music Box, Concert Timpani, Temple Gong, Singing Bowl, Steel Plate Clang.</div>
+      <div class="mode" style="--c:var(--chord)"><b>Granular synthesis</b>"Granular (cloud)": up to 90 tiny overlapping grains a second, each slightly detuned and panned, some an octave up for shimmer. Knobs: Grain Size, Grain Dens, Grain Spray, Shimmer. 10 pads: Aurora, Frozen Choir, Shimmer Cloud, Dust Motes, Ghost Whispers, Dark Nebula, Glass Rain, Elven Breath, Time Stop, Spirit Swarm.</div>
+      <div class="mode" style="--c:var(--mel)"><b>6 patterns</b>Every track now has pattern squares 1-6, and the order box takes 1-6 ("1 2 3 2 3 4" = intro, verse, chorus, verse, chorus, ending).</div>
+      <div class="mode" style="--c:var(--bass)"><b>Plays in 1-6</b>A row of six switches on each track. Switch a pattern off and the track is silent for that pattern, like muting it there and unmuting it after. The playing pattern lights up.</div>
+      <div class="mode" style="--c:var(--drums)"><b>Song &amp; Length</b>Song (on by default) moves every track to its next pattern together, once per song pattern, so pattern 2 means the same moment on every track. Length sets the song to 1-6 patterns. Song MIDI and Export MP3 render the whole arranged song.</div>
+      <div class="mode" style="--c:var(--rec)"><b>Arrange menu</b>One click: intro/verse/chorus/ending, build-up (a new track every pattern), intro and ending without bass and drums, breakdown in pattern 4, call and answer, arp only in 2 and 4, melody starts in 2, fade out. Plus "Give every track 6 patterns". The dice sometimes arranges too.</div>
+      <div class="mode" style="--c:var(--pads)"><b>20 new presets</b>Modal - Bell Tower, Marimba Village, Music Box Lullaby, Temple of the Gong, Kalimba Glade, Timpani Charge; Granular - Aurora, Frozen Time, Spirit Swarm, Frozen Choir, Ghost Whispers, Shimmer Faerie Forest; and 8 "Song -" presets.</div>
+    </div>
+    <h2 style="margin-top:36px">New in v11: Rhythm &amp; Harmony buttons, a Sound Enhancer, new themes</h2>
     <div class="modes">
       <div class="mode" style="--c:var(--chord)"><b>Rhythm button</b>On every pitched track. Turn it on and the track's notes play in a rhythm: Straight 8ths and 16ths, Pulsing Quarters, Gallop, Reverse Gallop, Dotted, Triplets, Shuffle, Tresillo, Cinematic Ostinato, Syncopated, Offbeats, March, Waltz, Jig 6/8, Heartbeat, Battle Charge, Half-Note Swells, Sparkle 32nds, Habanera.</div>
       <div class="mode" style="--c:var(--mel)"><b>Harmony button</b>Every note gets harmony in the key: 3rd above or below, 6th below, a triad, octave up or down, power 5th, the chord tone above, a choir (3rd up + 6th down) or a 10th below.</div>
@@ -188,360 +198,75 @@ footer{border-top:1px solid var(--line)}
   </div>
 </section>
 
-<footer class="band"><div class="wrap small">Chordpeggio v11 · JUCE 8 · SoundFont playback by TinySoundFont (MIT) · GeneralUser GS by S. Christian Collins · built from the spec in PROMPT.md</div></footer>
+<footer class="band"><div class="wrap small">Chordpeggio v12 · JUCE 8 · SoundFont playback by TinySoundFont (MIT) · GeneralUser GS by S. Christian Collins · built from the spec in PROMPT.md</div></footer>
 
 <script>
 {
   const tracks = [
     [
-        "01_spooky_mummys_tomb",
-        "Mummy's Tomb",
-        "Oboe · FX Mummy Sand Wind · Spiccato Strings · Desert Tomb Pad · Melody Harmony: 6th Below · Enhancer: Dungeon Depth 50%",
-        [
-            "mel",
-            "cnt",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Spooky"
-    ],
-    [
-        "02_spooky_witchs_hut",
-        "Witch's Hut",
-        "Glass Harmonica · Bassoon · Celesta · Witchlight Pad · Arp Harmony: Octave Down · Enhancer: Vintage Tape 45%",
-        [
-            "mel",
-            "cnt",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Spooky"
-    ],
-    [
-        "03_spooky_graveyard_at_midnight",
-        "Graveyard at Midnight",
-        "Sirens Choir · Cello &amp; Bass Section · Tubular Bells · Undead Choir · Enhancer: Dungeon Depth 45%",
-        [
-            "mel",
-            "cnt",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Spooky"
-    ],
-    [
-        "04_spooky_haunted_forest",
-        "Haunted Forest",
-        "Elven Alto Flute · Glass Harmonica · Ghostly Whispers · Sub Drone Bass · Melody Harmony: 3rd Below · Enhancer: Dungeon Depth 40%",
-        [
-            "mel",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Spooky"
-    ],
-    [
-        "05_spooky_headless_horseman_chase",
-        "Headless Horseman Chase",
-        "Solo Violin · FX Galloping Horse · Spiccato Strings · Tremolo Strings · Chord Rhythm: Gallop · Enhancer: Punchy 50%",
-        [
-            "mel",
-            "cnt",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Spooky"
-    ],
-    [
-        "06_monster_intro_swamp_creature",
-        "Swamp Creature",
-        "Bassoon Reedy · Marimba · Swamp Mist Pad · Contrabass Pizzicato · Melody Harmony: Octave Down · Enhancer: Dungeon Depth 55%",
-        [
-            "mel",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Monster intro"
-    ],
-    [
-        "07_monster_intro_oaken_treant",
-        "Oaken Treant",
-        "Wyrm Cello · Kantele · Ancient Oak Pad · Cello &amp; Bass Section · Melody Harmony: Octave Down · Enhancer: Wide Cinematic 50%",
-        [
-            "mel",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Monster intro"
-    ],
-    [
-        "08_monster_intro_scary_gorgon",
-        "Scary Gorgon",
-        "Oboe · FX Gorgon Hiss · Glass Harmonica · Dark Matter Pad · Chord Rhythm: Tresillo 3+3+2 · Enhancer: Dungeon Depth 50%",
-        [
-            "mel",
-            "cnt",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Monster intro"
-    ],
-    [
-        "09_battle_trumpeting_charge",
-        "Trumpeting Charge",
-        "Fanfare Trumpets Bright · French Horns · Royal Brass Ensemble · Brass Swell · Melody Harmony: 3rd Above · Enhancer: Epic Loud 50%",
-        [
-            "mel",
-            "cnt",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Battle"
-    ],
-    [
-        "10_battle_barbarian_battle",
-        "Barbarian Battle",
-        "War Horns · Low Brass · Epic Brass Stabs · Tuba · Melody Harmony: 5th Above (Power); Chord Rhythm: Battle Charge · Enhancer: Epic Loud 60%",
-        [
-            "mel",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Battle"
-    ],
-    [
-        "11_royal_noble_knight",
-        "Noble Knight",
-        "French Horns · Imperial Trombones · String Ensemble · Royal Brass Ensemble · Melody Harmony: 3rd Above; Chord Rhythm: March · Enhancer: Wide Cinematic 50%",
-        [
-            "mel",
-            "cnt",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Royal"
-    ],
-    [
-        "12_elven_faerie_forest",
-        "Faerie Forest",
-        "Faerie Ocarina · Elven Alto Flute · Celesta · Faerie Glow Pad · Enhancer: Crystal Shimmer 45%",
-        [
-            "mel",
-            "cnt",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Elven"
-    ],
-    [
-        "13_cozy_wizards_cottage",
-        "Wizard's Cottage",
-        "Elven Flute · Bassoon · Bard's Lute Bright · Hearthfire Pad · Enhancer: Warm & Full 50%",
-        [
-            "mel",
-            "cnt",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Cozy"
-    ],
-    [
-        "14_cozy_magical_library",
-        "Magical Library",
-        "Celesta · Hall Strings Soft · Music Box · Library Dust Pad · Enhancer: Soft Ambient 50%",
-        [
-            "mel",
-            "cnt",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Cozy"
-    ],
-    [
-        "15_ambient_calm_horizon",
-        "Calm Horizon",
-        "Concert Harp · Calm Horizon Pad · Enhancer: Soft Ambient 50%",
+        "01_before_fm_bells_evening",
+        "Before: FM bells (Evening Bells)",
+        "The old FM \"Spirit Bells\" arp over a subtractive pad. Same notes as the next track. (preset: Ambient - Evening Bells)",
         [
             "arp",
             "chord"
         ],
-        "Relaxing ambient pads"
+        "New synth: before / after"
     ],
     [
-        "16_ambient_floating_isles",
-        "Floating Isles",
-        "Elven Alto Flute · Crystal Lyre · Faerie Glow Pad · Enhancer: Soft Ambient 50%",
-        [
-            "mel",
-            "arp",
-            "chord"
-        ],
-        "Relaxing ambient pads"
-    ],
-    [
-        "17_ambient_mist_over_the_lake",
-        "Mist over the Lake",
-        "Kantele · PWM Dusk Pad · Enhancer: Soft Ambient 45%",
+        "02_after_modal_bell_tower",
+        "After: Modal church bell + granular pad",
+        "The same arp and chords on the new struck-bell (modal) sound with the granular Aurora pad underneath. (preset: Modal - Bell Tower)",
         [
             "arp",
             "chord"
         ],
-        "Relaxing ambient pads"
+        "New synth: before / after"
     ],
     [
-        "18_ambient_evening_bells",
-        "Evening Bells",
-        "Spirit Bells · Hearthfire Pad · Enhancer: Soft Ambient 40%",
+        "03_before_pad_calm_horizon",
+        "Before: subtractive pad (Calm Horizon)",
+        "Harp over the old \"Calm Horizon\" subtractive pad. (preset: Ambient - Calm Horizon)",
         [
             "arp",
             "chord"
         ],
-        "Relaxing ambient pads"
+        "New synth: before / after"
     ],
     [
-        "19_ambient_sleepy_meadow",
-        "Sleepy Meadow",
-        "Hall Strings Soft · Fairy Dulcimer · Sunbeam Pad · Enhancer: Soft Ambient 45%",
-        [
-            "cnt",
-            "arp",
-            "chord"
-        ],
-        "Relaxing ambient pads"
-    ],
-    [
-        "20_ambient_moonbeam_drift",
-        "Moonbeam Drift",
-        "Moon Harp · Witchlight Pad · Enhancer: Soft Ambient 50%",
+        "04_after_granular_aurora",
+        "After: granular Aurora pad + crystal chimes",
+        "Same arp and chords: modal crystal chimes over a granular cloud pad. (preset: Granular - Aurora)",
         [
             "arp",
             "chord"
         ],
-        "Relaxing ambient pads"
+        "New synth: before / after"
     ],
     [
-        "21_ambient_lantern_festival",
-        "Lantern Festival",
-        "Faerie Ocarina · Celesta · Library Dust Pad · Melody Harmony: 3rd Below · Enhancer: Crystal Shimmer 40%",
-        [
-            "mel",
-            "arp",
-            "chord"
-        ],
-        "Relaxing ambient pads"
-    ],
-    [
-        "22_ambient_ancient_grove",
-        "Ancient Grove",
-        "Kantele · Ancient Oak Pad · Sub Drone Bass · Enhancer: Soft Ambient 50%",
-        [
-            "arp",
-            "chord",
-            "bass"
-        ],
-        "Relaxing ambient pads"
-    ],
-    [
-        "23_ambient_shimmering_shallows",
-        "Shimmering Shallows",
-        "Rune Kalimba · Shimmer Pad · Chord Rhythm: Half-Note Swells · Enhancer: Crystal Shimmer 40%",
+        "05_before_pizzicato_overworld",
+        "Before: pizzicato (Kingdom Overworld)",
+        "The original overworld arp on pizzicato strings. (preset: Kingdom Overworld)",
         [
             "arp",
             "chord"
         ],
-        "Relaxing ambient pads"
+        "New synth: before / after"
     ],
     [
-        "24_rhythm_gallop_low_strings",
-        "Gallop Low Strings",
-        "Low Strings · Cello Ostinato Marcato · Low Strings Ominous · Cello &amp; Bass Section · Chord Rhythm: Gallop · Enhancer: Punchy 50%",
-        [
-            "cnt",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Rhythm button"
-    ],
-    [
-        "25_rhythm_cinematic_ostinato_pad",
-        "Cinematic Ostinato Pad",
-        "Celesta · Starfall Pad · Chord Rhythm: Cinematic Ostinato · Enhancer: Wide Cinematic 50%",
+        "06_after_modal_marimba_village",
+        "After: modal marimba + rosewood xylophone",
+        "The same arp and chords played on struck wooden bars. (preset: Modal - Marimba Village)",
         [
             "arp",
             "chord"
         ],
-        "Rhythm button"
+        "New synth: before / after"
     ],
     [
-        "26_rhythm_tavern_jig_chords",
-        "Tavern Jig Chords",
-        "Tavern Fiddle · Bard's Lute Bright · Tavern Accordion · Contrabass Pizzicato · Chord Rhythm: Jig 6/8 · Enhancer: Warm & Full 45%",
-        [
-            "mel",
-            "arp",
-            "chord",
-            "bass",
-            "drums"
-        ],
-        "Rhythm button"
-    ],
-    [
-        "27_rhythm_heartbeat_dread",
-        "Heartbeat Dread",
-        "FX Ghoul Moan · Music Box · Dark Matter Pad · Chord Rhythm: Heartbeat · Enhancer: Dungeon Depth 50%",
-        [
-            "cnt",
-            "arp",
-            "chord"
-        ],
-        "Rhythm button"
-    ],
-    [
-        "28_harmony_twin_flutes_in_3rds",
-        "Twin Flutes in 3rds",
-        "Elven Alto Flute · Hall Strings Soft · Moon Harp · Elysian Fields Pad · Melody Harmony: 3rd Above · Enhancer: Crystal Shimmer 40%",
-        [
-            "mel",
-            "cnt",
-            "arp",
-            "chord"
-        ],
-        "Harmony button"
-    ],
-    [
-        "29_harmony_choir_of_3rds_and_6ths",
-        "Choir of 3rds and 6ths",
-        "Boy Soprano · Celestial Choir Pad · Concert Harp · Velvet Twilight Pad · Melody Harmony: Choir (3rd Up + 6th Down) · Enhancer: Wide Cinematic 45%",
+        "07_before_witchs_hut",
+        "Before: Witch's Hut",
+        "The v11 theme, unchanged. (preset: Spooky - Witch's Hut)",
         [
             "mel",
             "cnt",
@@ -550,12 +275,12 @@ footer{border-top:1px solid var(--line)}
             "bass",
             "drums"
         ],
-        "Harmony button"
+        "New synth: before / after"
     ],
     [
-        "30_harmony_power_fifths_brass",
-        "Power Fifths Brass",
-        "Fanfare Trumpets Bright · Imperial Trombones · Royal Brass Ensemble · Brass Swell · Melody Harmony: 5th Above (Power); Counter Harmony: Octave Down · Enhancer: Epic Loud 50%",
+        "08_after_granular_ghost_whispers",
+        "After: Witch's Hut with granular whispers",
+        "Same theme with the pad swapped for granular \"Ghost Whispers\" and the arp for a modal glass bowl. (preset: Granular - Ghost Whispers)",
         [
             "mel",
             "cnt",
@@ -564,22 +289,12 @@ footer{border-top:1px solid var(--line)}
             "bass",
             "drums"
         ],
-        "Harmony button"
+        "New synth: before / after"
     ],
     [
-        "31_harmony_chord_tone_arp",
-        "Chord Tone Arp",
-        "Moon Harp · Fountain Mist Pad · Arp Harmony: Chord Tone Above · Enhancer: Soft Ambient 50%",
-        [
-            "arp",
-            "chord"
-        ],
-        "Harmony button"
-    ],
-    [
-        "32_enhancer_off",
-        "Enhancer off (compare)",
-        "Trumpeting Charge with the master Sound Enhancer switched off, to compare — Fanfare Trumpets Bright · French Horns · Royal Brass Ensemble · Brass Swell · Melody Harmony: 3rd Above · Enhancer off",
+        "09_before_trumpeting_charge",
+        "Before: Trumpeting Charge",
+        "The v11 battle theme with its original bass. (preset: Battle - Trumpeting Charge)",
         [
             "mel",
             "cnt",
@@ -588,12 +303,12 @@ footer{border-top:1px solid var(--line)}
             "bass",
             "drums"
         ],
-        "Sound Enhancer"
+        "New synth: before / after"
     ],
     [
-        "33_enhancer_epic_loud",
-        "Enhancer: Epic Loud",
-        "The same Trumpeting Charge through the Sound Enhancer's Epic Loud preset — Fanfare Trumpets Bright · French Horns · Royal Brass Ensemble · Brass Swell · Melody Harmony: 3rd Above · Enhancer: Epic Loud 80%",
+        "10_after_modal_timpani_charge",
+        "After: modal timpani on the bass line",
+        "Same battle theme with the bass played by the new modal Concert Timpani. (preset: Modal - Timpani Charge)",
         [
             "mel",
             "cnt",
@@ -602,22 +317,100 @@ footer{border-top:1px solid var(--line)}
             "bass",
             "drums"
         ],
-        "Sound Enhancer"
+        "New synth: before / after"
     ],
     [
-        "34_enhancer_wide_cinematic",
-        "Enhancer: Wide Cinematic",
-        "Calm Horizon through the Sound Enhancer's Wide Cinematic preset — Concert Harp · Calm Horizon Pad · Enhancer: Wide Cinematic 80%",
+        "11_before_faerie_forest",
+        "Before: Faerie Forest",
+        "The v11 faerie theme. (preset: Elven - Faerie Forest)",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "New synth: before / after"
+    ],
+    [
+        "12_after_granular_shimmer_faerie",
+        "After: Faerie Forest with shimmer cloud",
+        "Granular \"Shimmer Cloud\" pad and modal celesta in place of the old pad and arp. (preset: Granular - Shimmer Faerie Forest)",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "New synth: before / after"
+    ],
+    [
+        "13_modal_music_box_lullaby",
+        "Modal music box lullaby",
+        "A struck-tine music box over a breathy granular pad. (preset: Modal - Music Box Lullaby)",
         [
             "arp",
             "chord"
         ],
-        "Sound Enhancer"
+        "Modal and granular showcase"
     ],
     [
-        "35_enhancer_dungeon_depth",
-        "Enhancer: Dungeon Depth",
-        "Graveyard at Midnight through the Sound Enhancer's Dungeon Depth preset — Sirens Choir · Cello &amp; Bass Section · Tubular Bells · Undead Choir · Enhancer: Dungeon Depth 80%",
+        "14_modal_temple_of_the_gong",
+        "Temple of the gong",
+        "Singing bowl arp over the dark granular \"Nebula\" cloud. (preset: Modal - Temple of the Gong)",
+        [
+            "arp",
+            "chord"
+        ],
+        "Modal and granular showcase"
+    ],
+    [
+        "15_modal_kalimba_glade",
+        "Kalimba glade",
+        "Modal kalimba over the granular \"Frozen Choir\". (preset: Modal - Kalimba Glade)",
+        [
+            "arp",
+            "chord"
+        ],
+        "Modal and granular showcase"
+    ],
+    [
+        "16_granular_frozen_time",
+        "Frozen time",
+        "Glass bowl strikes over the slow \"Time Stop\" grain cloud. (preset: Granular - Frozen Time)",
+        [
+            "arp",
+            "chord"
+        ],
+        "Modal and granular showcase"
+    ],
+    [
+        "17_granular_spirit_swarm",
+        "Spirit swarm",
+        "Granular glass rain over a swarming grain pad. (preset: Granular - Spirit Swarm)",
+        [
+            "arp",
+            "chord"
+        ],
+        "Modal and granular showcase"
+    ],
+    [
+        "18_granular_frozen_choir",
+        "Frozen choir and handbells",
+        "Modal handbell choir over a frozen granular choir. (preset: Granular - Frozen Choir)",
+        [
+            "arp",
+            "chord"
+        ],
+        "Modal and granular showcase"
+    ],
+    [
+        "19_song_noble_knight_intro_to_ending",
+        "Song: intro, verse, chorus, verse, chorus, ending",
+        "Pattern 1 is a quiet intro (no melody, bass or drums), patterns 2-5 run verse/chorus with the counter-line only in the choruses, pattern 6 is the ending. (preset: Song - Noble Knight (intro to ending))",
         [
             "mel",
             "cnt",
@@ -626,12 +419,12 @@ footer{border-top:1px solid var(--line)}
             "bass",
             "drums"
         ],
-        "Sound Enhancer"
+        "Songs: tracks start and stop on patterns"
     ],
     [
-        "36_big_dice_roll_3",
-        "Big dice roll #3",
-        "ROLL ALL, untouched: F# Harmonic Minor, 139 BPM - Imperial March / Imperial Trombones — Low Brass · Oboe · Fireside Piano · Imperial Trombones · Arp Harmony: 6th Below · Enhancer: Punchy 36%",
+        "20_song_faerie_forest_build_up",
+        "Song: build-up, a new track every pattern",
+        "Chords alone, then the arp joins, then bass, drums, melody and finally the counter-line. (preset: Song - Faerie Forest Build-up)",
         [
             "mel",
             "cnt",
@@ -640,12 +433,12 @@ footer{border-top:1px solid var(--line)}
             "bass",
             "drums"
         ],
-        "Big dice"
+        "Songs: tracks start and stop on patterns"
     ],
     [
-        "37_big_dice_roll_17",
-        "Big dice roll #17",
-        "ROLL ALL, untouched: Eb Locrian, 126 BPM - Eldritch Horror / Ancient Ruins Pad — Bassoon Reedy · Elven Flute · Pizzicato · Ancient Ruins Pad · Melody Harmony: Octave Down · Enhancer: Punchy 39%",
+        "21_song_wizards_cottage_melody_from_2",
+        "Song: the melody starts on pattern 2",
+        "Everything plays from the start except the melody, which comes in on pattern 2. (preset: Song - Wizard's Cottage, Melody from 2)",
         [
             "mel",
             "cnt",
@@ -654,12 +447,12 @@ footer{border-top:1px solid var(--line)}
             "bass",
             "drums"
         ],
-        "Big dice"
+        "Songs: tracks start and stop on patterns"
     ],
     [
-        "38_big_dice_roll_42",
-        "Big dice roll #42",
-        "ROLL ALL, untouched: E Natural Minor, 78 BPM - Charge of the Knights / Ethereal Choir — French Horns · Bassoon · Low Strings Ominous · Ethereal Choir · Melody Harmony: 3rd Above; Arp Harmony: 3rd Above · Enhancer: Dungeon Depth 33%",
+        "22_song_mummys_tomb_arp_in_2_and_4",
+        "Song: the arp only plays on patterns 2 and 4",
+        "The arp drops in for patterns 2 and 4 only; the rest of the band plays throughout. (preset: Song - Mummy's Tomb, Arp in 2 and 4)",
         [
             "mel",
             "cnt",
@@ -668,12 +461,12 @@ footer{border-top:1px solid var(--line)}
             "bass",
             "drums"
         ],
-        "Big dice"
+        "Songs: tracks start and stop on patterns"
     ],
     [
-        "39_big_dice_roll_77",
-        "Big dice roll #77",
-        "ROLL ALL, untouched: B Major, 115 BPM - Oath of the Paladin / Pizzicato — Oboe · Boy Soprano · Pizzicato · Pizzicato · Bass Rhythm: Tresillo 3+3+2 · Enhancer: Warm & Full 42%",
+        "23_song_barbarian_battle_breakdown",
+        "Song: breakdown on pattern 4",
+        "Melody, bass, counter and drums drop out for pattern 4, then crash back in. (preset: Song - Barbarian Battle Breakdown)",
         [
             "mel",
             "cnt",
@@ -682,12 +475,12 @@ footer{border-top:1px solid var(--line)}
             "bass",
             "drums"
         ],
-        "Big dice"
+        "Songs: tracks start and stop on patterns"
     ],
     [
-        "40_big_dice_roll_123",
-        "Big dice roll #123",
-        "ROLL ALL, untouched: Ab Dorian, 110 BPM - Ancient Relic / Velvet Twilight Pad — Monks' Chant · Baroque Recorder · Hammered Dulcimer · Velvet Twilight Pad · Chord Rhythm: Straight 16ths · Enhancer: Bright & Clear 33%",
+        "24_song_trumpeting_charge_fade_out",
+        "Song: tracks drop away at the end",
+        "Counter-line and drums stop after pattern 4, melody and bass after pattern 5. (preset: Song - Trumpeting Charge Fade Out)",
         [
             "mel",
             "cnt",
@@ -696,12 +489,12 @@ footer{border-top:1px solid var(--line)}
             "bass",
             "drums"
         ],
-        "Big dice"
+        "Songs: tracks start and stop on patterns"
     ],
     [
-        "41_big_dice_roll_2026",
-        "Big dice roll #2026",
-        "ROLL ALL, untouched: D Natural Minor, 99 BPM - Clash of Titans / Sirens Choir — Baroque Strings · Solo Cello Expressive · Marimba · Sirens Choir · Chord Rhythm: Battle Charge · Enhancer: Epic Loud 39%",
+        "25_song_witchs_hut_call_and_answer",
+        "Song: call and answer",
+        "Melody on patterns 1, 3, 5; the counter-line answers on 2, 4, 6. (preset: Song - Witch's Hut Call and Answer)",
         [
             "mel",
             "cnt",
@@ -710,7 +503,21 @@ footer{border-top:1px solid var(--line)}
             "bass",
             "drums"
         ],
-        "Big dice"
+        "Songs: tracks start and stop on patterns"
+    ],
+    [
+        "26_song_magical_library_quiet_intro",
+        "Song: intro and ending without bass and drums",
+        "Bass and drums sit out the first and last pattern. (preset: Song - Magical Library, Quiet Intro)",
+        [
+            "mel",
+            "cnt",
+            "arp",
+            "chord",
+            "bass",
+            "drums"
+        ],
+        "Songs: tracks start and stop on patterns"
     ]
 ];
   const label = { mel: "Melody", arp: "Arp", chord: "Chord", bass: "Bass", rec: "Record", cnt: "Counter", drums: "Drums" };

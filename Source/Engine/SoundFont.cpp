@@ -226,6 +226,7 @@ const char* fxPresetForSynthCategory (const std::string& category, int section)
     if (category == "Orchestral Bass") return "Bass Deep Orchestral";
     if (category == "Woodwinds") return "Woodwinds Breath";
     if (category == "Plucked" || category == "Mallets & Bells") return "Soft Harp & Bells";
+    if (category == "Modal Bells & Percussion") return section == BassSection ? "Timpani & Toms Thunder" : "Concert Hall";
     return "Dry (no FX)";   // pads, fantasy instruments, ambience and effects keep their own sound
 }
 

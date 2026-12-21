@@ -373,6 +373,42 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     };
     addAndMakeVisible (rollAllButton);
 
+    // ---- v12: song patterns and arrangements
+    songButton.setTooltip ("Song patterns: every track moves to its next pattern together (once per song pattern, as long as the "
+                           "longest track's loop), like patterns in a song. Off = each track moves on at the end of its own loop");
+    buttonAtts.push_back (std::make_unique<BA> (st, "songSync", songButton));
+    songButton.setWantsKeyboardFocus (false);
+    addAndMakeVisible (songButton);
+    songLenLabel.setText ("Length", juce::dontSendNotification);
+    songLenLabel.setJustificationType (juce::Justification::centredRight);
+    addAndMakeVisible (songLenLabel);
+    songLenBox.addItem ("Auto", 1);
+    for (int k = 1; k <= kMaxPatterns; ++k) songLenBox.addItem (juce::String (k) + (k == 1 ? " pattern" : " patterns"), k + 1);
+    songLenBox.setTooltip ("Song length in patterns. The \"Plays in\" buttons 1-6 on each track say which of them the track plays in. "
+                           "Auto = the most patterns any track has");
+    comboAtts.push_back (std::make_unique<CA> (st, "songParts", songLenBox));
+    addAndMakeVisible (songLenBox);
+    arrangeButton.setTooltip ("Arrangements: which song patterns each track plays in, so tracks come in and drop out as the song "
+                              "builds (intro, verse, chorus, ending...). Same as muting and unmuting a track at the right moment");
+    arrangeButton.onClick = [this]
+    {
+        juce::PopupMenu m;
+        auto names = arrangementNames();
+        for (int i = 0; i < names.size(); ++i) m.addItem (i + 1, names[i]);
+        m.addSeparator();
+        m.addItem (100, "Give every track 6 patterns (2-6 made from pattern 1)");
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&arrangeButton), [this, names] (int r)
+        {
+            if (r <= 0) return;
+            proc.pushUndoSnapshot();
+            if (r == 100) { giveSixPatterns (proc); showMessage ("Every track has 6 patterns now: 2-6 are made from pattern 1 until you edit them"); }
+            else { applyArrangement (proc, r - 1); showMessage ("Arrangement: " + names[r - 1] + " (6 song patterns; see each track's Plays in buttons)"); }
+            proc.pushUndoSnapshot();
+            for (auto& sp : sections) if (sp) sp->refresh();
+        });
+    };
+    addAndMakeVisible (arrangeButton);
+
     // ---- sections, keyboard, status
     for (int s = 0; s < NumSections; ++s)
     {
@@ -883,7 +919,8 @@ void ChordpeggioEditor::resized()
     place (exportSongButton, 80);
     place (exportStemsButton, 56);
     place (styleLabel, 40, 3); place (styleEditor, 130, 14);
-    place (rollAllButton, 128);
+    place (rollAllButton, 128, 14);
+    place (songButton, 64); place (songLenLabel, 48, 3); place (songLenBox, 104); place (arrangeButton, 84);
     placeR (maximizeButton, 84);
     placeR (themeBox, 120, 3); placeR (themeLabel, 46);
 

@@ -264,6 +264,7 @@ Engine::Engine()
 {
     for (auto& p : playStep) p.store (-1);
     for (auto& p : playingVariant) p.store (-1);
+    for (auto& p : playingPart) p.store (-1);
     for (auto& p : labelPool) p.store (0);
     voices.reserve (512);
     pendingCC.reserve (256);
@@ -594,6 +595,76 @@ void Engine::variantFor (const SectionSettings& ss, long long cycle, int& p, int
     var = (ss.varOn (p) && rep > 0) ? (int) ((rep - 1) % kVariations) + 1 : 0;
 }
 
+// v12: song patterns ----------------------------------------------------------------------
+double EngineSettings::songPartQuarters() const
+{
+    double q = 0;
+    for (int i = 0; i < NumSections; ++i)
+    {
+        if (i == RecordSection || ! section[(size_t) i].enabled) continue;
+        const auto& ss = section[(size_t) i];
+        q = std::max (q, stepsPerBar (timeSig, ss.rate) * std::clamp (ss.bars, 1, kMaxBars) * rateToQuarters (ss.rate));
+    }
+    return q;
+}
+
+int EngineSettings::songLength() const
+{
+    if (songParts > 0) return std::clamp (songParts, 1, kMaxPatterns);
+    int n = 1;
+    for (int i = 0; i < NumSections; ++i)
+        if (i != RecordSection && section[(size_t) i].enabled) n = std::max (n, section[(size_t) i].orderLength());
+    return std::min (n, 16);
+}
+
+Engine::StepPlace Engine::placeStep (const EngineSettings& st, int s, long long k)
+{
+    StepPlace pl;
+    const auto& ss = st.section[(size_t) s];
+    const int total = std::max (1, stepsPerBar (st.timeSig, ss.rate) * std::clamp (ss.bars, 1, kMaxBars));
+    k = std::max (0LL, k);
+    const double partQ = st.songPartQuarters();
+    const double sq = rateToQuarters (ss.rate);
+    if (! st.songSync || s == RecordSection || partQ <= 0 || sq <= 0)
+    {
+        pl.idx = (int) (k % total);
+        pl.cycle = k / total;
+        variantFor (ss, pl.cycle, pl.pattern, pl.variation);
+        pl.part = (int) (pl.cycle % std::max (1, st.songLength()));
+        pl.silent = s != RecordSection && ! ss.playsIn (pl.part);
+        return pl;
+    }
+    // every section moves on together, once per song pattern; a shorter loop repeats inside it
+    const long long partSteps = std::max (1LL, std::llround (partQ / sq));
+    const long long part = k / partSteps;
+    const long long local = k - part * partSteps;
+    const long long loopsPerPart = (partSteps + total - 1) / total;
+    const long long ownLoop = local / total;
+    pl.idx = (int) (local % total);
+    pl.cycle = part * loopsPerPart + ownLoop;
+    const int len = std::max (1, ss.orderLength());
+    const int at = (int) (part % len);
+    pl.pattern = ss.orderAt (at);
+    int perPass = 0, before = 0;
+    for (int i = 0; i < len; ++i)
+        if (ss.orderAt (i) == pl.pattern) { ++perPass; if (i < at) ++before; }
+    const long long rep = ((part / len) * perPass + before) * loopsPerPart + ownLoop;
+    pl.variation = (ss.varOn (pl.pattern) && rep > 0) ? (int) ((rep - 1) % kVariations) + 1 : 0;
+    pl.part = (int) (part % std::max (1, st.songLength()));
+    pl.silent = ! ss.playsIn (pl.part);
+    return pl;
+}
+
+const Pattern& Engine::patternAt (int s, const StepPlace& pl)
+{
+    auto& v = variants[(size_t) s];
+    int p = std::clamp (pl.pattern, 0, std::max (0, v.count - 1));
+    int var = v.var[(size_t) p] ? pl.variation : 0;
+    playingVariant[(size_t) s].store (p * 4 + var);
+    playingPart[(size_t) s].store (pl.part);
+    return variantPattern (v, patterns[(size_t) s], p, var);
+}
+
 const Pattern& Engine::variantPattern (const SectionVariants& v, const Pattern& base, int p, int var)
 {
     p = std::clamp (p, 0, std::max (0, v.count - 1));
@@ -634,10 +705,10 @@ void Engine::refreshVariants()
         auto& v = variants[(size_t) s];
         if (ss.patternCount() <= 1 && ! ss.varLoop) { v.count = 1; v.varLoop = false; v.var = {}; v.signature = 0; continue; }
         uint64_t sig = hashPattern (patterns[(size_t) s]);
-        for (int k = 0; k < 3; ++k)
+        for (int k = 0; k < kMaxPatterns - 1; ++k)
             sig = sig * 31 ^ (userOwned[(size_t) s][(size_t) k] ? hashPattern (userPatterns[(size_t) s][(size_t) k]) + (uint64_t) k : 7);
         for (int x : { ss.patternCount(), ss.varLoop ? 1 : 0, ss.varMore[0] ? 1 : 0, ss.varMore[1] ? 1 : 0, ss.varMore[2] ? 1 : 0,
-                       ss.seed, ss.bars, (int) ss.rate, settings.timeSig.num, settings.timeSig.den, settings.key, settings.scale })
+                       ss.varMore[3] ? 1 : 0, ss.varMore[4] ? 1 : 0, ss.seed, ss.bars, (int) ss.rate, settings.timeSig.num, settings.timeSig.den, settings.key, settings.scale })
             sig = sig * 1099511628211ULL ^ (uint64_t) (x + 77);
         if (sig == 0) sig = 1;
         if (sig == v.signature) continue;
@@ -679,9 +750,11 @@ void Engine::playFollowers (double on, double len)
         const int total = totalSteps (f);
         const double stepPos = std::max (0.0, (pos[(size_t) f] + (on - segE0)) / sq);
         const long long k = (long long) std::floor (stepPos + 1e-9);
-        const int idx = (int) (k % total);
-        const long long cycle = k / total;
-        const Pattern& pat = patternFor (f, cycle);
+        const auto place = placeStep (settings, f, k);
+        if (place.silent) continue;   // v12: switched off in this song pattern
+        const int idx = place.idx;
+        const long long cycle = place.cycle;
+        const Pattern& pat = patternAt (f, place);
         // the follower's notes that are "current" at this moment: the latest start at or before it
         double best = -1;
         for (auto& n : pat.notes) if (n.start < total && n.start <= idx + 1e-9) best = std::max (best, n.start);
@@ -700,14 +773,15 @@ void Engine::fireStep (int s, long long k, double clockAt)
 {
     auto& ss = settings.section[(size_t) s];
     const int total = totalSteps (s);
-    const int idx = (int) (k % total);
-    const long long cycle = k / total;
+    const auto place = placeStep (settings, s, k);
+    const int idx = place.idx;
+    const long long cycle = place.cycle;
     playStep[(size_t) s].store (idx);
     const double sq = stepQuarters (s);
     const double qpb = settings.timeSig.quartersPerBar();
-    const Pattern& pat = patternFor (s, cycle);
-
-    const bool canSound = audible (settings, s);
+    const Pattern& pat = patternAt (s, place);
+    // v12: a section switched off in this song pattern keeps time but plays nothing (like Mute)
+    const bool canSound = audible (settings, s) && ! place.silent;
     const bool silentSrc = settings.thruSilent (s);   // plays through its Thru target instead
     const bool follower = isRhythmFollower (s);
     const bool leads = settings.followSource == s && s != RecordSection;
@@ -1275,7 +1349,7 @@ void Engine::advance (int segStart, int segLen, double bpm, std::vector<MidiEven
         bool r = sectionRunning (s);
         if (r && ! running[(size_t) s] && s == RecordSection
             && settings.retrigger != Retrigger::Host) resetSection (s, 0);
-        if (! r && running[(size_t) s]) { playStep[(size_t) s].store (-1); playingVariant[(size_t) s].store (-1); }
+        if (! r && running[(size_t) s]) { playStep[(size_t) s].store (-1); playingVariant[(size_t) s].store (-1); playingPart[(size_t) s].store (-1); }
         running[(size_t) s] = r;
 
         // muting (or another section's solo) silences the section straight away
