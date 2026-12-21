@@ -5,6 +5,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write   # lets the Windows job attach its zip to the "windows-build" release
+
 jobs:
   windows:
     name: Windows x64 (VST3 + Standalone)
@@ -27,14 +30,32 @@ jobs:
       - name: Package
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item -Recurse build/Chordpeggio_artefacts/Release/VST3/Chordpeggio.vst3 dist/
-          Copy-Item build/Chordpeggio_artefacts/Release/Standalone/Chordpeggio.exe dist/
-          Copy-Item build/ChordpeggioScanner_artefacts/Release/ChordpeggioScanner.exe dist/
-          Copy-Item build/ChordpeggioScanner_artefacts/Release/ChordpeggioScanner.exe dist/Chordpeggio.vst3/Contents/x86_64-win/
-          Copy-Item README.md dist/
-          Copy-Item build/selftest_out/selftest_export.* dist/ -ErrorAction SilentlyContinue
-          Compress-Archive -Path dist/* -DestinationPath Chordpeggio-Windows-x64.zip
+          # same layout as the release zip: Chordpeggio-Windows-x64/ with INSTALL.txt and the audio examples
+          $stage = "dist/Chordpeggio-Windows-x64"
+          New-Item -ItemType Directory -Force "$stage/Audio Examples" | Out-Null
+          Copy-Item -Recurse build/Chordpeggio_artefacts/Release/VST3/Chordpeggio.vst3 $stage/
+          Copy-Item build/Chordpeggio_artefacts/Release/Standalone/Chordpeggio.exe $stage/
+          Copy-Item build/ChordpeggioScanner_artefacts/Release/ChordpeggioScanner.exe $stage/
+          Copy-Item build/ChordpeggioScanner_artefacts/Release/ChordpeggioScanner.exe $stage/Chordpeggio.vst3/Contents/x86_64-win/
+          Copy-Item README.md, docs/INSTALL.txt $stage/
+          Copy-Item docs/audio/*.mp3 "$stage/Audio Examples/"
+          Compress-Archive -Path $stage -DestinationPath Chordpeggio-Windows-x64.zip
+
+      # The download link: the zip built here by Microsoft's own compiler and linker, attached to the
+      # "windows-build" release. (Builds made with other toolchains get flagged more often by
+      # antivirus machine-learning heuristics, because they don't look like ordinary Windows programs.)
+      - name: Publish the download
+        if: github.event_name == 'push' && github.ref == 'refs/heads/claude/peaceful-cannon-vi6dvc'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view windows-build --repo ${{ github.repository }} 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create windows-build --repo ${{ github.repository }} --target ${{ github.sha }} --title "Chordpeggio for Windows (latest build)" --notes "VST3 + Standalone, built by GitHub Actions on Windows with Visual Studio. Unzip and read INSTALL.txt."
+          }
+          gh release upload windows-build Chordpeggio-Windows-x64.zip --clobber --repo ${{ github.repository }}
+          gh release edit windows-build --repo ${{ github.repository }} --notes "VST3 + Standalone, built by GitHub Actions on Windows with Visual Studio from commit ${{ github.sha }}. Unzip and read INSTALL.txt."
 
       - uses: actions/upload-artifact@v5
         with:
