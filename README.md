@@ -407,6 +407,18 @@ The binaries are not code-signed, so Windows SmartScreen may warn the first time
 
 User files are kept in `Documents\Chordpeggio\` (`Presets`, `Templates`, `MIDI`, `Exports`).
 
+### "Virus detected" when downloading
+
+Chordpeggio isn't code-signed, so Windows Defender sometimes flags a new build with a
+machine-learning guess (for example *Trojan:Win32/Wacatac.B!ml*). This is a false positive:
+the full source is in this repository and the zip is built from it by the cross-build script.
+
+- To keep the file: **Windows Security > Virus & threat protection > Protection history**,
+  open the Chordpeggio entry, then **Actions > Allow** (or **Restore**). If Chrome blocks it
+  first, open the Downloads page (Ctrl+J) and keep the file from there, if offered.
+- To get it cleared for everyone, submit the zip as a false positive at
+  <https://www.microsoft.com/wdsi/filesubmission>.
+
 ### Different MIDI channels per section (e.g. FL Studio)
 
 Each sequencer has a **MIDI Ch** knob (*Main* = the **Out Ch** setting).

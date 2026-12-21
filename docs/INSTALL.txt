@@ -15,6 +15,18 @@ Standalone app
   Double-click Chordpeggio.exe (keep ChordpeggioScanner.exe next to it).
   Use "Options" (top-left) to pick your audio device and MIDI input.
 
+"Virus detected" when downloading?
+  Chordpeggio is not code-signed (a signing certificate costs money), so
+  Windows Defender / SmartScreen sometimes flags a new build of it with a
+  machine-learning guess such as "Trojan:Win32/Wacatac" - a false positive.
+  - Windows Security > Virus & threat protection > Protection history: open
+    the Chordpeggio entry and choose Actions > Allow (or Restore).
+  - Help get it cleared for everyone: submit the zip as a false positive at
+    https://www.microsoft.com/wdsi/filesubmission (choose "Home customer",
+    "Incorrectly detected as malware"). Microsoft usually clears it within
+    a day or two.
+  - The source is public, and you can build it yourself (see README.md).
+
 New in v7
   - Counter replaces Pads (the COUNTER + DRUMS tab): a counter melody that
     answers the Melody. Mode "Against Melody" plays under it without clashing.

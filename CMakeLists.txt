@@ -1,5 +1,5 @@
 cmake_minimum_required (VERSION 3.22)
-project (Chordpeggio VERSION 1.0.0 LANGUAGES C CXX)
+project (Chordpeggio VERSION 7.0.0 LANGUAGES C CXX)
 
 set (CMAKE_CXX_STANDARD 17)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -54,6 +54,8 @@ FetchContent_MakeAvailable (JUCE)
 
 juce_add_plugin (Chordpeggio
     COMPANY_NAME "Chordpeggio"
+    COMPANY_COPYRIGHT "Chordpeggio"
+    DESCRIPTION "Chordpeggio fantasy orchestral MIDI sequencer"
     BUNDLE_ID "com.chordpeggio.plugin"
     PLUGIN_MANUFACTURER_CODE Cpgo
     PLUGIN_CODE Cpg1
@@ -111,13 +113,20 @@ endif()
 # Out-of-process plug-in scanner: Chordpeggio scans each VST3 in this helper so a crashing
 # plug-in can't take the host down. Ship it next to Chordpeggio.exe and inside
 # Chordpeggio.vst3/Contents/x86_64-win/.
-juce_add_console_app (ChordpeggioScanner PRODUCT_NAME "ChordpeggioScanner")
+# Version info and the same link-time optimisation as the plug-in: unused JUCE code (sockets,
+# internet) is stripped, so the helper doesn't look like a downloader to antivirus heuristics.
+juce_add_console_app (ChordpeggioScanner
+    PRODUCT_NAME "ChordpeggioScanner"
+    COMPANY_NAME "Chordpeggio"
+    COMPANY_COPYRIGHT "Chordpeggio"
+    BUNDLE_ID "com.chordpeggio.scanner"
+    DESCRIPTION "Chordpeggio VST3 plug-in scanner")
 juce_generate_juce_header (ChordpeggioScanner)
 target_sources (ChordpeggioScanner PRIVATE Tools/vst_scanner.cpp)
 target_compile_definitions (ChordpeggioScanner PRIVATE
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_AU=0 JUCE_STANDALONE_APPLICATION=1)
 target_link_libraries (ChordpeggioScanner PRIVATE
-    juce::juce_audio_processors juce::juce_recommended_config_flags)
+    juce::juce_audio_processors juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
 if (WIN32)
     target_link_libraries (ChordpeggioScanner PRIVATE ole32)
 endif()
