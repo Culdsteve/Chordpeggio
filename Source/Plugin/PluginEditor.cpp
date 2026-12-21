@@ -165,10 +165,10 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
     addAndMakeVisible (themeLabel);
 
     // ---- instrument bar
-    instrumentLabel.setText ("Instrument", juce::dontSendNotification);
+    instrumentLabel.setText ("Shared", juce::dontSendNotification);
     addAndMakeVisible (instrumentLabel);
-    instrumentBox.setTooltip ("Shared instrument: the built-in synth sounds, or one VST3 that plays every section "
-                              "without a VST of its own (give a section its own VST from its sound box)");
+    instrumentBox.setTooltip ("Shared VST: one VST3 for every section without a VST of its own. A section's own sound menu "
+                              "changes only that section: its own VST, a built-in sound, or back to this shared VST.");
     instrumentBox.onChange = [this] { instrumentChosen(); };
     addAndMakeVisible (instrumentBox);
 
@@ -189,18 +189,28 @@ ChordpeggioEditor::ChordpeggioEditor (ChordpeggioProcessor& p)
             synthPresetBox.addItem (sp.name, sid++);
         }
     }
-    synthPresetBox.setTooltip ("Sets the sound of ALL sections at once (each section also has its own sound box)");
+    synthPresetBox.setTooltip ("Sets the built-in sound of every section that has no VST of its own (sections with their own VST keep it)");
     synthPresetBox.setTextWhenNothingSelected ("Sound for all...");
     synthPresetBox.onChange = [this]
     {
         int i = synthPresetBox.getSelectedId() - 1;
         if (i < 0 || i >= (int) synthPresets().size()) return;
+        // v8: sections with their own VST keep it; only the others get the new built-in sound
         closeInstrumentWindows();
         proc.instrument.unload();
-        for (int sec = 0; sec < NumSections; ++sec) proc.sectionInstrument (sec).unload();
         rebuildInstrumentBox();
-        proc.setSynthParams (synthPresets()[(size_t) i].params, synthPresets()[(size_t) i].name);
-        showMessage (juce::String ("Synth: ") + synthPresets()[(size_t) i].name);
+        int kept = 0;
+        for (int sec = 0; sec < NumSections; ++sec)
+        {
+            if (sec == DrumsSection) continue;   // drums keep their kit
+            if (proc.sectionInstrument (sec).isLoaded()) { ++kept; continue; }
+            proc.setSectionWantsShared (sec, false);
+            proc.setSectionSynth (sec, synthPresets()[(size_t) i].params, synthPresets()[(size_t) i].name);
+        }
+        proc.synthPresetName = synthPresets()[(size_t) i].name;
+        for (auto& sp : sections) if (sp) sp->rebuildSoundBox();
+        showMessage (juce::String ("Synth: ") + synthPresets()[(size_t) i].name
+                     + (kept > 0 ? "  (" + juce::String (kept) + " section(s) with their own VST kept it)" : juce::String()));
     };
     addAndMakeVisible (synthPresetBox);
 
@@ -548,10 +558,17 @@ void ChordpeggioEditor::instrumentChosen()
     {
         juce::String err;
         auto desc = instrumentList[id - 100];
-        if (proc.instrument.load (desc, err)) showMessage ("Loaded " + desc.name);
+        if (proc.instrument.load (desc, err))
+        {
+            // the top bar is the "all sections" control: every section without its own VST plays it
+            for (int sec = 0; sec < NumSections; ++sec) proc.setSectionWantsShared (sec, true);
+            showMessage ("Loaded " + desc.name + " for every section without its own VST. Pick a sound in a section's "
+                         "menu to change only that section.");
+        }
         else showMessage ("Could not load " + desc.name + ": " + err);
     }
     rebuildInstrumentBox();
+    for (auto& sp : sections) if (sp) sp->rebuildSoundBox();
 }
 
 void ChordpeggioEditor::openScanner()
@@ -603,8 +620,16 @@ void ChordpeggioEditor::closeSectionWindow (int section)
 void ChordpeggioEditor::openSectionSoundEditor (int section)
 {
     auto& slot = proc.sectionInstrument (section);
-    if (! slot.isLoaded()) { openInstrumentEditor(); return; }   // built-in synth (or the shared VST) editor
+    if (! slot.isLoaded() && proc.sectionOnSharedVst (section)) { openInstrumentEditor(); return; }   // the shared VST's editor
     if (auto& w = sectionWindows[(size_t) section]; w != nullptr) { w->toFront (true); return; }
+    if (! slot.isLoaded())
+    {
+        // v8: this section's own built-in synth (editing it changes only this section)
+        sectionWindows[(size_t) section] = std::make_unique<ToolWindow> ("Chordpeggio - " + sectionName (section) + " - Hybrid Synth",
+                                                                        lnf.getTheme().panel, new SynthPanel (proc, section),
+                                                                        [this, section] { closeSectionWindow (section); });
+        return;
+    }
     auto* inst = slot.getInstance();
     juce::Component* content = inst->createEditorIfNeeded();
     if (content == nullptr) content = new juce::GenericAudioProcessorEditor (*inst);

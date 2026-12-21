@@ -225,8 +225,8 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
 
     // ---- this section's own sound: a built-in synth sound or its own VST
     soundBox.setTextWhenNothingSelected ("Sound...");
-    soundBox.setTooltip ("What this section plays: a built-in sound, or a VST loaded just for this section "
-                         "(sections without their own VST use the shared Instrument VST, if one is loaded)");
+    soundBox.setTooltip ("What this section plays: a built-in sound, a VST loaded just for this section, or the shared VST "
+                         "from the top bar. Changing it changes only this section.");
     soundBox.onChange = [this]
     {
         const int id = soundBox.getSelectedId();
@@ -241,6 +241,17 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
             if (onSoundChanged) onSoundChanged();
             if (onMessage) onMessage (ok ? sectionName (section) + " plays " + desc.name + " (its own VST)"
                                          : "Could not load " + desc.name + ": " + err);
+            return;
+        }
+        if (id == 4997)
+        {
+            // back onto the shared VST (the top bar's Instrument): only this section
+            if (proc.sectionInstrument (section).isLoaded()) { if (onBeforeVstChange) onBeforeVstChange (section); proc.sectionInstrument (section).unload(); }
+            proc.setSectionWantsShared (section, true);
+            shownSound = {};
+            syncSoundBox();
+            if (onSoundChanged) onSoundChanged();
+            if (onMessage) onMessage (sectionName (section) + " plays the shared VST (" + proc.instrument.getName() + ")");
             return;
         }
         if (id == 4999)
@@ -258,28 +269,25 @@ SectionPanel::SectionPanel (ChordpeggioProcessor& p, int s)
         {
             if (i < 0 || i >= (int) drumKits().size()) return;
             if (proc.sectionInstrument (section).isLoaded()) { if (onBeforeVstChange) onBeforeVstChange (section); proc.sectionInstrument (section).unload(); }
-            const bool hadShared = proc.instrument.isLoaded();
-            if (hadShared) proc.instrument.unload();
+            proc.setSectionWantsShared (section, false);   // only this section leaves the shared VST
             proc.setSectionSynthByName (section, drumKits()[(size_t) i].name);
             shownSound = {};
             syncSoundBox();
             if (onSoundChanged) onSoundChanged();
-            if (onMessage) onMessage ("Drums kit: " + juce::String (drumKits()[(size_t) i].name)
-                                      + (hadShared ? "  (the shared VST was removed)" : juce::String()));
+            if (onMessage) onMessage ("Drums kit: " + juce::String (drumKits()[(size_t) i].name));
             return;
         }
         if (i < 0 || i >= (int) synthPresets().size()) return;
         const bool hadOwn = proc.sectionInstrument (section).isLoaded();
         if (hadOwn) { if (onBeforeVstChange) onBeforeVstChange (section); proc.sectionInstrument (section).unload(); }
-        const bool hadShared = proc.instrument.isLoaded();
-        if (hadShared) proc.instrument.unload();
+        // v8: only this section changes. The shared VST stays loaded for the other sections.
+        proc.setSectionWantsShared (section, false);
         proc.setSectionSynth (section, synthPresets()[(size_t) i].params, synthPresets()[(size_t) i].name);
         shownSound = {};
         syncSoundBox();
         if (onSoundChanged) onSoundChanged();
         if (onMessage) onMessage (sectionName (section) + " sound: " + synthPresets()[(size_t) i].name
-                                  + (hadShared ? "  (the shared VST was removed: every section without its own VST is back on built-in sounds)"
-                                     : hadOwn ? "  (its VST was removed)" : juce::String()));
+                                  + (hadOwn ? "  (its VST was removed)" : juce::String()));
     };
     rebuildSoundBox();
     addAndMakeVisible (soundBox);
@@ -505,6 +513,11 @@ void SectionPanel::rebuildSoundBox()
             soundBox.addItem (vstChoices[i].name + "  (" + vstChoices[i].manufacturerName + ")", 5000 + i);
         soundBox.addItem ("Remove this section's VST", 4999);
     }
+    if (proc.instrument.isLoaded())
+    {
+        soundBox.addSectionHeading ("Shared VST (top bar)");
+        soundBox.addItem ("Use the shared VST: " + proc.instrument.getName(), 4997);
+    }
     else
     {
         soundBox.addSectionHeading ("VST for this section only");
@@ -537,7 +550,8 @@ void SectionPanel::syncSoundBox()
     if (name == shownSound && (soundBox.getSelectedId() > 0 || soundBox.getText() == name)) return;
     shownSound = name;
     int sel = 0;
-    if (! proc.sectionUsesVst (section))
+    if (proc.sectionOnSharedVst (section)) sel = 4997;
+    else if (! proc.sectionUsesVst (section))
     {
         int idx = 0;
         if (section == DrumsSection)

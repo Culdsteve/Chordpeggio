@@ -14,6 +14,24 @@ The full build spec is in [`PROMPT.md`](PROMPT.md).
 
 ![Chordpeggio v7 - Melody | Arp, Chord | Bass, and the new Counter | Drums row](docs/screenshot-v7-counter-drums.png)
 
+## What's new in v8: phrases that breathe, and sounds that stay put
+
+- **Generated phrases don't always fill the loop.**
+  - Gen sometimes starts a melody, counter, bass or arp a beat or two late, or lets it come in
+    at bar 2.
+  - It sometimes ends a beat or two early, or leaves the last bar empty.
+  - Chords can cut the last chord short, and drums can leave a break before the loop. Chords
+    and drums always keep their downbeat.
+- **Changing a section's sound changes only that section.**
+  - Fixed: picking a built-in sound in one section used to remove the shared VST from every
+    section.
+  - A section's sound menu now offers its own VST, a built-in sound, or **Use the shared
+    VST**. The **Edit** button opens that section's own synth.
+  - The top bar's **Shared** VST and sound menu still set every section, but they leave
+    sections that have their own VST alone.
+- The Windows build now has proper version info (8.0.0), and the VST scanner no longer
+  includes unused network code, which antivirus heuristics could flag.
+
 ## What's new in v7: Counter melodies, Thru and Follow between any sections, Octave
 
 - **Counter replaces Pads.** A second melody that answers the Melody (tab **COUNTER +

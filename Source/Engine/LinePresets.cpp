@@ -313,7 +313,7 @@ Pattern generateMelody (std::mt19937& rng, TimeSig ts, Rate rate, int bars)
         s += len;
     }
     p.sortByTime();
-    return p;
+    { Pattern shaped = p; shapePhrase (shaped, rng, ts, rate, bars, PhraseKind::Line); return shaped; }
 }
 
 Pattern generateBass (std::mt19937& rng, TimeSig ts, Rate rate, int bars)
@@ -349,7 +349,7 @@ Pattern generateBass (std::mt19937& rng, TimeSig ts, Rate rate, int bars)
     for (int b = 0; b < std::clamp (bars, 1, kMaxBars); ++b)
         for (auto n : bar.notes) { n.start += b * perBar; out.notes.push_back (n); }
     out.sortByTime();
-    return out;
+    { Pattern shaped = out; shapePhrase (shaped, rng, ts, rate, bars, PhraseKind::Bass); return shaped; }
 }
 Pattern generateCounter (std::mt19937& rng, TimeSig ts, Rate rate, int bars)
 {
@@ -394,6 +394,6 @@ Pattern generateCounter (std::mt19937& rng, TimeSig ts, Rate rate, int bars)
         }
     }
     p.sortByTime();
-    return p;
+    { Pattern shaped = p; shapePhrase (shaped, rng, ts, rate, bars, PhraseKind::Line); return shaped; }
 }
 } // namespace cp

@@ -633,7 +633,7 @@ Pattern generateArp (std::mt19937& rng, TimeSig ts, Rate rate, int bars)
         }
     }
     out.sortByTime();
-    return out;
+    { Pattern shaped = out; shapePhrase (shaped, rng, ts, rate, bars, PhraseKind::Arp); return shaped; }
 }
 
 Pattern makeChordPattern (const ChordProgression& prog, const ChordRhythm& rhythm,
@@ -686,7 +686,7 @@ Pattern generateChords (std::mt19937& rng, TimeSig ts, Rate rate, int bars)
     static const int rhythms[] = { 0, 1, 2, 3, 7, 9, 10, 11, 12, 13, 14 };
     auto& r = chordRhythms()[(size_t) rhythms[(size_t) any (rng) % 11]];
     int b = 0;
-    return makeChordPattern (prog, r, ts, rate, b, 8);
+    { Pattern shaped = makeChordPattern (prog, r, ts, rate, b, 8); shapePhrase (shaped, rng, ts, rate, b, PhraseKind::Chords); return shaped; }
 }
 
 // ---------------------------------------------------------------------------

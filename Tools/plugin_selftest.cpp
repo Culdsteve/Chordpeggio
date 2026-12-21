@@ -748,6 +748,61 @@ int main (int argc, char** argv)
                && cp::findDrumKit (p.getDrumKitName().toStdString()) >= 0, "ROLL ALL rolls Counter and Drums too (kit " + p.getDrumKitName() + ")");
     }
 
+    // ---- v8: a section's sound choice changes only that section
+    {
+        for (int i = 0; i < cp::NumSections; ++i) p.setSectionWantsShared (i, true);
+        p.setSectionWantsShared (cp::BassSection, false);
+        auto st = p.createStateXml();
+        for (int i = 0; i < cp::NumSections; ++i) p.setSectionWantsShared (i, true);
+        p.restoreStateXml (*st);
+        bool flagsOk = ! p.sectionWantsShared (cp::BassSection);
+        for (int i = 0; i < cp::NumSections; ++i) if (i != cp::BassSection && ! p.sectionWantsShared (i)) flagsOk = false;
+        check (flagsOk, "each section's own 'use the shared VST' choice is saved and loaded with the session");
+
+        // with a real shared VST loaded (the Linux build of Chordpeggio itself, when it is there)
+        auto vstPath = juce::SystemStats::getEnvironmentVariable ("CHORDPEGGIO_TEST_VST3", {});
+        if (vstPath.isNotEmpty() && juce::File (vstPath).exists())
+        {
+            juce::OwnedArray<juce::PluginDescription> found;
+            for (auto* fmt : p.instrument.formatManager.getFormats())
+                fmt->findAllTypesForFile (found, vstPath);
+            juce::String err;
+            if (! found.isEmpty() && p.instrument.load (*found[0], err))
+            {
+                for (int i = 0; i < cp::NumSections; ++i) p.setSectionWantsShared (i, true);
+                int onShared = 0; for (int i = 0; i < cp::NumSections; ++i) if (p.sectionOnSharedVst (i)) ++onShared;
+                // the user picks a built-in sound for the Melody only
+                p.setSectionWantsShared (cp::MelodySection, false);
+                p.setSectionSynthByName (cp::MelodySection, "Elven Flute");
+                bool othersKept = p.instrument.isLoaded();
+                for (int i = 0; i < cp::NumSections; ++i)
+                    if (i != cp::MelodySection && ! p.sectionOnSharedVst (i)) othersKept = false;
+                check (onShared == cp::NumSections && ! p.sectionOnSharedVst (cp::MelodySection) && othersKept
+                       && p.sectionSoundLabel (cp::MelodySection) == "Elven Flute"
+                       && p.sectionSoundLabel (cp::ArpSection).startsWith ("Shared VST"),
+                       "changing the Melody's sound leaves every other section on the shared VST");
+                // the Arp gets its own VST: the Melody and the others don't change
+                if (p.sectionInstrument (cp::ArpSection).load (*found[0], err))
+                {
+                    bool ok = ! p.sectionOnSharedVst (cp::ArpSection) && p.sectionSoundLabel (cp::ArpSection).startsWith ("VST:")
+                              && p.sectionSoundLabel (cp::MelodySection) == "Elven Flute" && p.sectionOnSharedVst (cp::BassSection);
+                    check (ok, "loading a VST into the Arp changes only the Arp");
+                    p.sectionInstrument (cp::ArpSection).unload();
+                }
+                // it still plays: Melody on its built-in sound, the rest through the shared VST
+                onlyEnabled ({ cp::MelodySection, cp::ArpSection });
+                setParam (p, "play", 1);
+                auto x = run (p, 60);
+                setParam (p, "play", 0); run (p, 10);
+                check (x.noteOns > 0, "Melody (built-in) and Arp (shared VST) play together");
+                p.instrument.unload();
+            }
+            else check (false, "could not load the test VST3 " + vstPath + ": " + err);
+        }
+        else std::printf ("  (skipped the shared-VST check: set CHORDPEGGIO_TEST_VST3 to a VST3 file)\n");
+        for (int i = 0; i < cp::NumSections; ++i) p.setSectionWantsShared (i, true);
+    }
+
     std::printf ("%s (%d failures)\n", failures ? "SELF-TEST FAILED" : "All plugin checks passed", failures);
     return failures ? 1 : 0;
 }

@@ -1,3 +1,4 @@
+#include <functional>
 // Command-line renderer: produces audio + MIDI demos from the Chordpeggio engine
 // and runs a few sanity checks. Usage: chordpeggio_render <output-folder>
 #include <set>
@@ -513,6 +514,44 @@ static void runV7Checks()
     }
 }
 
+static void runV8Checks()
+{
+    std::printf ("v8 checks\n");
+    // generated phrases sometimes start late and sometimes end early, never empty, always in the grid
+    struct G { const char* name; std::function<Pattern (std::mt19937&)> gen; int rows; int bars; Rate rate; };
+    std::vector<G> gens {
+        { "melody",  [] (std::mt19937& r) { return generateMelody (r, TimeSig {}, Rate::Eighth, 4); },     kMelodyRows,  4, Rate::Eighth },
+        { "counter", [] (std::mt19937& r) { return generateCounter (r, TimeSig {}, Rate::Eighth, 4); },    kCounterRows, 4, Rate::Eighth },
+        { "bass",    [] (std::mt19937& r) { return generateBass (r, TimeSig {}, Rate::Eighth, 4); },       kBassRows,    4, Rate::Eighth },
+        { "arp",     [] (std::mt19937& r) { return generateArp (r, TimeSig {}, Rate::Sixteenth, 2); },     12,           2, Rate::Sixteenth },
+        { "chords",  [] (std::mt19937& r) { return generateChords (r, TimeSig {}, Rate::Eighth, 4); },     7,            4, Rate::Eighth },
+        { "drums",   [] (std::mt19937& r) { return generateDrums (r, TimeSig {}, Rate::Sixteenth, 2); },   kDrumRows,    2, Rate::Sixteenth } };
+    for (auto& g : gens)
+    {
+        int lateStart = 0, earlyEnd = 0, bad = 0, downbeatLost = 0;
+        const double total = stepsPerBar (TimeSig {}, g.rate) * (double) g.bars;
+        for (unsigned seed = 1; seed <= 80; ++seed)
+        {
+            std::mt19937 r (seed);
+            auto p = g.gen (r);
+            if (p.notes.size() < 2) { ++bad; continue; }
+            double first = 1e9, last = 0;
+            for (auto& n : p.notes)
+            {
+                if (n.row < 0 || n.row >= g.rows || n.start < 0 || n.start + n.length > total + 1e-6) ++bad;
+                first = std::min (first, n.start); last = std::max (last, n.start + n.length);
+            }
+            if (first > 0) ++lateStart;
+            if (last < total - 1e-6) ++earlyEnd;
+            if ((std::string (g.name) == "chords" || std::string (g.name) == "drums") && first > 0) ++downbeatLost;
+        }
+        const bool wantsLate = std::string (g.name) != "chords" && std::string (g.name) != "drums";
+        check (bad == 0 && downbeatLost == 0 && earlyEnd >= 8 && earlyEnd <= 72 && (! wantsLate || (lateStart >= 8 && lateStart <= 72)),
+               ("Gen " + std::string (g.name) + ": " + std::to_string (lateStart) + "/80 start late, " + std::to_string (earlyEnd)
+                + "/80 end early, none empty or off the grid").c_str());
+    }
+}
+
 static void runChecks()
 {
     std::printf ("Sanity checks\n");
@@ -835,6 +874,7 @@ static void runChecks()
 
     runV5Checks();
     runV7Checks();
+    runV8Checks();
 }
 
 int main (int argc, char** argv)

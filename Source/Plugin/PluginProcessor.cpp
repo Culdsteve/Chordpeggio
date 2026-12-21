@@ -173,6 +173,7 @@ ChordpeggioProcessor::ChordpeggioProcessor()
     }
     synths = std::make_unique<std::array<HybridSynth, NumSections>>();
     for (auto& si : sectionInstruments) { si = std::make_unique<InstrumentSlot> (instrument.formatManager); si->knownList = &instrument.knownPlugins; }
+    for (auto& u : useSharedVst) u = true;
     const char* defaults[NumSections] = { "Concert Harp", "String Ensemble", "Concert Harp", "Elven Flute", "Cello & Bass Section",
                                           "French Horns", "Orchestral Battle Kit" };
     for (int i = 0; i < NumSections; ++i)
@@ -345,7 +346,26 @@ MixerSettings ChordpeggioProcessor::buildMixer() const
 
 bool ChordpeggioProcessor::sectionUsesVst (int section) const
 {
-    return sectionInstruments[(size_t) juce::jlimit (0, NumSections - 1, section)]->isLoaded() || instrument.isLoaded();
+    return sectionInstruments[(size_t) juce::jlimit (0, NumSections - 1, section)]->isLoaded() || sectionOnSharedVst (section);
+}
+
+bool ChordpeggioProcessor::sectionOnSharedVst (int section) const
+{
+    section = juce::jlimit (0, NumSections - 1, section);
+    return ! sectionInstruments[(size_t) section]->isLoaded() && instrument.isLoaded() && useSharedVst[(size_t) section].load();
+}
+
+juce::String ChordpeggioProcessor::sharedVstFlags() const
+{
+    juce::String f;
+    for (auto& u : useSharedVst) f << (u.load() ? "1" : "0");
+    return f;
+}
+
+void ChordpeggioProcessor::setSharedVstFlags (const juce::String& flags)
+{
+    for (int i = 0; i < NumSections; ++i) useSharedVst[(size_t) i] = i >= flags.length() || flags[i] != '0';
+    stateChanged = true;
 }
 
 juce::String ChordpeggioProcessor::sectionSoundLabel (int section) const
@@ -353,7 +373,7 @@ juce::String ChordpeggioProcessor::sectionSoundLabel (int section) const
     section = juce::jlimit (0, NumSections - 1, section);
     auto& own = *sectionInstruments[(size_t) section];
     if (own.isLoaded()) return "VST: " + own.getName();
-    if (instrument.isLoaded()) return "Shared VST: " + instrument.getName();
+    if (sectionOnSharedVst (section)) return "Shared VST: " + instrument.getName();
     return sectionSynthNames[(size_t) section];
 }
 
@@ -479,7 +499,7 @@ void ChordpeggioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     for (int i = 0; i < NumSections; ++i)
     {
         route[(size_t) i] = sectionInstruments[(size_t) i]->isLoaded() ? Route::Own
-                          : instrument.isLoaded() ? Route::Shared : Route::Internal;
+                          : sectionOnSharedVst (i) ? Route::Shared : Route::Internal;
         if (route[(size_t) i] != lastRoute[(size_t) i])
         {
             routeChanged = true;
@@ -665,6 +685,7 @@ std::unique_ptr<juce::XmlElement> ChordpeggioProcessor::createStateXml (bool inc
     auto xml = std::make_unique<juce::XmlElement> ("ChordpeggioState");
     xml->setAttribute ("version", 7);
     xml->setAttribute ("savedAt", (double) juce::Time::currentTimeMillis());
+    xml->setAttribute ("sharedVst", sharedVstFlags());
     xml->setAttribute ("theme", themeIndex);
     xml->setAttribute ("editorW", editorWidth);
     xml->setAttribute ("editorH", editorHeight);
@@ -701,6 +722,7 @@ std::unique_ptr<juce::XmlElement> ChordpeggioProcessor::createStateXml (bool inc
 void ChordpeggioProcessor::restoreStateXml (const juce::XmlElement& xml)
 {
     if (! xml.hasTagName ("ChordpeggioState")) return;
+    setSharedVstFlags (xml.getStringAttribute ("sharedVst"));   // older sessions: every section on the shared VST
     themeIndex = xml.getIntAttribute ("theme", themeIndex);
     editorWidth = xml.getIntAttribute ("editorW", editorWidth);
     editorHeight = xml.getIntAttribute ("editorH", editorHeight);
@@ -839,6 +861,7 @@ bool ChordpeggioProcessor::saveTemplate (const juce::String& name)
     xml.setAttribute ("kind", "full");
     xml.setAttribute ("synth", juce::String (getSynthParams (ArpSection).toString()));
     xml.setAttribute ("synthPreset", synthPresetName);
+    xml.setAttribute ("sharedVst", sharedVstFlags());
     for (int i = 0; i < NumSections; ++i)
     {
         xml.setAttribute ("synth" + juce::String (i), juce::String (getSynthParams (i).toString()));
@@ -874,6 +897,7 @@ bool ChordpeggioProcessor::loadTemplate (const juce::String& name, juce::String&
             setSectionSynth (i, SynthParams::fromString (xml->getStringAttribute ("synth" + juce::String (i)).toStdString()), nm);
         }
 
+    setSharedVstFlags (xml->getStringAttribute ("sharedVst"));
     juce::StringArray failed;
     if (auto* inst = xml->getChildByName ("Instrument"))
     {
@@ -1216,7 +1240,7 @@ std::unique_ptr<ChordpeggioProcessor::AudioJob> ChordpeggioProcessor::prepareAud
     {
         if (onlySection >= 0 && i != onlySection) continue;
         if (sectionInstruments[(size_t) i]->isLoaded()) job->own[(size_t) i] = sectionInstruments[(size_t) i]->createOfflineCopy (sr, block, job->prepError);
-        else if (instrument.isLoaded()) needShared = true;
+        else if (sectionOnSharedVst (i)) { needShared = true; job->onShared[(size_t) i] = true; }
     }
     if (needShared) job->shared = instrument.createOfflineCopy (sr, block, job->prepError);
     return job;
@@ -1304,7 +1328,7 @@ juce::File ChordpeggioProcessor::AudioJob::run (juce::String& error)
                 vst.processBlock (view, mb);
                 for (int i = 0; i < n; ++i) { L[i] += view.getSample (0, i) * gl; R[i] += view.getSample (1, i) * gr; }
             }
-            else if (shared != nullptr)
+            else if (shared != nullptr && onShared[(size_t) sec])
             {
                 float g = dbToGain (mix.volumeDb[(size_t) sec]);
                 for (auto& e : blockEvents)
@@ -1394,6 +1418,7 @@ juce::String ChordpeggioProcessor::undoStateString()
         x.setAttribute ("n" + juce::String (i), sectionSynthNames[(size_t) i]);
     }
     x.setAttribute ("style", styleName);
+    x.setAttribute ("sharedVst", sharedVstFlags());
     return x.toString (juce::XmlElement::TextFormat().singleLine().withoutHeader());
 }
 
@@ -1417,6 +1442,7 @@ void ChordpeggioProcessor::applyUndoState (const juce::String& state)
                          x->getStringAttribute ("n" + juce::String (i)));
     }
     styleName = x->getStringAttribute ("style", styleName);
+    if (x->hasAttribute ("sharedVst")) setSharedVstFlags (x->getStringAttribute ("sharedVst"));
     applyingUndo = false;
     stateChanged = true;
 }

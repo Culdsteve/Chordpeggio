@@ -207,6 +207,61 @@ void Engine::buildVariants (const EngineSettings& st, const Pattern& base, int s
 
 namespace cp
 {
+void shapePhrase (Pattern& p, std::mt19937& rng, TimeSig ts, Rate rate, int bars, PhraseKind kind)
+{
+    std::uniform_real_distribution<float> u (0.0f, 1.0f);
+    const int perBar = stepsPerBar (ts, rate);
+    bars = std::clamp (bars, 1, kMaxBars);
+    const double total = (double) perBar * bars;
+    const int beat = std::max (1, perBar / std::max (1, ts.num));
+    const int maxBeats = std::max (1, std::min (2, ts.num - 1));
+    auto someBeats = [&] { return beat * (1 + (int) (u (rng) * (float) maxBeats * 0.999f)); };
+
+    // odds per kind: { late start, enter in bar 2, early end, empty last bar }
+    float late = 0, bar2 = 0, early = 0, lastEmpty = 0;
+    switch (kind)
+    {
+        case PhraseKind::Line:   late = 0.30f; bar2 = 0.15f; early = 0.35f; lastEmpty = 0.20f; break;
+        case PhraseKind::Bass:   late = 0.25f; bar2 = 0.0f;  early = 0.35f; lastEmpty = 0.0f;  break;
+        case PhraseKind::Arp:    late = 0.25f; bar2 = 0.10f; early = 0.30f; lastEmpty = 0.12f; break;
+        case PhraseKind::Chords: late = 0.0f;  bar2 = 0.0f;  early = 0.35f; lastEmpty = 0.0f;  break;
+        case PhraseKind::Drums:  late = 0.0f;  bar2 = 0.0f;  early = 0.30f; lastEmpty = 0.0f;  break;
+    }
+
+    double from = 0, to = total;
+    float r = u (rng);
+    if (r < bar2 && bars >= 2)              from = perBar + (u (rng) < 0.4f ? beat : 0);   // enters in bar 2
+    else if (r < bar2 + late)               from = std::min (someBeats(), perBar / 2 > 0 ? perBar - beat : beat);
+    r = u (rng);
+    if (r < lastEmpty && bars >= 3)         to = total - perBar;                           // last bar rests
+    else if (r < lastEmpty + early)         to = total - someBeats();                      // stops a beat or two early
+    if (kind == PhraseKind::Chords && to < total) to = std::max (total - perBar * 0.5, to); // the last chord is cut short
+    if (to - from < beat * 2) return;
+
+    Pattern out;
+    for (auto n : p.notes)
+    {
+        if (n.start < from - 1e-9 || n.start >= to - 1e-9)
+        {
+            // drums keep the crash / kick on the very first step, whatever else happens
+            if (kind == PhraseKind::Drums && n.start < 1e-9) out.notes.push_back (n);
+            if (kind == PhraseKind::Drums && n.start >= to - 1e-9 && n.row == 10) out.notes.push_back (n);   // a last crash rings out
+            continue;
+        }
+        n.length = std::min (n.length, to - n.start);
+        out.notes.push_back (n);
+    }
+    if (out.notes.size() < 2) return;
+    out.sortByTime();
+    // an early stop ends on a held note rather than a clipped blip (melody, counter, bass)
+    if (to < total && (kind == PhraseKind::Line || kind == PhraseKind::Bass))
+    {
+        auto& last = out.notes.back();
+        last.length = std::max (last.length, std::min ((double) beat, to - last.start));
+    }
+    p = out;
+}
+
 static SeqNote drumHit (int st, int row, float vel) { SeqNote n; n.start = st; n.length = 1; n.row = row; n.velocity = vel; return n; }
 
 Pattern generateDrums (std::mt19937& rng, TimeSig ts, Rate rate, int bars)
@@ -233,6 +288,6 @@ Pattern generateDrums (std::mt19937& rng, TimeSig ts, Rate rate, int bars)
             if (b == bars - 1 && s >= pb - perBeat && u (rng) < 0.6f) p.notes.push_back (drumHit (st, 4 + (int) (u (rng) * 3), 0.85f));
         }
     if (u (rng) < 0.5f) p.notes.push_back (drumHit (0, 10, 0.9f));
-    return p;
+    { Pattern shaped = p; shapePhrase (shaped, rng, ts, rate, bars, PhraseKind::Drums); return shaped; }
 }
 } // namespace cp

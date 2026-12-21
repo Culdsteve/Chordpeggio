@@ -58,9 +58,18 @@ public:
     InstrumentHost instrument;   // shared VST: plays every section that has no VST of its own
     /** Each section's own VST (empty = use the shared VST, else the built-in sound). */
     std::array<std::unique_ptr<InstrumentSlot>, cp::NumSections> sectionInstruments;
+    std::array<std::atomic<bool>, cp::NumSections> useSharedVst;
     InstrumentSlot& sectionInstrument (int section) { return *sectionInstruments[(size_t) juce::jlimit (0, cp::NumSections - 1, section)]; }
     /** True when a VST (the section's own or the shared one) plays this section. */
     bool sectionUsesVst (int section) const;
+    /** v8: whether a section without its own VST plays the shared VST (true) or its built-in sound.
+        Each section decides for itself, so changing one section never changes the others. */
+    bool sectionWantsShared (int section) const { return useSharedVst[(size_t) juce::jlimit (0, cp::NumSections - 1, section)].load(); }
+    void setSectionWantsShared (int section, bool on) { useSharedVst[(size_t) juce::jlimit (0, cp::NumSections - 1, section)] = on; stateChanged = true; }
+    /** The section plays the shared VST right now. */
+    bool sectionOnSharedVst (int section) const;
+    juce::String sharedVstFlags() const;
+    void setSharedVstFlags (const juce::String& flags);
     /** What plays a section: "VST: name", "Shared VST: name" or the built-in sound's name. */
     juce::String sectionSoundLabel (int section) const;
 
@@ -139,6 +148,7 @@ public:
         int drumKit = 0;
         cp::MixerSettings mix;
         std::unique_ptr<juce::AudioPluginInstance> shared;
+        std::array<bool, cp::NumSections> onShared {};
         std::array<std::unique_ptr<juce::AudioPluginInstance>, cp::NumSections> own;
         juce::String prepError;
         /** Renders and writes the file (any thread). Returns the file written, or {} and `error`. */

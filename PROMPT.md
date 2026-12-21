@@ -1,4 +1,4 @@
-# Chordpeggio v7: Build Prompt (Fantasy Orchestral Edition: Counter Melodies, Thru / Follow Anything, Octave)
+# Chordpeggio v8: Build Prompt (Fantasy Orchestral Edition: Counter Melodies, Thru / Follow Anything, Octave)
 
 > Give this prompt to an AI coding assistant, or to a developer, to build Chordpeggio
 > from scratch. The code in this repository is one implementation of it.
@@ -32,6 +32,9 @@
 > moves the old battle-drum presets to the **Drums** section, shows the playing pattern
 > and variation in the grid, stops playback on save / export and reopens the last
 > session. See [v7 additions](#v7-additions): where it differs from anything above, v7 wins.
+> v8 lets generated phrases **start late and end early** instead of always filling the loop
+> from the first bar to the last, and makes a **section's sound choice change only that
+> section** (per-section "use the shared VST"). See [v8 additions](#v8-additions).
 
 ---
 
@@ -947,3 +950,64 @@ Factory scenes that used them now use the Drums section.
   last-session restore, migration, moved drum grooves, a stuck-note fuzz over all the new
   options.
 - Demos: replace the old audio with v7 demos.
+
+## v8 additions
+
+The user's v8 request, as given:
+
+> Chordpeggio update
+>
+> MIDI generations don't always have to start and end with notes in the first and last bars.
+> Changing vst instruments in one section changed it for all of them. That needs fixed.
+> Post download link when finished
+
+### 1. Generated phrases breathe at the edges
+
+After a generator (Gen on any section) builds its pattern, a phrase-shaping step can:
+
+- **enter late**: the first beat or two is a rest (a pickup feel), or the line only comes in
+  at bar 2;
+- **stop early**: the line ends a beat or two before the loop ends (its last note held up to
+  a beat), or the whole last bar rests.
+
+Odds per section (start late / enter in bar 2 / end early / empty last bar):
+
+| Section | Late | Bar 2 | Early | Empty last bar |
+|---------|------|-------|-------|----------------|
+| Melody, Counter | 30 % | 15 % | 35 % | 20 % (3+ bars) |
+| Bass | 25 % | - | 35 % | - |
+| Arp | 25 % | 10 % | 30 % | 12 % (3+ bars) |
+| Chord | - | - | 35 % (the last chord cut short, at most half a bar) | - |
+| Drums | - | - | 30 % (a break before the loop; the step-1 hit and a crash stay) | - |
+
+A shaped pattern always keeps at least two notes, every note stays in the grid, and chords
+and drums always keep their downbeat. Patterns 2-4 and Var variations grow from the shaped
+pattern 1, so they keep its shape.
+
+### 2. A section's sound changes only that section
+
+The bug: picking a built-in sound (or a drum kit) in one section **unloaded the shared VST**,
+so every other section using it changed too. A section's Edit button opened the shared
+synth, so editing it changed several sections. And the top bar's sound menu removed every
+section's own VST.
+
+The fix:
+
+- Every section has its own **"use the shared VST"** switch. Its sound menu has a new item
+  **"Use the shared VST: <name>"** when a shared VST is loaded.
+  - Picking a built-in sound or kit moves **only that section** off the shared VST. The
+    shared VST stays loaded for the others.
+  - Picking a VST loads it into that section only, as before.
+  - "Use the shared VST" brings that section back to it.
+- A section's **Edit** button opens that section's own synth editor, or the VST it plays.
+- Top bar:
+  - The **Shared** box (was "Instrument") loads the shared VST for every section without its
+    own VST.
+  - The top bar's sound menu sets the built-in sound of every section **without its own
+    VST**. Section VSTs are kept.
+- The switches are saved with sessions, templates and undo. Older sessions open with every
+  section on the shared VST, as before.
+- Exports (MP3, stems) use the same routing as live playback.
+- Self-test: loads a real VST3 as the shared instrument (`CHORDPEGGIO_TEST_VST3`), changes
+  the Melody's sound and checks every other section stays on the shared VST; gives the Arp
+  its own VST and checks nothing else changes.

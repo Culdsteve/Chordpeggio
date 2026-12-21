@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chordpeggio v7: Fantasy Orchestral Edition</title>
-<meta name="claude:search" content="Showcase page for Chordpeggio v7, a fantasy orchestral melody, counter-melody, arpeggio, chord, bass and drum sequencer VST3 for RPG game music on Windows. v6 adds Pads and Drums sections, Thru and Follow, a variation after each loop, up to 4 patterns per section, a Behavior menu that plays MIDI like real strings, brass, woodwinds and percussion, and templates that restore every VST. Visitors listen to 23 new audio examples rendered by its built-in orchestral synth and drum kits, read what is new, and find the Windows download link.">
+<title>Chordpeggio v8: Fantasy Orchestral Edition</title>
+<meta name="claude:search" content="Showcase page for Chordpeggio v8, a fantasy orchestral melody, counter-melody, arpeggio, chord, bass and drum sequencer VST3 for RPG game music on Windows. v6 adds Pads and Drums sections, Thru and Follow, a variation after each loop, up to 4 patterns per section, a Behavior menu that plays MIDI like real strings, brass, woodwinds and percussion, and templates that restore every VST. Visitors listen to 23 new audio examples rendered by its built-in orchestral synth and drum kits, read what is new, and find the Windows download link.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -49,7 +49,7 @@ footer{border-top:1px solid var(--line)}
   <div class="wrap hero">
     <div>
       <h1>Chordpeggio</h1>
-      <p class="small" style="letter-spacing:.12em;text-transform:uppercase;color:var(--chord)">v7 · Counter melodies · Chord styles · 3 variations · Thru &amp; Follow anything · Octave</p>
+      <p class="small" style="letter-spacing:.12em;text-transform:uppercase;color:var(--chord)">v8 · Phrases that breathe · Per-section sounds · Counter melodies · Thru &amp; Follow anything</p>
       <p class="lede">A melody, counter-melody, arpeggio, chord, bass and drum sequencer for symphonic, medieval and RPG game music. Hold one key and a whole little orchestra plays: a horn theme with a cello answering it, a harp arpeggio, string chords, a bass and a battle drum kit, each on its own sound and MIDI channel. v7 adds the Counter section, chord styles from pads to single notes, three variations after every original, a Bass behaviour, Thru and Follow between any sections, a global Octave, and it opens where you left it.</p>
       <p class="small">VST3 + Standalone · Windows x64 · 127 melodies · 34 counter lines · 276 arps · 248 progressions · 79 bass lines · 84 drum grooves · 186 level-matched sounds · 221 factory presets</p>
       <div class="cta">
@@ -65,14 +65,19 @@ footer{border-top:1px solid var(--line)}
 <section class="band" style="background:#131729">
   <div class="wrap">
     <h2>Audio examples</h2>
-    <p class="small">All new for v7. Rendered offline by the plugin's engine, its built-in Orchestral Hybrid Synth and drum kits, every section on its own sound, through the default mix and master section. Each has a multi-track MIDI file (one track per section) in <code>docs/audio</code>.</p>
+    <p class="small">Rendered for v7 (still current in v8). Rendered offline by the plugin's engine, its built-in Orchestral Hybrid Synth and drum kits, every section on its own sound, through the default mix and master section. Each has a multi-track MIDI file (one track per section) in <code>docs/audio</code>.</p>
     <div class="tracks" id="tracks"></div>
   </div>
 </section>
 
 <section class="band">
   <div class="wrap">
-    <h2>New in v7: counter melodies, chord styles, Thru and Follow anything</h2>
+    <h2>New in v8: phrases that breathe, sounds that stay put</h2>
+    <div class="modes">
+      <div class="mode" style="--c:var(--mel)"><b>Gen breathes</b>Generated melodies, counters, bass lines and arps sometimes come in a beat late or at bar 2, and sometimes stop early or rest through the last bar. Chords can end short; drums can break before the loop.</div>
+      <div class="mode" style="--c:var(--arp)"><b>One section at a time</b>Picking a sound or VST in a section changes only that section. Its menu also offers "Use the shared VST", and Edit opens that section's own synth.</div>
+    </div>
+    <h2 style="margin-top:36px">New in v7: counter melodies, chord styles, Thru and Follow anything</h2>
     <div class="modes">
       <div class="mode" style="--c:var(--pads)"><b>Counter</b>A second melody that answers the first. Against Melody mode plays under the melody and steps away from any clashing note. 34 counterlines, from heroic descants to requiem lines.</div>
       <div class="mode" style="--c:var(--chord)"><b>Chord styles</b>Chords, Pad (held to the next chord), Root, Third, Fifth, Top Note or Power: the Chord section can be a pad or a single-note line.</div>
@@ -153,7 +158,7 @@ footer{border-top:1px solid var(--line)}
   </div>
 </section>
 
-<footer class="band"><div class="wrap small">Chordpeggio v7 · JUCE 8 · built from the spec in PROMPT.md</div></footer>
+<footer class="band"><div class="wrap small">Chordpeggio v8 · JUCE 8 · built from the spec in PROMPT.md</div></footer>
 
 <script>
 {

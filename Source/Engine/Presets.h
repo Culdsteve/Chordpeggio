@@ -44,6 +44,13 @@ int presetBars (const ArpPreset& p, TimeSig ts);
 Pattern makeArpPattern (const ArpPreset& p, TimeSig ts, int bars);
 
 /** A random drum groove (rows = kit pieces). */
+/** v8: generated phrases don't always fill the loop from the first step of bar 1 to the end of the
+    last bar. Each kind sometimes enters late (a beat or two in, or in bar 2) and sometimes stops
+    early (a beat or two before the end, or with the last bar left empty). Never leaves fewer than
+    two notes; chords and drums keep their downbeat. */
+enum class PhraseKind { Line, Bass, Arp, Chords, Drums };
+void shapePhrase (Pattern& p, std::mt19937& rng, TimeSig ts, Rate rate, int bars, PhraseKind kind);
+
 Pattern generateDrums (std::mt19937& rng, TimeSig ts, Rate rate, int bars);
 
 /** Random but musical arpeggio filling bars at the given rate. */
