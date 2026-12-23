@@ -12,6 +12,30 @@ own VST3 orchestral libraries, and records everything you hear.
 
 The full build spec is in [`PROMPT.md`](PROMPT.md).
 
+**Play it in your browser: [Chordpeggio Web](https://culdsteve.github.io/Chordpeggio/app/)** (no install; Chrome, Edge, Firefox or Safari).
+
+## Chordpeggio Web: the same engine in a browser
+
+[`docs/app`](docs/app) is a web version of Chordpeggio. It is not a remake: the plug-in's own C++ engine,
+sounds, all 444 factory presets, the dice and dice styles, Song patterns and arrangements are compiled to
+WebAssembly and run in the browser's audio thread (an AudioWorklet).
+
+- **Play:** PLAY plays the chords and every track; or hold a key on the on-screen piano, on the computer
+  keys (A W S E D F T G Y H U J K) or on a MIDI keyboard (MIDI in, Chrome / Edge). Latch, Panic, Key, Scale, BPM.
+- **Presets and dice:** the 444 factory presets by category; ROLL ALL with a dice **Style** (Undead, Dungeon FX,
+  Monster Lair, Royal Court...); each track's own die; Modal Bells & Plucks; Song length and arrangements.
+- **Tracks:** Melody, Arp, Chord, Bass, Counter and Drums, each with on/off, mute, solo, volume, its sound (319
+  built-in sounds, drum kits) or a real instrument from the GeneralUser GS SoundFont (downloaded once, 32 MB),
+  its pattern presets (or Generate, Vary, Invert, Clear), patterns 1-6 with Var, Plays in 1-6, and a grid you
+  click to add or remove notes. "More settings" has every knob of the track (rate, bars, gate, density,
+  rhythm, harmony, behavior, pattern order and the whole FX rack), and the harmony and master settings.
+- **Keep it:** Undo / Redo, the last song reopens next time, Save / Open a song file, Share link (the song is
+  in the link), Export MIDI (one track per section) and Export WAV (rendered through the same sounds, FX and
+  master; in a background worker so playback keeps going).
+- Not in the web version: VST hosting, the Record tab, MIDI out to other apps.
+
+Build it with Emscripten: `Web/build.sh` (see [`Web/README.md`](Web/README.md)).
+
 ## What's new in v13: modal bells & plucks everywhere, dice styles, 50 style themes
 
 **Bells, plucks and bright percussion always use the modal synth.** The modal (struck/plucked)

@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 // Mixer: per-section volume / pan and a master bus that tames the mix
 // (rumble high-pass, mud cut, low and high shelves, de-hiss low-pass, compressor, limiter).
 // JUCE-free so the plugin, the offline renderer and the tests share it.
@@ -106,9 +107,23 @@ private:
     MixerSettings last;
     bool dirty = true;
     float outGainSmoothed = 1;
+    uint32_t denormSeed = 12345;
     Enhancer enhancer;
 };
 
 /** Gain for a section strip, pan law -3 dB. */
 void sectionGains (const MixerSettings& s, int section, float& gl, float& gr);
+
+/** Adds noise far below hearing (about -300 dB) so the filters and reverbs never decay into
+    denormal numbers. The plug-in also flushes them in the CPU; the web version (WebAssembly)
+    can't, and denormals there make the DSP many times slower. */
+inline void antiDenormal (float* l, float* r, int n, uint32_t& seed)
+{
+    for (int i = 0; i < n; ++i)
+    {
+        seed = seed * 1664525u + 1013904223u;
+        const float d = (float) (int32_t) seed * 4.6566e-25f;
+        l[i] += d; r[i] -= d;
+    }
+}
 } // namespace cp

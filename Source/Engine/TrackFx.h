@@ -86,5 +86,6 @@ private:
     std::vector<float> preL, preR;
     int prePos = 0;
     bool wasActive = false;
+    uint32_t denormSeed = 777;
 };
 } // namespace cp

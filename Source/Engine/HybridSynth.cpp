@@ -708,7 +708,11 @@ float HybridSynth::modalSample (Voice& v)
     for (int m = 0; m < v.modes; ++m)
     {
         const size_t i = (size_t) m;
-        const float o = v.mB1[i] * v.mY1[i] + v.mB2[i] * v.mY2[i] + v.mG[i] * x;
+        // a mode that has died away stays silent: skip it (and never let it decay into denormal
+        // numbers, which are very slow where the CPU can't flush them, e.g. the web version)
+        if (x == 0.0f && v.mY1[i] == 0.0f && v.mY2[i] == 0.0f) continue;
+        float o = v.mB1[i] * v.mY1[i] + v.mB2[i] * v.mY2[i] + v.mG[i] * x;
+        if (std::abs (o) < 1.0e-12f) o = 0.0f;   // -240 dB
         v.mY2[i] = v.mY1[i]; v.mY1[i] = o;
         y += o;
     }

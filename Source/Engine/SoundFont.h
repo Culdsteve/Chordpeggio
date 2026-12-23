@@ -18,6 +18,8 @@ public:
     ~SoundFontBank();
     /** Loads a .sf2 file. Returns null and `error` when it can't. */
     static std::shared_ptr<SoundFontBank> load (const std::string& path, std::string& error);
+    /** Same, from a .sf2 already in memory (`path` only names it; the web version uses this). */
+    static std::shared_ptr<SoundFontBank> loadFromMemory (const void* data, size_t size, const std::string& path, std::string& error);
 
     std::string path, name;
     struct Preset { int bank, program; std::string name; };

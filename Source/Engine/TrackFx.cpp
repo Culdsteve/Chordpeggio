@@ -225,6 +225,7 @@ void TrackFx::process (const FxSettings& s, float* L, float* R, int n, double bp
         return;
     }
     wasActive = true;
+    antiDenormal (L, R, n, denormSeed);
 
     // ---- EQ
     if (s.eqActive())
@@ -265,7 +266,8 @@ void TrackFx::process (const FxSettings& s, float* L, float* R, int n, double bp
             {
                 double ph = uniPhase[(size_t) k];
                 double ph2 = ph + 0.5; if (ph2 >= 1.0) ph2 -= 1.0;
-                const float g1 = (float) std::pow (std::sin (kPi * ph), 2.0), g2 = 1.0f - g1;
+                const double sn = std::sin (kPi * ph);
+                const float g1 = (float) (sn * sn), g2 = 1.0f - g1;
                 const double d1 = base[k] + ph * window, d2 = base[k] + ph2 * window;
                 float vl = readFrac (uniL, uniPos, d1) * g1 + readFrac (uniL, uniPos, d2) * g2;
                 float vr = readFrac (uniR, uniPos, d1) * g1 + readFrac (uniR, uniPos, d2) * g2;

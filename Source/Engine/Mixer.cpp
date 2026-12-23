@@ -208,6 +208,7 @@ void MasterBus::update (const MixerSettings& s)
 void MasterBus::process (const MixerSettings& s, float* L, float* R, int n, MixerMeters* meters)
 {
     float peakL = 0, peakR = 0, maxGr = 0;
+    antiDenormal (L, R, n, denormSeed);
     if (! s.masterOn)
     {
         const float g = dbToGain (s.outputDb);

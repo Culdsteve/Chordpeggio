@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chordpeggio Web — Fantasy Chord &amp; Arp Sequencer</title>
+<meta name="claude:search" content="Chordpeggio Web, a browser version of a fantasy orchestral music sequencer: melody, counter-melody, arpeggio, chord, bass and drum tracks that play together from one held chord or the PLAY button. Pick from 444 presets or roll the dice in a style such as undead, dungeon or royal court, edit each track's pattern grid and sounds, play an on-screen piano, and export MIDI or WAV. Dark music-app look with coloured track panels.">
+<meta name="description" content="Chordpeggio in the browser: a fantasy orchestral melody, counter-melody, arpeggio, chord, bass and drum sequencer with 444 presets, styled dice and the same sound engine as the VST3 plug-in.">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="start" class="start">
+  <div class="start-box">
+    <h1>Chordpeggio</h1>
+    <p class="sub">Fantasy chord, arp, melody, bass &amp; drum sequencer — web version</p>
+    <button id="startBtn" class="big">Start</button>
+    <p class="small" id="startNote">Runs the plug-in's own engine in your browser (WebAssembly). Browsers need a click before they play sound.</p>
+  </div>
+</div>
+
+<header class="top">
+  <div class="row">
+    <span class="logo">Chordpeggio</span>
+    <button id="play" class="play" title="Play / stop (space bar)">PLAY</button>
+    <label class="tog" title="Keep the chord playing after you let go of the keys"><input type="checkbox" data-param="latch"> Latch</label>
+    <button id="panic" title="Stop every note">Panic</button>
+    <span class="chord" id="chordName" title="The chord playing now">—</span>
+    <span class="grp">
+      <select id="key" data-param="key" title="Key"></select>
+      <select id="scale" data-param="scale" title="Scale"></select>
+    </span>
+    <span class="grp bpm">BPM <input id="bpm" type="number" min="40" max="240" step="1" data-param="bpm"></span>
+    <span class="grp">
+      <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+      <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+    </span>
+    <span class="spacer"></span>
+    <a class="link" href="https://github.com/Culdsteve/Chordpeggio/releases/download/windows-build/Chordpeggio-Windows-x64.zip" title="The VST3 plug-in and app for Windows">Get the VST3</a>
+    <span class="grp">
+      <button id="exportMidi" title="The song as a MIDI file, one track per section">Export MIDI</button>
+      <button id="exportWav" title="The song as a WAV file through the same sounds and FX">Export WAV</button>
+      <button id="saveFile" title="Save this song to a file">Save</button>
+      <button id="loadFile" title="Open a song you saved">Open</button>
+      <button id="share" title="Copy a link that opens this song">Share link</button>
+      <input type="file" id="fileInput" accept=".chordpeggio,.txt" hidden>
+    </span>
+  </div>
+  <div class="row">
+    <span class="grp presets">
+      <select id="presetCat" title="Preset category"></select>
+      <select id="preset" title="Factory presets"></select>
+      <button id="prevPreset" title="Previous preset">‹</button>
+      <button id="nextPreset" title="Next preset">›</button>
+    </span>
+    <span class="grp dice">
+      <button id="rollAll" class="roll" title="Roll every die at once: key, tempo, progression, melody, arp, bass, drums and sounds">🎲 ROLL ALL</button>
+      <select id="diceStyle" data-param="diceStyle" title="The dice's style: rolls come out in this style"></select>
+    </span>
+    <label class="tog" title="Bells, plucked strings and bright percussion play on the modal synth"><input type="checkbox" data-param="preferModal"> Modal Bells &amp; Plucks</label>
+    <span class="grp">
+      <label class="tog" title="Every track moves to its next pattern together"><input type="checkbox" data-param="songSync"> Song</label>
+      <select id="songParts" data-param="songParts" title="Song length in patterns (0 = auto)"></select>
+      <select id="arrange" title="Song arrangements: which patterns each track plays in"></select>
+    </span>
+    <span class="grp">
+      <label class="tog" title="One-knob multiband Enhancer on the master"><input type="checkbox" data-param="mEnhOn"> Enhancer</label>
+      <select data-param="mEnhPreset" id="enhPreset"></select>
+      <input type="range" data-param="mEnhAmt" class="knob" title="Enhancer amount">
+    </span>
+    <span class="grp">Volume <input type="range" data-param="mOut" class="knob" title="Master volume"></span>
+    <span class="grp sf" id="sfStatus" title="Real instruments (GeneralUser GS SoundFont)">SoundFont: —</span>
+  </div>
+  <div class="msg" id="msg">Ready.</div>
+</header>
+
+<main id="tracks" class="tracks"></main>
+
+<section class="panel">
+  <details>
+    <summary>Harmony, play &amp; master settings</summary>
+    <div id="globalParams" class="params"></div>
+  </details>
+</section>
+
+<footer class="kbd-wrap">
+  <div class="kbd-bar">
+    <button id="octDown" title="Octave down">−</button>
+    <span id="octLabel">C3</span>
+    <button id="octUp" title="Octave up">+</button>
+    <button id="midiIn" title="Play Chordpeggio from a MIDI keyboard">MIDI in</button>
+    <span class="small">Hold a key (or press PLAY) to play. Computer keys: A W S E D F T G Y H U J K. Space = play / stop.</span>
+  </div>
+  <div id="keyboard" class="keyboard"></div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

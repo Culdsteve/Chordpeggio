@@ -61,8 +61,13 @@ std::shared_ptr<SoundFontBank> SoundFontBank::load (const std::string& path, std
         in.seekg (0);
         if (! in.read (bytes.data(), (std::streamsize) size)) { error = "Couldn't read the SoundFont " + path; return nullptr; }
     }
-    tsf* f = tsf_load_memory (bytes.data(), (int) bytes.size());
-    bytes.clear(); bytes.shrink_to_fit();
+    return loadFromMemory (bytes.data(), bytes.size(), path, error);
+}
+
+std::shared_ptr<SoundFontBank> SoundFontBank::loadFromMemory (const void* data, size_t size, const std::string& path, std::string& error)
+{
+    if (size < 12 || size > (size_t) 0x7fffffff) { error = "Not a SoundFont: " + path; return nullptr; }
+    tsf* f = tsf_load_memory (data, (int) size);
     if (f == nullptr) { error = "Couldn't read the SoundFont " + path; return nullptr; }
     auto b = std::shared_ptr<SoundFontBank> (new SoundFontBank());
     b->font = f;

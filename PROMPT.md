@@ -1413,3 +1413,24 @@ The user's v13 request, as given:
 - Plugin: the switch maps (and can be turned off); every style's categories, sounds, kits and enhancer
   presets exist; 57 styled rolls use only their style's sounds and tempo, with no drums in ambient and
   laments; the 50 themes load; every factory preset name is unique.
+
+## Web version
+
+The request, verbatim:
+
+> Can you make a web version of this app?
+
+- `docs/app` (GitHub Pages `/app/`): the plug-in's engine, presets, dice and dice styles compiled to
+  WebAssembly with Emscripten and run in an AudioWorklet. FactoryPresets.cpp is compiled unchanged against a
+  small JUCE stand-in (`Web/shim`), and the processor's parameter / pattern / sound / export functions are
+  copied from PluginProcessor.cpp at build time (`Web/extract.py`), so both versions stay the same.
+- The page: PLAY, Latch, Panic, Key, Scale, BPM, presets by category, ROLL ALL with a dice Style, Modal
+  Bells & Plucks, Song length and arrangements, Enhancer, master volume; six track panels (on, mute, solo,
+  volume, die, sound or SoundFont instrument, pattern presets, Generate / Vary / Invert / Clear, patterns 1-6
+  with Var, Plays in 1-6, a clickable grid with a play head, every other knob and the FX rack under "More");
+  harmony and master settings; on-screen piano, computer keys and Web MIDI input; Undo / Redo; last song
+  remembered; Save / Open; Share link; MIDI and WAV export in a Worker.
+- The GeneralUser GS SoundFont is downloaded from its pinned release (and cached).
+- Engine speed-ups that also help the plug-in: modal modes that have died away are skipped, the track FX and
+  master add noise far below hearing so filters never decay into slow denormal numbers (WebAssembly
+  can't flush them), and the unison crossfade uses sin² without pow().
